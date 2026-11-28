@@ -1101,7 +1101,7 @@ function vAddImage(force) {
     VTT.sel = { kind: "obj", id: o.id };
     await vPatch("vttpages/" + cur.id, fields);
     if (grow === "grow") { VTT.fitDone = ""; }
-  });
+  }, layer === "map" ? "maps" : "");
 }
 function vTokenPick() {
   const cur = vPageNow(); if (!cur) return;
@@ -2986,7 +2986,7 @@ function vNewMapFromImage(camp, folder) {
     for (let i = 0; i < 40 && !S.vttPages.has(id); i++) await new Promise(r => setTimeout(r, 50));
     VTT.page = id; VTT.sel = null; VTT.fitDone = ""; render();
     toast(`New map “${name}”: ${+g.w.toFixed(1)} × ${+g.h.toFixed(1)} squares.`);
-  });
+  }, "maps");
 }
 
 // ===== Walls: moving an end drags every wall joined there =====

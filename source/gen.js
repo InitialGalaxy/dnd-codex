@@ -1646,7 +1646,7 @@ async function genPyramid(svgUrl, w, h, px) {
   if (!S.assets || !S.assets.upload) return { img: svgUrl };
   const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = svgUrl; });
   const up = async cv => { const blob = await new Promise(res => cv.toBlob(res, "image/webp", 0.88)); if (!blob) throw new Error("no image"); const type = blob.type || "image/png";
-    return assetPath(await S.assets.upload(new File([blob], "generated." + (type.includes("webp") ? "webp" : "png"), { type }))); };
+    return assetPath(await S.assets.upload(new File([blob], "generated." + (type.includes("webp") ? "webp" : "png"), { type }), "maps")); };
   let cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(w * px)); cv.height = Math.max(1, Math.round(h * px)); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
   const img = await up(cv); if (w * h <= 6) { cv.width = cv.height = 0; return { img }; }
   const lod = []; let p = px;

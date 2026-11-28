@@ -1413,14 +1413,14 @@ function openBookEditor(id) {
 
 // ----- Images -----
 const assetPath = res => (LOCAL ? res.url : "/_blob/" + res.id);
-function pickImage(onDone) {
+function pickImage(onDone, folder) {
   // onDone(res, file): the file is passed too, so callers can read its name.
   if (!S.assets) { toast("Image uploads aren't available in this view.", "bad"); return; }
   const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/png,image/jpeg,image/webp,image/gif";
   inp.onchange = async () => {
     const f = inp.files[0]; if (!f) return;
     toast("Uploading " + f.name + "…");
-    try { const res = await S.assets.upload(f); await onDone(res, f); }
+    try { const res = await S.assets.upload(f, folder); await onDone(res, f); }
     catch (err) {
       const c = err && err.code;
       toast(c === "too_large" ? "That image is over 20 MB. Try a smaller one." : c === "unsupported_type" ? "Use a PNG, JPEG, WebP or GIF image." : c === "quota_or_state" ? "The codex's image storage is full." : "Upload failed (" + (c || "error") + "). Try again.", "bad");

@@ -730,7 +730,7 @@ async function tnOverview(T, page) {
   g.drawImage(await load(genUrl(tnTerrainSvg(T, k))), 0, 0, cv.width, cv.height);
   for (const ob of page.objs.filter(x => x.roof && String(x.img).startsWith("data:image/svg"))) { try { const im = await load(ob.img); g.save(); g.translate((ob.x + ob.w / 2) * k, (ob.y + ob.h / 2) * k); if (ob.rot) g.rotate(ob.rot * Math.PI / 180); g.drawImage(im, -ob.w / 2 * k, -ob.h / 2 * k, ob.w * k, ob.h * k); g.restore(); } catch (e) { } }
   const blob = await new Promise(res => cv.toBlob(res, "image/webp", 0.85)); cv.width = cv.height = 0; if (!blob) return null;
-  return assetPath(await S.assets.upload(new File([blob], "town-overview.webp", { type: blob.type || "image/webp" }))); }
+  return assetPath(await S.assets.upload(new File([blob], "town-overview.webp", { type: blob.type || "image/webp" }), "maps")); }
 async function tnPlaceRun(camp, o) {
   const { T, page } = tnTownPage(o), cache = page.town.img, todo = page.objs.filter(ob => ob.land || String(ob.img).startsWith("data:image/svg"));
   tnProgress("Drawing the town from afar…", 0); try { const ov = await tnOverview(T, page); if (ov) page.objs.unshift({ id: vid("o"), layer: "map", level: 0, x: 0, y: 0, w: T.W, h: T.H, img: ov, far: 1 }); } catch (e) { }

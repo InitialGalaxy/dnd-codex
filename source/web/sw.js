@@ -36,7 +36,7 @@ self.addEventListener("fetch", e => {
   const base = new URL(self.registration.scope).pathname;
   if (!u.pathname.startsWith(base)) return;
   const rel = decodeURIComponent(u.pathname.slice(base.length));
-  if (/^images\/[A-Za-z0-9._-]+$/.test(rel)) { e.respondWith(picture(rel)); return; }
+  if (/^images\/(maps\/)?[A-Za-z0-9._-]+$/.test(rel)) { e.respondWith(picture(rel)); return; }
   if (e.request.mode === "navigate" || rel === "" || rel === "index.html") { e.respondWith(page(e.request)); return; }
   if (rel === "manifest.webmanifest" || /^icon-\d+\.png$/.test(rel)) e.respondWith(caches.match(e.request).then(h => h || fetch(e.request)));
 });

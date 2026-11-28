@@ -77,20 +77,21 @@ function lfStatus(text, bad) { const el = document.getElementById("savestate"); 
 window.addEventListener("beforeunload", ev => { if (LOCAL && !GH && (LF.dirty || LF.saving)) { ev.preventDefault(); ev.returnValue = ""; } });
 
 // pictures go into images/ beside the page, so they load straight from disk
+// (folder "maps": map pictures, the generated towns' and buildings' pictures, go in images/maps/.)
 const lfAssets = {
-  async upload(file) {
+  async upload(file, folder) {
     const ext = ((file.name || "").match(/\.(png|jpe?g|webp|gif)$/i) || [, (file.type || "image/png").split("/")[1]])[1].toLowerCase().replace("jpeg", "jpg");
-    const name = Date.now().toString(36) + "-" + (slugify((file.name || "image").replace(/\.[^.]+$/, "")) || "image") + "." + ext;
-    const imgs = await LF.dir.getDirectoryHandle("images", { create: true });
+    const name = Date.now().toString(36) + "-" + (slugify((file.name || "image").replace(/\.[^.]+$/, "")) || "image") + "." + ext, sub = folder === "maps" ? "maps/" : "";
+    let imgs = await LF.dir.getDirectoryHandle("images", { create: true }); if (sub) imgs = await imgs.getDirectoryHandle("maps", { create: true });
     const w = await (await imgs.getFileHandle(name, { create: true })).createWritable();
     await w.write(file); await w.close();
-    return { id: name, url: "images/" + name, sizeBytes: file.size, contentType: file.type };
+    return { id: sub + name, url: "images/" + sub + name, sizeBytes: file.size, contentType: file.type };
   }
 };
 async function lfReadImage(path) {
   if (SERVER || GH) return await (await fetch(path)).blob();
-  const name = path.replace(/^images\//, "");
-  const imgs = await LF.dir.getDirectoryHandle("images");
+  const parts = path.replace(/^images\//, "").split("/"), name = parts.pop();
+  let imgs = await LF.dir.getDirectoryHandle("images"); for (const d of parts) imgs = await imgs.getDirectoryHandle(d);
   return await (await imgs.getFileHandle(name)).getFile();
 }
 const lfDownloads = {
@@ -234,8 +235,8 @@ function srvListen() {
   es.onopen = () => { SRV.online = true; if (dropped) { dropped = false; srvLoadAll().then(() => { lfNotify(); lfStatus("Saved"); srvFlush(); }).catch(() => {}); } };
 }
 const srvAssets = {
-  async upload(file) {
-    const r = await fetch("api/upload?name=" + encodeURIComponent(file.name || "image") + "&type=" + encodeURIComponent(file.type || ""), { method: "POST", body: file });
+  async upload(file, folder) {
+    const r = await fetch("api/upload?name=" + encodeURIComponent(file.name || "image") + "&type=" + encodeURIComponent(file.type || "") + (folder === "maps" ? "&folder=maps" : ""), { method: "POST", body: file });
     if (!r.ok) throw { code: r.status === 413 ? "too_large" : r.status === 415 ? "unsupported_type" : "error" };
     return await r.json();
   }
@@ -509,9 +510,9 @@ async function ghmFirstPull() {
 }
 // Pictures added here: kept in the cache straight away (so they show offline) and uploaded on the next sync.
 const ghmAssets = {
-  async upload(file) {
+  async upload(file, folder) {
     const ext = ((file.name || "").match(/\.(png|jpe?g|webp|gif)$/i) || [, (file.type || "image/png").split("/")[1]])[1].toLowerCase().replace("jpeg", "jpg");
-    const name = Date.now().toString(36) + "-" + (slugify((file.name || "image").replace(/\.[^.]+$/, "")) || "image") + "." + ext;
+    const name = (folder === "maps" ? "maps/" : "") + Date.now().toString(36) + "-" + (slugify((file.name || "image").replace(/\.[^.]+$/, "")) || "image") + "." + ext;
     const cache = await caches.open("codex-images");
     await cache.put(new URL("images/" + name, location.href).href, new Response(file, { headers: { "Content-Type": file.type || "image/" + ext } }));
     const pend = (await ghmGet("pending")) || []; pend.push(name); await ghmPut("pending", pend);

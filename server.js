@@ -367,7 +367,7 @@ async function ghSyncOnce(why, retry) {
     if (g.libSha && g.libSha === files.get("library.json") && baseFile) remoteFile = baseFile;
     else { const blob = await ghReq("GET", R + "/git/blobs/" + files.get("library.json")); remoteFile = JSON.parse(Buffer.from(blob.content, "base64").toString("utf8")); }
     // Pictures packed into the file (from an export or the web version) become files in images/, named as they'd be here.
-    remote = unpackImages(fromFile(remoteFile));
+    remote = unpackDocs(fromFile(remoteFile));
   }
   // 2. Combine with what's here.
   let base = {}; try { base = fromFile(baseFile || {}); } catch (e) {}
@@ -380,19 +380,24 @@ async function ghSyncOnce(why, retry) {
     docs = Object.assign({}, out, live); clearTimeout(saveTimer); save(); broadcast({}, "reload");
   }
   // Pictures: fetch ones only GitHub has, send ones only this computer has.
-  fs.mkdirSync(IMG, { recursive: true });
-  const localImgs = new Set(fs.readdirSync(IMG).filter(f => !f.startsWith(".")));
+  fs.mkdirSync(path.join(IMG, "maps"), { recursive: true });
+  const localImgs = new Set(imgList());
   // (GitHub's limits: about 5,000 requests an hour, and only so many saves a minute. Pictures go a few at a time, saved
   // to GitHub every 50, so nothing is lost if a limit is hit; whatever's left goes on the next try, when GitHub allows.)
   const KEEP = 40, budget = () => ghRate.remaining > KEEP;
   let got = 0, getLeft = 0;
   for (const [pth, sha] of files) {
-    if (!pth.startsWith("images/") || pth.split("/").length !== 2) continue;
-    const name = pth.slice(7); if (localImgs.has(name) || !/^[A-Za-z0-9._-]+$/.test(name)) continue;
+    if (!pth.startsWith("images/")) continue;
+    const name = pth.slice(7); if (localImgs.has(name) || !IMG_NAME.test(name)) continue;
+    // (Moved into maps/ here: the old copy on GitHub isn't needed.)
+    if (!name.includes("/") && localImgs.has("maps/" + name)) continue;
     if (!budget()) { getLeft++; continue; }
-    const b = await ghReq("GET", R + "/git/blobs/" + sha); fs.writeFileSync(path.join(IMG, name), Buffer.from(b.content, "base64")); localImgs.add(name); got++;
+    const b = await ghReq("GET", R + "/git/blobs/" + sha); fs.writeFileSync(path.join(IMG, ...name.split("/")), Buffer.from(b.content, "base64")); localImgs.add(name); got++;
   }
-  const newImgs = [...localImgs].filter(n => !files.has("images/" + n) && /^[A-Za-z0-9._-]+$/.test(n));
+  const newImgs = [...localImgs].filter(n => !files.has("images/" + n) && IMG_NAME.test(n));
+  // Pictures moved into maps/: GitHub already has them under their old name, so they're moved there too (no upload), and
+  // the old name taken away once nothing here still uses it.
+  const moved = newImgs.filter(n => n.startsWith("maps/") && files.has("images/" + n.slice(5)));
   const needLib = !remoteFile || !ghSame(fromFile(toFile()), remote);
   let sent = 0, sendLeft = 0, libSha = files.get("library.json") || "";
   if (needLib || newImgs.length) {
@@ -408,9 +413,11 @@ async function ghSyncOnce(why, retry) {
       if (needLib) { const b = await ghReq("POST", R + "/git/blobs", { content: Buffer.from(JSON.stringify(toFile(), null, 1)).toString("base64"), encoding: "base64" }); entries.push({ path: "library.json", mode: "100644", type: "blob", sha: b.sha }); libSha = b.sha; }
       // The library first, on its own, so it's saved even if the pictures take a while.
       if (needLib) await flush();
-      for (const n of newImgs) {
-        if (!budget()) { sendLeft = newImgs.length - sent; break; }
-        const b = await ghReq("POST", R + "/git/blobs", { content: fs.readFileSync(path.join(IMG, n)).toString("base64"), encoding: "base64" }); entries.push({ path: "images/" + n, mode: "100644", type: "blob", sha: b.sha }); sent++;
+      for (const n of moved) { const old = "images/" + n.slice(5); entries.push({ path: "images/" + n, mode: "100644", type: "blob", sha: files.get(old) }); if (!localImgs.has(n.slice(5))) entries.push({ path: old, mode: "100644", type: "blob", sha: null }); if (entries.length >= 300) await flush(); }
+      await flush();
+      for (const n of newImgs) { if (moved.includes(n)) continue;
+        if (!budget()) { sendLeft = newImgs.length - moved.length - sent; break; }
+        const b = await ghReq("POST", R + "/git/blobs", { content: fs.readFileSync(path.join(IMG, ...n.split("/"))).toString("base64"), encoding: "base64" }); entries.push({ path: "images/" + n, mode: "100644", type: "blob", sha: b.sha }); sent++;
         if (entries.length >= 50) await flush();
         await ghWait(GH_GAP);
       }
@@ -418,7 +425,7 @@ async function ghSyncOnce(why, retry) {
     } catch (e) {
       // Someone else saved in the meantime: start again from their version (once).
       if (first && (e.status === 422 || e.status === 409) && !retry) return ghSyncOnce(why, true);
-      if (e.rate) { if (first) throw e; sendLeft = newImgs.length - sent + entries.length; sent -= entries.length;
+      if (e.rate) { if (first) throw e; sendLeft = newImgs.length - moved.length - sent + entries.length; sent -= entries.length;
         const r2 = await ghSyncDone(needLib, libSha, got, sent, fromRemote, clashes); return Object.assign(r2, { note: r2.note + `; ${sendLeft} picture${sendLeft === 1 ? "" : "s"} still to send (GitHub's limit for now), carrying on at ${ghAt(e.retryAt)}`, retryAt: e.retryAt }); }
       throw e;
     }
@@ -441,18 +448,25 @@ async function ghSyncDone(needLib, libSha, got, sent, fromRemote, clashes) {
 
 // ---------- pictures: data: URLs inside saved documents are written to images/ and replaced by a link ----------
 const EXT = { "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg", "image/webp": "webp", "image/gif": "gif" };
-function saveImage(buf, ext, hint) {
-  fs.mkdirSync(IMG, { recursive: true });
+// Map pictures (map images, and the generated towns' and buildings' pictures) go in images/maps/, the rest in images/.
+function saveImage(buf, ext, hint, folder) {
+  const sub = folder === "maps" ? "maps/" : ""; fs.mkdirSync(path.join(IMG, sub), { recursive: true });
   const name = (hint ? hint.replace(/[^a-z0-9-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 40).toLowerCase() + "-" : "") + crypto.createHash("sha1").update(buf).digest("hex").slice(0, 12) + "." + ext;
-  const file = path.join(IMG, name);
+  const file = path.join(IMG, sub, name);
   if (!fs.existsSync(file)) fs.writeFileSync(file, buf);
-  return "images/" + name;
+  return "images/" + sub + name;
 }
+// Every picture in images/ and images/maps/, as "name" or "maps/name".
+function imgList() { const out = []; for (const sub of ["", "maps/"]) { let l = []; try { l = fs.readdirSync(path.join(IMG, sub), { withFileTypes: true }); } catch (e) {} for (const d of l) if (d.isFile() && !d.name.startsWith(".")) out.push(sub + d.name); } return out; }
+const IMG_NAME = /^(maps\/)?[A-Za-z0-9._-]+$/;
+// Pictures packed into a map page's document go in images/maps/.
+const imgFolderOf = p => String(p).startsWith("vttpages/") ? "maps" : "";
+function unpackDocs(map) { const o = {}; for (const [k, v] of Object.entries(map)) o[k] = unpackImages(v, imgFolderOf(k)); return o; }
 const DATA_URL = /data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=]+)/g;
-function unpackImages(v) {
-  if (typeof v === "string") return v.length > 200 && v.includes("data:image/") ? v.replace(DATA_URL, (m, t, b64) => saveImage(Buffer.from(b64, "base64"), EXT["image/" + t] || "png")) : v;
-  if (Array.isArray(v)) return v.map(unpackImages);
-  if (v && typeof v === "object") { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = unpackImages(x); return o; }
+function unpackImages(v, folder) {
+  if (typeof v === "string") return v.length > 200 && v.includes("data:image/") ? v.replace(DATA_URL, (m, t, b64) => saveImage(Buffer.from(b64, "base64"), EXT["image/" + t] || "png", "", folder)) : v;
+  if (Array.isArray(v)) return v.map(x => unpackImages(x, folder));
+  if (v && typeof v === "object") { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = unpackImages(x, folder); return o; }
   return v;
 }
 
@@ -592,7 +606,7 @@ async function handle(req, res) {
         if (role !== "gm" && op.doc) { op.doc = Object.assign({}, op.doc); delete op.doc.hidden; }
         if (op.doc && op.path.startsWith("vttlive/")) op.doc = Object.assign({}, op.doc, { _at: Date.now() });
         const sq = ++SEQ; saved[op.path] = { seq: sq };
-        if (op.doc) { const d = unpackImages(op.doc); docs[op.path] = d; broadcast({ path: op.path, doc: d, from: body.from, seq: sq }); if (merged) saved[op.path].doc = playerCopy(op.path, d); if (op.path.startsWith("characters/")) npcTokensChanged("c:" + op.path.slice(11)); else if (op.path.startsWith("entries/")) npcTokensChanged("e:" + op.path.slice(8)); }
+        if (op.doc) { const d = unpackImages(op.doc, imgFolderOf(op.path)); docs[op.path] = d; broadcast({ path: op.path, doc: d, from: body.from, seq: sq }); if (merged) saved[op.path].doc = playerCopy(op.path, d); if (op.path.startsWith("characters/")) npcTokensChanged("c:" + op.path.slice(11)); else if (op.path.startsWith("entries/")) npcTokensChanged("e:" + op.path.slice(8)); }
         else { delete docs[op.path]; broadcast({ path: op.path, doc: null, from: body.from, seq: sq }); }
       }
       // Opening or closing maps to players: their devices reload what they're allowed to see.
@@ -605,7 +619,7 @@ async function handle(req, res) {
       const data = JSON.parse((await readBody(req, 300 * 1024 * 1024)).toString("utf8"));
       if (!data || data.kind !== "lore-codex-backup") return send(res, 400, { error: "not a library file" });
       if (fs.existsSync(LIB)) { fs.mkdirSync(BAK, { recursive: true }); fs.copyFileSync(LIB, path.join(BAK, "library-before-import-" + Date.now() + ".json")); }
-      docs = unpackImages(fromFile(data)); save(); broadcast({}, "reload"); ghSoon(true);
+      docs = unpackDocs(fromFile(data)); save(); broadcast({}, "reload"); ghSoon(true);
       console.log("  Library loaded: " + Object.keys(docs).filter(k => k.startsWith("entries/")).length + " entries.");
       return send(res, 200, { ok: true });
     }
@@ -614,11 +628,11 @@ async function handle(req, res) {
       const ext = EXT[type] || ((name.match(/\.(png|jpe?g|webp|gif)$/i) || [])[1] || "").toLowerCase().replace("jpeg", "jpg");
       if (!ext) return send(res, 415, { error: "unsupported" });
       const buf = await readBody(req, 20 * 1024 * 1024);
-      const u = saveImage(buf, ext, name.replace(/\.[^.]+$/, ""));
+      const u = saveImage(buf, ext, name.replace(/\.[^.]+$/, ""), url.searchParams.get("folder") === "maps" ? "maps" : "");
       return send(res, 200, { id: u.slice(7), url: u, sizeBytes: buf.length, contentType: type });
     }
     // Plain files from the folder: pictures and the spelling dictionary. Nothing outside the folder.
-    if (req.method === "GET" && (/^\/images\/[^/\\]+$/.test(p) || p === "/dict-en.txt" || p === "/favicon.ico")) {
+    if (req.method === "GET" && (/^\/images\/(maps\/)?[^/\\]+$/.test(p) || p === "/dict-en.txt" || p === "/favicon.ico")) {
       const file = path.join(DIR, p);
       if (!file.startsWith(DIR) || !fs.existsSync(file)) return send(res, 404, "Not found", "text/plain");
       res.writeHead(200, { "Content-Type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream", "Cache-Control": "public, max-age=86400" });
@@ -628,7 +642,25 @@ async function handle(req, res) {
   } catch (e) { send(res, e.status || 500, { error: e.message }); }
 }
 
-load(); dailyBackup();
+load(); dailyBackup(); mapsFolder();
+// Once: the pictures map pages use move into images/maps/ (copied, if something else uses the same picture too), and the
+// map pages are pointed at them there.
+function mapsFolder() {
+  if (conf.mapsFolder) return;
+  try {
+    const onMaps = new Set(), elsewhere = new Set(), RE = /images\/([A-Za-z0-9._-]+)/g;
+    for (const [k, d] of Object.entries(docs)) { const j = JSON.stringify(d); let m; RE.lastIndex = 0; while ((m = RE.exec(j))) (k.startsWith("vttpages/") ? onMaps : elsewhere).add(m[1]); }
+    const move = [...onMaps].filter(n => { try { return fs.statSync(path.join(IMG, n)).isFile(); } catch (e) { return false; } });
+    if (move.length) {
+      fs.mkdirSync(path.join(IMG, "maps"), { recursive: true });
+      for (const n of move) { const a = path.join(IMG, n), b = path.join(IMG, "maps", n); if (!fs.existsSync(b)) { if (elsewhere.has(n)) fs.copyFileSync(a, b); else fs.renameSync(a, b); } else if (!elsewhere.has(n)) fs.unlinkSync(a); }
+      const set = new Set(move);
+      for (const k of Object.keys(docs)) if (k.startsWith("vttpages/")) docs[k] = JSON.parse(JSON.stringify(docs[k]).replace(RE, (m, n) => set.has(n) ? "images/maps/" + n : m));
+      save(); console.log("  Moved " + move.length + " map picture" + (move.length === 1 ? "" : "s") + " into images/maps.");
+    }
+    conf.mapsFolder = new Date().toISOString(); saveConf();
+  } catch (e) { console.log("  Couldn't sort map pictures into images/maps: " + e.message); }
+}
 
 // ---------- Tailscale Funnel: a public https link to the Funnel door ----------
 let publicUrl = "", funnelNote = "";

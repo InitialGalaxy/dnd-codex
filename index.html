@@ -2650,20 +2650,21 @@ function lfStatus(text, bad) { const el = document.getElementById("savestate"); 
 window.addEventListener("beforeunload", ev => { if (LOCAL && !GH && (LF.dirty || LF.saving)) { ev.preventDefault(); ev.returnValue = ""; } });
 
 // pictures go into images/ beside the page, so they load straight from disk
+// (folder "maps": map pictures, the generated towns' and buildings' pictures, go in images/maps/.)
 const lfAssets = {
-  async upload(file) {
+  async upload(file, folder) {
     const ext = ((file.name || "").match(/\.(png|jpe?g|webp|gif)$/i) || [, (file.type || "image/png").split("/")[1]])[1].toLowerCase().replace("jpeg", "jpg");
-    const name = Date.now().toString(36) + "-" + (slugify((file.name || "image").replace(/\.[^.]+$/, "")) || "image") + "." + ext;
-    const imgs = await LF.dir.getDirectoryHandle("images", { create: true });
+    const name = Date.now().toString(36) + "-" + (slugify((file.name || "image").replace(/\.[^.]+$/, "")) || "image") + "." + ext, sub = folder === "maps" ? "maps/" : "";
+    let imgs = await LF.dir.getDirectoryHandle("images", { create: true }); if (sub) imgs = await imgs.getDirectoryHandle("maps", { create: true });
     const w = await (await imgs.getFileHandle(name, { create: true })).createWritable();
     await w.write(file); await w.close();
-    return { id: name, url: "images/" + name, sizeBytes: file.size, contentType: file.type };
+    return { id: sub + name, url: "images/" + sub + name, sizeBytes: file.size, contentType: file.type };
   }
 };
 async function lfReadImage(path) {
   if (SERVER || GH) return await (await fetch(path)).blob();
-  const name = path.replace(/^images\//, "");
-  const imgs = await LF.dir.getDirectoryHandle("images");
+  const parts = path.replace(/^images\//, "").split("/"), name = parts.pop();
+  let imgs = await LF.dir.getDirectoryHandle("images"); for (const d of parts) imgs = await imgs.getDirectoryHandle(d);
   return await (await imgs.getFileHandle(name)).getFile();
 }
 const lfDownloads = {
@@ -2807,8 +2808,8 @@ function srvListen() {
   es.onopen = () => { SRV.online = true; if (dropped) { dropped = false; srvLoadAll().then(() => { lfNotify(); lfStatus("Saved"); srvFlush(); }).catch(() => {}); } };
 }
 const srvAssets = {
-  async upload(file) {
-    const r = await fetch("api/upload?name=" + encodeURIComponent(file.name || "image") + "&type=" + encodeURIComponent(file.type || ""), { method: "POST", body: file });
+  async upload(file, folder) {
+    const r = await fetch("api/upload?name=" + encodeURIComponent(file.name || "image") + "&type=" + encodeURIComponent(file.type || "") + (folder === "maps" ? "&folder=maps" : ""), { method: "POST", body: file });
     if (!r.ok) throw { code: r.status === 413 ? "too_large" : r.status === 415 ? "unsupported_type" : "error" };
     return await r.json();
   }
@@ -3082,9 +3083,9 @@ async function ghmFirstPull() {
 }
 // Pictures added here: kept in the cache straight away (so they show offline) and uploaded on the next sync.
 const ghmAssets = {
-  async upload(file) {
+  async upload(file, folder) {
     const ext = ((file.name || "").match(/\.(png|jpe?g|webp|gif)$/i) || [, (file.type || "image/png").split("/")[1]])[1].toLowerCase().replace("jpeg", "jpg");
-    const name = Date.now().toString(36) + "-" + (slugify((file.name || "image").replace(/\.[^.]+$/, "")) || "image") + "." + ext;
+    const name = (folder === "maps" ? "maps/" : "") + Date.now().toString(36) + "-" + (slugify((file.name || "image").replace(/\.[^.]+$/, "")) || "image") + "." + ext;
     const cache = await caches.open("codex-images");
     await cache.put(new URL("images/" + name, location.href).href, new Response(file, { headers: { "Content-Type": file.type || "image/" + ext } }));
     const pend = (await ghmGet("pending")) || []; pend.push(name); await ghmPut("pending", pend);
@@ -10283,7 +10284,7 @@ function vAddImage(force) {
     VTT.sel = { kind: "obj", id: o.id };
     await vPatch("vttpages/" + cur.id, fields);
     if (grow === "grow") { VTT.fitDone = ""; }
-  });
+  }, layer === "map" ? "maps" : "");
 }
 function vTokenPick() {
   const cur = vPageNow(); if (!cur) return;
@@ -12168,7 +12169,7 @@ function vNewMapFromImage(camp, folder) {
     for (let i = 0; i < 40 && !S.vttPages.has(id); i++) await new Promise(r => setTimeout(r, 50));
     VTT.page = id; VTT.sel = null; VTT.fitDone = ""; render();
     toast(`New map “${name}”: ${+g.w.toFixed(1)} × ${+g.h.toFixed(1)} squares.`);
-  });
+  }, "maps");
 }
 
 // ===== Walls: moving an end drags every wall joined there =====
@@ -14870,7 +14871,7 @@ async function genPyramid(svgUrl, w, h, px) {
   if (!S.assets || !S.assets.upload) return { img: svgUrl };
   const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = svgUrl; });
   const up = async cv => { const blob = await new Promise(res => cv.toBlob(res, "image/webp", 0.88)); if (!blob) throw new Error("no image"); const type = blob.type || "image/png";
-    return assetPath(await S.assets.upload(new File([blob], "generated." + (type.includes("webp") ? "webp" : "png"), { type }))); };
+    return assetPath(await S.assets.upload(new File([blob], "generated." + (type.includes("webp") ? "webp" : "png"), { type }), "maps")); };
   let cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(w * px)); cv.height = Math.max(1, Math.round(h * px)); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
   const img = await up(cv); if (w * h <= 6) { cv.width = cv.height = 0; return { img }; }
   const lod = []; let p = px;
@@ -18093,7 +18094,7 @@ async function tnOverview(T, page) {
   g.drawImage(await load(genUrl(tnTerrainSvg(T, k))), 0, 0, cv.width, cv.height);
   for (const ob of page.objs.filter(x => x.roof && String(x.img).startsWith("data:image/svg"))) { try { const im = await load(ob.img); g.save(); g.translate((ob.x + ob.w / 2) * k, (ob.y + ob.h / 2) * k); if (ob.rot) g.rotate(ob.rot * Math.PI / 180); g.drawImage(im, -ob.w / 2 * k, -ob.h / 2 * k, ob.w * k, ob.h * k); g.restore(); } catch (e) { } }
   const blob = await new Promise(res => cv.toBlob(res, "image/webp", 0.85)); cv.width = cv.height = 0; if (!blob) return null;
-  return assetPath(await S.assets.upload(new File([blob], "town-overview.webp", { type: blob.type || "image/webp" }))); }
+  return assetPath(await S.assets.upload(new File([blob], "town-overview.webp", { type: blob.type || "image/webp" }), "maps")); }
 async function tnPlaceRun(camp, o) {
   const { T, page } = tnTownPage(o), cache = page.town.img, todo = page.objs.filter(ob => ob.land || String(ob.img).startsWith("data:image/svg"));
   tnProgress("Drawing the town from afar…", 0); try { const ov = await tnOverview(T, page); if (ov) page.objs.unshift({ id: vid("o"), layer: "map", level: 0, x: 0, y: 0, w: T.W, h: T.H, img: ov, far: 1 }); } catch (e) { }
@@ -19719,14 +19720,14 @@ function openBookEditor(id) {
 
 // ----- Images -----
 const assetPath = res => (LOCAL ? res.url : "/_blob/" + res.id);
-function pickImage(onDone) {
+function pickImage(onDone, folder) {
   // onDone(res, file): the file is passed too, so callers can read its name.
   if (!S.assets) { toast("Image uploads aren't available in this view.", "bad"); return; }
   const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/png,image/jpeg,image/webp,image/gif";
   inp.onchange = async () => {
     const f = inp.files[0]; if (!f) return;
     toast("Uploading " + f.name + "…");
-    try { const res = await S.assets.upload(f); await onDone(res, f); }
+    try { const res = await S.assets.upload(f, folder); await onDone(res, f); }
     catch (err) {
       const c = err && err.code;
       toast(c === "too_large" ? "That image is over 20 MB. Try a smaller one." : c === "unsupported_type" ? "Use a PNG, JPEG, WebP or GIF image." : c === "quota_or_state" ? "The codex's image storage is full." : "Upload failed (" + (c || "error") + "). Try again.", "bad");
