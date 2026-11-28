@@ -281,7 +281,10 @@ function save() {
 // changes made here and elsewhere can be combined entry by entry: if both sides changed the same entry, this computer wins.
 const GH_BASE = path.join(DIR, "github-base.json"), GH_API = (process.env.GH_API || "https://api.github.com").replace(/\/$/, "");
 const ghConf = () => conf.github && conf.github.token && conf.github.repo ? conf.github : null;
-let ghTimer = null, ghBusy = null, ghDirty = false;
+let ghTimer = null, ghBusy = null, ghDirty = false, ghRate = { remaining: 5000, reset: 0 };
+const GH_GAP = Number(process.env.GH_GAP || 900); // (between pictures sent: GitHub limits saves a minute)
+const ghWait = ms => new Promise(r => setTimeout(r, ms));
+const ghAt = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 function ghStatus() { const g = conf.github || {}; return { connected: !!ghConf(), repo: g.repo || "", lastSync: g.lastSync || "", lastError: g.lastError || "", note: g.note || "", busy: !!ghBusy }; }
 // After changes settle for a minute, and no more than every five minutes while a game is running (fog of war changes a lot).
 function ghSoon(now) {
@@ -294,8 +297,13 @@ function ghSame(a, b) { const ka = Object.keys(a), kb = Object.keys(b); if (ka.l
 async function ghReq(method, url, body, token) {
   if (typeof fetch !== "function") throw new Error("GitHub sync needs Node.js 18 or newer: update it from nodejs.org");
   const r = await fetch(GH_API + url, { method, headers: { Authorization: "Bearer " + (token || conf.github.token), Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "dnd-codex", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  // GitHub allows so many requests an hour (and only so many saves a minute): keep count of what's left.
+  const rem = r.headers.get("x-ratelimit-remaining"), rst = r.headers.get("x-ratelimit-reset");
+  if (rem != null) ghRate = { remaining: Number(rem), reset: Number(rst) * 1000 || Date.now() + 3600000 };
   const text = await r.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) {}
-  if (!r.ok) { const err = new Error((data && data.message) || ("GitHub said " + r.status)); err.status = r.status; throw err; }
+  if (!r.ok) { const err = new Error((data && data.message) || ("GitHub said " + r.status)); err.status = r.status;
+    if ((r.status === 403 || r.status === 429) && /rate limit/i.test(err.message)) { const ra = Number(r.headers.get("retry-after")) || 0; err.rate = true; err.retryAt = ra ? Date.now() + ra * 1000 : /secondary/i.test(err.message) ? Date.now() + 120000 : (ghRate.reset || Date.now() + 3600000); }
+    throw err; }
   return data;
 }
 async function ghConnect(repo, token) {
@@ -331,11 +339,13 @@ function ghMerge(base, local, remote) {
 function ghSync(why) {
   if (!ghConf()) return Promise.resolve({ ok: false, error: "GitHub sync isn't set up." });
   if (ghBusy) { ghDirty = true; return ghBusy; }
-  ghBusy = ghSyncOnce(why).catch(e => ({ ok: false, error: e.message })).then(r => {
+  ghBusy = ghSyncOnce(why).catch(e => e.rate ? { ok: false, error: `GitHub only allows so many requests an hour, and that's used up for now. It carries on by itself at ${ghAt(e.retryAt)}.`, retryAt: e.retryAt } : { ok: false, error: e.message }).then(r => {
     ghBusy = null; const g = conf.github; if (!g) return r;
     if (r.ok) { g.lastSync = new Date().toISOString(); g.lastError = ""; g.note = r.note; } else g.lastError = r.error;
     saveConf(); const st = "event: github\ndata: " + JSON.stringify(ghStatus()) + "\n\n"; for (const c of clients) if (c.role === "gm") c.write(st);
-    if (r.ok && ghDirty) ghSoon();
+    // More to do once GitHub lets us (pictures still to send or fetch, or the hourly limit hit): try again then.
+    if (r.retryAt) { clearTimeout(ghTimer); ghTimer = setTimeout(() => ghSync("carrying on"), Math.max(30000, r.retryAt - Date.now() + 5000)); }
+    else if (r.ok && ghDirty) ghSoon();
     return r;
   });
   return ghBusy;
@@ -351,14 +361,16 @@ async function ghSyncOnce(why, retry) {
   const tree = await ghReq("GET", R + "/git/trees/" + commit.tree.sha + "?recursive=1");
   const files = new Map((tree.tree || []).filter(t => t.type === "blob").map(t => [t.path, t.sha]));
   let remote = {}, remoteFile = null;
+  // (Unchanged since the last sync: the copy kept then is the same, no need to fetch it again.)
+  let baseFile = null; try { baseFile = JSON.parse(fs.readFileSync(GH_BASE, "utf8")); } catch (e) {}
   if (files.has("library.json")) {
-    const blob = await ghReq("GET", R + "/git/blobs/" + files.get("library.json"));
-    remoteFile = JSON.parse(Buffer.from(blob.content, "base64").toString("utf8"));
+    if (g.libSha && g.libSha === files.get("library.json") && baseFile) remoteFile = baseFile;
+    else { const blob = await ghReq("GET", R + "/git/blobs/" + files.get("library.json")); remoteFile = JSON.parse(Buffer.from(blob.content, "base64").toString("utf8")); }
     // Pictures packed into the file (from an export or the web version) become files in images/, named as they'd be here.
     remote = unpackImages(fromFile(remoteFile));
   }
   // 2. Combine with what's here.
-  let base = {}; try { base = fromFile(JSON.parse(fs.readFileSync(GH_BASE, "utf8"))); } catch (e) {}
+  let base = {}; try { base = fromFile(baseFile || {}); } catch (e) {}
   const local = fromFile(toFile());
   const { out, fromRemote, clashes } = ghMerge(base, local, remote);
   const live = Object.fromEntries(Object.entries(docs).filter(([k]) => k.startsWith("vttlive/")));
@@ -370,30 +382,54 @@ async function ghSyncOnce(why, retry) {
   // Pictures: fetch ones only GitHub has, send ones only this computer has.
   fs.mkdirSync(IMG, { recursive: true });
   const localImgs = new Set(fs.readdirSync(IMG).filter(f => !f.startsWith(".")));
-  let got = 0;
+  // (GitHub's limits: about 5,000 requests an hour, and only so many saves a minute. Pictures go a few at a time, saved
+  // to GitHub every 50, so nothing is lost if a limit is hit; whatever's left goes on the next try, when GitHub allows.)
+  const KEEP = 40, budget = () => ghRate.remaining > KEEP;
+  let got = 0, getLeft = 0;
   for (const [pth, sha] of files) {
     if (!pth.startsWith("images/") || pth.split("/").length !== 2) continue;
     const name = pth.slice(7); if (localImgs.has(name) || !/^[A-Za-z0-9._-]+$/.test(name)) continue;
+    if (!budget()) { getLeft++; continue; }
     const b = await ghReq("GET", R + "/git/blobs/" + sha); fs.writeFileSync(path.join(IMG, name), Buffer.from(b.content, "base64")); localImgs.add(name); got++;
   }
   const newImgs = [...localImgs].filter(n => !files.has("images/" + n) && /^[A-Za-z0-9._-]+$/.test(n));
   const needLib = !remoteFile || !ghSame(fromFile(toFile()), remote);
-  let sent = 0;
+  let sent = 0, sendLeft = 0, libSha = files.get("library.json") || "";
   if (needLib || newImgs.length) {
-    // 3. One commit with the library and any new pictures.
-    const entries = [];
-    if (needLib) { const b = await ghReq("POST", R + "/git/blobs", { content: Buffer.from(JSON.stringify(toFile(), null, 1)).toString("base64"), encoding: "base64" }); entries.push({ path: "library.json", mode: "100644", type: "blob", sha: b.sha }); }
-    for (const n of newImgs) { const b = await ghReq("POST", R + "/git/blobs", { content: fs.readFileSync(path.join(IMG, n)).toString("base64"), encoding: "base64" }); entries.push({ path: "images/" + n, mode: "100644", type: "blob", sha: b.sha }); sent++; }
-    const t = await ghReq("POST", R + "/git/trees", { base_tree: commit.tree.sha, tree: entries });
-    const c = await ghReq("POST", R + "/git/commits", { message: "Codex sync (" + why + ")" + (sent ? ", " + sent + " picture" + (sent === 1 ? "" : "s") : ""), tree: t.sha, parents: [headSha] });
-    try { await ghReq("PATCH", R + "/git/refs/heads/" + br, { sha: c.sha, force: false }); }
-    catch (e) {
+    let parent = headSha, baseTree = commit.tree.sha, first = true; const entries = [];
+    const flush = async () => {
+      if (!entries.length) return;
+      const t = await ghReq("POST", R + "/git/trees", { base_tree: baseTree, tree: entries });
+      const c = await ghReq("POST", R + "/git/commits", { message: "Codex sync (" + why + ")" + (sent ? ", " + sent + " picture" + (sent === 1 ? "" : "s") + " so far" : ""), tree: t.sha, parents: [parent] });
+      await ghReq("PATCH", R + "/git/refs/heads/" + br, { sha: c.sha, force: false });
+      parent = c.sha; baseTree = t.sha; entries.length = 0; first = false;
+    };
+    try {
+      if (needLib) { const b = await ghReq("POST", R + "/git/blobs", { content: Buffer.from(JSON.stringify(toFile(), null, 1)).toString("base64"), encoding: "base64" }); entries.push({ path: "library.json", mode: "100644", type: "blob", sha: b.sha }); libSha = b.sha; }
+      // The library first, on its own, so it's saved even if the pictures take a while.
+      if (needLib) await flush();
+      for (const n of newImgs) {
+        if (!budget()) { sendLeft = newImgs.length - sent; break; }
+        const b = await ghReq("POST", R + "/git/blobs", { content: fs.readFileSync(path.join(IMG, n)).toString("base64"), encoding: "base64" }); entries.push({ path: "images/" + n, mode: "100644", type: "blob", sha: b.sha }); sent++;
+        if (entries.length >= 50) await flush();
+        await ghWait(GH_GAP);
+      }
+      await flush();
+    } catch (e) {
       // Someone else saved in the meantime: start again from their version (once).
-      if ((e.status === 422 || e.status === 409) && !retry) return ghSyncOnce(why, true);
+      if (first && (e.status === 422 || e.status === 409) && !retry) return ghSyncOnce(why, true);
+      if (e.rate) { if (first) throw e; sendLeft = newImgs.length - sent + entries.length; sent -= entries.length;
+        const r2 = await ghSyncDone(needLib, libSha, got, sent, fromRemote, clashes); return Object.assign(r2, { note: r2.note + `; ${sendLeft} picture${sendLeft === 1 ? "" : "s"} still to send (GitHub's limit for now), carrying on at ${ghAt(e.retryAt)}`, retryAt: e.retryAt }); }
       throw e;
     }
   }
-  fs.writeFileSync(GH_BASE, JSON.stringify(toFile()));
+  const r = await ghSyncDone(needLib, libSha, got, sent, fromRemote, clashes);
+  if (sendLeft || getLeft) { const at = Math.max(ghRate.reset || 0, Date.now() + 60000);
+    r.note += `; ${[sendLeft ? sendLeft + " picture" + (sendLeft === 1 ? "" : "s") + " still to send" : "", getLeft ? getLeft + " still to download" : ""].filter(Boolean).join(" and ")} (GitHub's hourly limit), carrying on at ${ghAt(at)}`; r.retryAt = at; }
+  return r;
+}
+async function ghSyncDone(needLib, libSha, got, sent, fromRemote, clashes) {
+  fs.writeFileSync(GH_BASE, JSON.stringify(toFile())); if (conf.github) { conf.github.libSha = libSha; saveConf(); }
   const bits = [];
   if (fromRemote) bits.push(fromRemote + " change" + (fromRemote === 1 ? "" : "s") + " from GitHub");
   if (needLib) bits.push("saved to GitHub");

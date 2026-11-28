@@ -384,7 +384,10 @@ const GHM_API = window.__CODEX_GH_API || "https://api.github.com"; // tests poin
 async function ghmReq(method, url, body, token) {
   const r = await fetch(GHM_API + url, { method, headers: { Authorization: "Bearer " + (token || GHM.cfg.token), Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
   const t = await r.text(); let d = null; try { d = t ? JSON.parse(t) : null; } catch (e) {}
-  if (!r.ok) { const er = new Error((d && d.message) || ("GitHub said " + r.status)); er.status = r.status; throw er; }
+  if (!r.ok) { let msg = (d && d.message) || ("GitHub said " + r.status);
+    // GitHub's hourly limit (shared with the PC's sync, as it's the same key): say so plainly; the five-minute check tries again.
+    if ((r.status === 403 || r.status === 429) && /rate limit/i.test(msg)) { const rs = Number(r.headers.get("x-ratelimit-reset")) * 1000; msg = `GitHub only allows so many requests an hour, and that's used up for now${rs ? `: it tries again after ${new Date(rs).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}.`; }
+    const er = new Error(msg); er.status = r.status; throw er; }
   return d;
 }
 const ghmB64 = str => { const b = new TextEncoder().encode(str); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
@@ -471,8 +474,10 @@ async function ghmSyncOnce(why, retry) {
   const tree = await ghmReq("GET", R + "/git/trees/" + commit.tree.sha + "?recursive=1");
   const files = new Map((tree.tree || []).filter(t => t.type === "blob").map(t => [t.path, t.sha]));
   let remote = {}, hadLib = false;
-  if (files.has("library.json")) { hadLib = true; const b = await ghmReq("GET", R + "/git/blobs/" + files.get("library.json")); remote = ghmDocs(JSON.parse(ghmUnB64(b.content))); }
-  const base = ghmDocs(await ghmGet("base")), local = Object.fromEntries(LF.store);
+  // (The library unchanged on GitHub since the last sync: the copy kept then stands in for it, without fetching it again.)
+  const baseFile = await ghmGet("base"), libSha = files.get("library.json") || "";
+  if (libSha) { hadLib = true; if (baseFile && libSha === (await ghmGet("libSha"))) remote = ghmDocs(baseFile); else { const b = await ghmReq("GET", R + "/git/blobs/" + libSha); remote = ghmDocs(JSON.parse(ghmUnB64(b.content))); } }
+  const base = ghmDocs(baseFile), local = Object.fromEntries(LF.store);
   const { out, fromRemote, clashes } = ghmMerge(base, local, remote);
   if (!ghmSame(out, local)) { LF.store = new Map(Object.entries(out)); lfNotify(); await ghmPut("lib", lfToFile()); }
   const pending = ((await ghmGet("pending")) || []).filter(n => !files.has("images/" + n));
@@ -480,7 +485,7 @@ async function ghmSyncOnce(why, retry) {
   let sent = 0;
   if (needLib || pending.length) {
     const entries = [], cache = await caches.open("codex-images");
-    if (needLib) { const b = await ghmReq("POST", R + "/git/blobs", { content: ghmB64(JSON.stringify(lfToFile(), null, 1)), encoding: "base64" }); entries.push({ path: "library.json", mode: "100644", type: "blob", sha: b.sha }); }
+    if (needLib) { const b = await ghmReq("POST", R + "/git/blobs", { content: ghmB64(JSON.stringify(lfToFile(), null, 1)), encoding: "base64" }); entries.push({ path: "library.json", mode: "100644", type: "blob", sha: b.sha }); GHM.newLibSha = b.sha; }
     for (const n of pending) { const hit = await cache.match(new URL("images/" + n, location.href).href); if (!hit) continue; const b = await ghmReq("POST", R + "/git/blobs", { content: await ghmBlobB64(await hit.blob()), encoding: "base64" }); entries.push({ path: "images/" + n, mode: "100644", type: "blob", sha: b.sha }); sent++; }
     const t = await ghmReq("POST", R + "/git/trees", { base_tree: commit.tree.sha, tree: entries });
     const c = await ghmReq("POST", R + "/git/commits", { message: "Codex sync from the web version (" + why + ")", tree: t.sha, parents: [headSha] });
@@ -488,7 +493,7 @@ async function ghmSyncOnce(why, retry) {
     catch (e) { if ((e.status === 422 || e.status === 409) && !retry) return ghmSyncOnce(why, true); throw e; }
   }
   await ghmPut("pending", []);
-  await ghmPut("base", lfToFile());
+  await ghmPut("base", lfToFile()); await ghmPut("libSha", needLib ? GHM.newLibSha || "" : libSha); GHM.newLibSha = "";
   const bits = [];
   if (fromRemote) bits.push(fromRemote + " change" + (fromRemote === 1 ? "" : "s") + " from GitHub");
   if (needLib) bits.push("saved to GitHub");
