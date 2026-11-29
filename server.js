@@ -285,7 +285,7 @@ let ghTimer = null, ghBusy = null, ghDirty = false, ghRate = { remaining: 5000, 
 const GH_GAP = Number(process.env.GH_GAP || 900); // (between pictures sent: GitHub limits saves a minute)
 const ghWait = ms => new Promise(r => setTimeout(r, ms));
 const ghAt = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-function ghStatus() { const g = conf.github || {}; return { connected: !!ghConf(), repo: g.repo || "", lastSync: g.lastSync || "", lastError: g.lastError || "", note: g.note || "", busy: !!ghBusy }; }
+function ghStatus() { const g = conf.github || {}; return { connected: !!ghConf(), repo: g.repo || "", lastSync: g.lastSync || "", lastError: g.lastError || "", note: g.note || "", busy: !!ghBusy, syncMaps: !!g.syncMaps }; }
 // After changes settle for a minute, and no more than every five minutes while a game is running (fog of war changes a lot).
 function ghSoon(now) {
   if (!ghConf()) return; ghDirty = true; clearTimeout(ghTimer);
@@ -382,20 +382,23 @@ async function ghSyncOnce(why, retry) {
   // Pictures: fetch ones only GitHub has, send ones only this computer has.
   fs.mkdirSync(path.join(IMG, "maps"), { recursive: true });
   const localImgs = new Set(imgList()), gone = new Set(conf.imgGone || []);
+  // Map pictures (images/maps/) stay on this computer unless "Sync map pictures" is on: they're most of the pictures, and
+  // players get them from this computer anyway.
+  const withMaps = !!g.syncMaps, skipMap = n => !withMaps && n.startsWith("maps/");
   // (GitHub's limits: about 5,000 requests an hour, and only so many saves a minute. Pictures go a few at a time, saved
   // to GitHub every 50, so nothing is lost if a limit is hit; whatever's left goes on the next try, when GitHub allows.)
   const KEEP = 40, budget = () => ghRate.remaining > KEEP;
   let got = 0, getLeft = 0;
   for (const [pth, sha] of files) {
     if (!pth.startsWith("images/")) continue;
-    const name = pth.slice(7); if (localImgs.has(name) || !IMG_NAME.test(name)) continue;
+    const name = pth.slice(7); if (localImgs.has(name) || !IMG_NAME.test(name) || skipMap(name)) continue;
     // (Moved into maps/ here: the old copy on GitHub isn't needed.)
     if (!name.includes("/") && localImgs.has("maps/" + name)) continue;
     if (gone.has(name)) continue; // (tidied away here: taken off GitHub below, not fetched back)
     if (!budget()) { getLeft++; continue; }
     const b = await ghReq("GET", R + "/git/blobs/" + sha); fs.writeFileSync(path.join(IMG, ...name.split("/")), Buffer.from(b.content, "base64")); localImgs.add(name); got++;
   }
-  const newImgs = [...localImgs].filter(n => !files.has("images/" + n) && IMG_NAME.test(n));
+  const newImgs = [...localImgs].filter(n => !files.has("images/" + n) && IMG_NAME.test(n) && !skipMap(n));
   // Pictures moved into maps/: GitHub already has them under their old name, so they're moved there too (no upload), and
   // the old name taken away once nothing here still uses it.
   const moved = newImgs.filter(n => n.startsWith("maps/") && files.has("images/" + n.slice(5)));
@@ -581,6 +584,7 @@ async function handle(req, res) {
       if (role !== "gm") return send(res, 403, { error: "gm only" });
       if (req.method === "GET") return send(res, 200, ghStatus());
       const body = req.method === "POST" ? JSON.parse((await readBody(req, 64 * 1024)).toString("utf8") || "{}") : {};
+      if (body.action === "maps") { if (conf.github) { conf.github.syncMaps = !!body.on; saveConf(); if (body.on) ghSoon(true); } return send(res, 200, ghStatus()); }
       if (body.action === "sync") { const r = await ghSync("by hand"); return send(res, r.ok ? 200 : 400, Object.assign(ghStatus(), r)); }
       // Connecting and disconnecting only from this computer itself: the key never travels over the network.
       if (!isLocal(req)) return send(res, 403, { error: "Set up GitHub sync on the computer that runs the codex." });

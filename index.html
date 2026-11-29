@@ -2898,6 +2898,8 @@ function srvGhInner() {
   if (g.connected) return `<div class="gmpin ghsync"><p><strong>Sync with GitHub</strong> <span class="muted small">On: <strong>${esc(g.repo)}</strong></span></p>
     <p class="small">Last sync: <strong>${esc(ago(g.lastSync))}</strong>${g.busy ? " · syncing…" : ""}${g.note && !g.lastError ? ` <span class="muted">(${esc(g.note)})</span>` : ""}</p>
     ${g.lastError ? `<p class="small" style="color:var(--bad)">Last try didn't work: ${esc(g.lastError)}</p>` : ""}
+    <label class="small" style="display:inline-flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="ghmaps" ${g.syncMaps ? "checked" : ""}> Sync map pictures too</label>
+    <p class="muted small" style="margin:2px 0 8px">Off: maps' pictures stay on this computer, so syncing is much quicker. Players still see them, but the phone version and other computers show those maps without their pictures.</p>
     <div class="row"><button class="btn" data-act="ghsync">Sync now</button>${host ? `<button class="btn ghost small" data-act="ghoff">Turn off</button>` : ""}</div>
     <p class="muted small">Syncs when the codex starts, a minute after changes (at most every 5 minutes during a game), and when you close it. Edits made elsewhere are combined entry by entry; if the same entry was changed in both places, the more recent edit is kept, and a copy of the library from before is saved in backups.</p></div>`;
   return `<div class="gmpin ghsync"><p><strong>Sync with GitHub</strong> <span class="muted small">Off</span></p>
@@ -2913,6 +2915,13 @@ function srvGhInner() {
     <p class="muted small">The key is kept only on this computer (in codex-config.json) and is only ever sent to GitHub. Other devices and players never see it. The repository must be private.</p>`
       : `<p class="muted small">Set this up on the computer that runs the codex.</p>`}</div>`;
 }
+document.addEventListener("change", async ev => {
+  if (!SERVER || ev.target.id !== "ghmaps") return;
+  const on = ev.target.checked, r = await fetch("api/github", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "maps", on }) }).then(r => r.json()).catch(() => null);
+  if (!r) { toast("Couldn't change that.", "bad"); ev.target.checked = !on; return; }
+  if (SRV.info && SRV.info.github) SRV.info.github.syncMaps = on;
+  toast(on ? "Map pictures will sync too, starting now." : "Map pictures stay on this computer from now on.");
+});
 function srvGhRefresh() { const box = document.getElementById("ghsync"); if (box) box.innerHTML = srvGhInner(); }
 document.addEventListener("click", async ev => {
   if (!SERVER) return;
@@ -2923,7 +2932,7 @@ document.addEventListener("click", async ev => {
   if (a === "ghon") r = await post({ action: "connect", repo: (document.getElementById("ghrepo") || {}).value || "", token: (document.getElementById("ghtoken") || {}).value || "" });
   else if (a === "ghoff") { if (!(await confirmBox("Stop syncing with GitHub? Your library stays on this computer and on GitHub; the key is removed from this computer.", "Turn off"))) { el.disabled = false; el.textContent = was; return; } r = await post({ action: "disconnect" }); }
   else r = await post({ action: "sync" });
-  if (SRV.info) SRV.info.github = { connected: r.connected, repo: r.repo, lastSync: r.lastSync, lastError: r.lastError, note: r.note, busy: false };
+  if (SRV.info) SRV.info.github = { connected: r.connected, repo: r.repo, lastSync: r.lastSync, lastError: r.lastError, note: r.note, busy: false, syncMaps: r.syncMaps };
   if (r.error && !r.connected) toast(r.error, "bad"); else if (r.error) toast("GitHub: " + r.error, "bad"); else if (a !== "ghoff") toast("GitHub: " + (r.note || "done"));
   srvGhRefresh();
 });
