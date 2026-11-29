@@ -15,10 +15,21 @@ const GEN_ROOM_TYPES = [
   ["Guard & gate", [["Guard room", "work"], ["Armoury", "store"], ["Guard chamber", "bed"], ["Captain's room", "office"], ["Gate passage", "passage", { gate: 1, dark: 1 }], ["Lock-up", "cellar"]]],
   ["Below ground", [["Cellar", "cellar"], ["Wine cellar", "cellar"], ["Beer cellar", "cellar"], ["Undercroft", "vault"], ["Vault", "vault"], ["Strongroom", "vault"], ["Smuggler's hole", "cellar"]]],
 ];
-const gedTypes = () => GEN_ROOM_TYPES.flatMap(([, l]) => l);
-const gedType = name => gedTypes().find(t => t[0] === name);
+// Every kind of room: the general ones above, then every room each generated building has (id "type:Name", its own
+// furniture list and flags), so a drawn building can have anything a generated one does.
+let GED_TYPES = null;
+const gedTypes = () => GED_TYPES || (GED_TYPES = GEN_ROOM_TYPES.flatMap(([, l]) => l).concat(typeof GEN_ROOM_CATALOG === "undefined" ? [] : GEN_ROOM_CATALOG.flatMap(([type, , rooms]) =>
+  rooms.map(([n, k, fl, f]) => [type + ":" + n, k, Object.assign({ n, fl: fl || n }, f || {})]))));
+const gedType = id => { if (!id) return null; const l = gedTypes(); return l.find(t => t[0] === id) || null; };
+const gedTypeName = t => (t[2] && t[2].n) || t[0];
+// The room picker's groups: the general kinds, then each building (by village, town, city, magic, castle).
+const GED_GROUPS = () => [["", GEN_ROOM_TYPES.map(([g]) => ["g:" + g, g])]].concat([["village", "Village"], ["", "Town"], ["city", "City"], ["magic", "Magic"], ["castle", "Castle"]].map(([g, label]) =>
+  [label, GEN_BUILDINGS.filter(b => (b.group || "") === g && (typeof GEN_ROOM_CATALOG === "undefined" || GEN_ROOM_CATALOG.some(c => c[0] === b.id))).map(b => ["t:" + b.id, b.icon + " " + b.name])]));
+const gedGroupList = g => g.startsWith("g:") ? ((GEN_ROOM_TYPES.find(x => x[0] === g.slice(2)) || [, []])[1]) : gedTypes().filter(t => t[0].startsWith(g.slice(2) + ":"));
+const gedGroupOf = id => { const t = gedType(id); if (!t) return ""; if (t[0].includes(":")) return "t:" + t[0].split(":")[0]; const g = GEN_ROOM_TYPES.find(([, l]) => l.some(x => x[0] === id)); return g ? "g:" + g[0] : ""; };
+const gedRoomOpts = (g, cur) => { const l = gedGroupList(g); return (l.some(t => t[0] === cur) ? "" : `<option value="" selected>Pick a room…</option>`) + l.map(t => `<option value="${esc(t[0])}"${t[0] === cur ? " selected" : ""}>${esc(gedTypeName(t))}</option>`).join(""); };
 const gedLevelName = lv => lv < 0 ? "Cellar" : ["Ground floor", "First floor", "Second floor", "Third floor"][lv] || `Floor ${lv + 1}`;
-const gedRoomFrom = (name, rect) => { const t = gedType(name) || ["Room", "living"], f = t[2] || {}; return Object.assign({ n: t[0], k: t[1], fl: t[0] }, f, rect); };
+const gedRoomFrom = (id, rect) => { const t = gedType(id) || ["Room", "living"], f = t[2] || {}; return Object.assign({ n: t[0], k: t[1], fl: t[0] }, f, { rt: t[0] }, rect); };
 const gedBlank = () => ({ W: 14, H: 10, doorTier: "framed", levels: [{ level: 0, rooms: [], doors: [], wins: [], front: [], gates: [], secret: [] }], stairs: [] });
 const gedKeyCells = k => { const [d, x, y] = k.split(",").map((v, i) => i ? Number(v) : v); return d === "h" ? [[x, y - 1], [x, y]] : [[x - 1, y], [x, y]]; };
 
@@ -154,12 +165,16 @@ function viewGenCustom(camp) {
 }
 function gedSideHtml() {
   const o = GEN.o, C = o.custom, tool = GED_TOOLS.find(t => t[0] === GED.tool) || GED_TOOLS[0], L = gedLevel(GED.lv), sel = GED.sel;
-  const typeSel = (id, cur) => { const known = !!gedType(cur); return `<select id="${id}">${known ? "" : `<option value="" selected>${esc(String(cur).split(":").pop())} (as it was)</option>`}${GEN_ROOM_TYPES.map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(([n]) => `<option${n === cur ? " selected" : ""}>${esc(n)}</option>`).join("")}</optgroup>`).join("")}</select>`; };
+  // Two lists: where the room comes from (a kind of room, or a building), then the room.
+  const typeSel = (id, cur) => { if (cur && !gedType(cur)) { const m = gedTypes().find(x => x[2] && x[2].fl === cur); if (m) cur = m[0]; } // (a room from before: found by its furniture list)
+    const t = gedType(cur), g = t ? gedGroupOf(cur) : (GED.pick && GED.pick[id]) || "";
+    const grp = `<select id="${id}-g" aria-label="Rooms from">${t ? "" : `<option value=""${g ? "" : " selected"}>${esc(String(cur || "").split(":").pop())} (as it was)</option>`}${GED_GROUPS().map(([label, l]) => label ? `<optgroup label="${esc(label)}">${l.map(([v, n]) => `<option value="${esc(v)}"${v === g ? " selected" : ""}>${esc(n)}</option>`).join("")}</optgroup>` : l.map(([v, n]) => `<option value="${esc(v)}"${v === g ? " selected" : ""}>${esc(n)}</option>`).join("")).join("")}</select>`;
+    return `<span class="gedrt">${grp}${g ? `<select id="${id}" aria-label="Room">${gedRoomOpts(g, cur)}</select>` : ""}</span>`; };
   let selHtml = "";
   if (sel && sel.kind === "room" && L && L.rooms[sel.i]) { const rm = L.rooms[sel.i], joined = rm.zone && L.rooms.some((q, j) => j !== sel.i && q.zone === rm.zone);
     selHtml = `<div class="gedsel"><strong>${esc(rm.n)}</strong> <span class="muted small">${rm.w} × ${rm.h} squares</span>
       <label><span>Name</span><input id="ged-rn" type="text" value="${esc(rm.n)}"></label>
-      <label><span>Kind <small class="muted">sets its floor and furniture</small></span>${typeSel("ged-rk", rm.fl && rm.fl !== "-" ? rm.fl : rm.n)}</label>
+      <label><span>Kind <small class="muted">sets its floor and furniture</small></span>${typeSel("ged-rk", rm.rt || (rm.fl && rm.fl !== "-" ? rm.fl : rm.n))}</label>
       <div class="acts"><button class="btn small ghost" data-act="gedreroll">🎲 New furniture</button><button class="btn small ghost" data-act="gedjoin">${joined ? "Wall it off again" : "Open into the next room"}</button><button class="btn small ghost danger" data-act="geddelroom">Delete room</button></div>
       ${GED.joining ? `<p class="small gedhint">Now click the room next door to open this one into it.</p>` : ""}</div>`; }
   if (sel && sel.kind === "stairs" && C.stairs[sel.i]) selHtml = `<div class="gedsel"><strong>Stairs</strong> <span class="muted small">${esc(gedLevelName(C.stairs[sel.i].lo))} to ${esc(gedLevelName(C.stairs[sel.i].lo + 1)).toLowerCase()}</span>
@@ -390,7 +405,10 @@ document.addEventListener("click", async ev => {
 });
 document.addEventListener("change", ev => {
   const t = ev.target; if (!t || !GEN.o || !GEN.o.custom || !t.id || !t.id.startsWith("ged-")) return; const C = GEN.o.custom, L = gedLevel(GED.lv), sel = GED.sel;
-  if (t.id === "ged-rt") { GED.rt = t.value; return; }
+  if (t.id === "ged-rt") { if (t.value) GED.rt = t.value; return; }
+  if (t.id === "ged-rt-g" || t.id === "ged-rk-g") { const base = t.id.slice(0, -2); GED.pick = Object.assign({}, GED.pick, { [base]: t.value }); const box = t.parentElement;
+    let s2 = box.querySelector("#" + base); if (!s2) { s2 = document.createElement("select"); s2.id = base; s2.setAttribute("aria-label", "Room"); box.appendChild(s2); }
+    s2.innerHTML = t.value ? gedRoomOpts(t.value, "") : ""; s2.hidden = !t.value; if (t.value) s2.focus(); return; }
   if (t.id === "ged-rk" && sel && sel.kind === "room" && t.value) { gedPush(); const rm = L.rooms[sel.i], was = rm.n, keep = { x: rm.x, y: rm.y, w: rm.w, h: rm.h, zone: rm.zone, hub: rm.hub };
     const base = String(rm.fl || "").split(":").pop(), named = rm.fl !== "-" && was !== base && was !== rm.fl ? was : null; // a name you typed stays
     L.rooms[sel.i] = Object.assign(gedRoomFrom(t.value, {}), JSON.parse(JSON.stringify(keep)), named ? { n: named } : {}); gedChanged(); return; }
