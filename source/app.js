@@ -535,6 +535,7 @@ function route() {
   if (h.startsWith("spell-")) return { v: "spellpage", id: h.slice(6) };
   if (h.startsWith("vtt-")) return { v: "vttc", id: h.slice(4) };
   if (h.startsWith("camp-")) return { v: "camp", id: h.slice(5) };
+  if (h.startsWith("mapedit-")) return { v: "mapedit", id: h.slice(8) };
   if (h.startsWith("gen-")) { const [camp, kind, type] = h.slice(4).split("/"); return { v: "gen", camp, kind: kind || "", type: type || "" }; }
   if (["world", "tags", "backup", "bestiary", "library", "items", "books", "home", "characters", "srd", "spells", "encounters", "vtt", "campaigns"].includes(h)) return { v: h === "vtt" ? "campaigns" : h };
   return { v: "home" };
@@ -573,6 +574,7 @@ function render() {
   else if (r.v === "world") html = viewWorld();
   else if (r.v === "tags") html = viewTags();
   else if (r.v === "home") html = viewHome();
+  else if (r.v === "mapedit") html = viewMapEdit(r.id);
   else if (r.v === "backup") html = READONLY ? viewLibrary(false) : viewBackup();
   else if (r.v === "items") html = viewItems();
   else if (r.v === "books") html = viewBooks();

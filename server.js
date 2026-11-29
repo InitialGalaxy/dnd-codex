@@ -99,7 +99,10 @@ function playerCopy(p, doc) {
   }
   if (doc && p.startsWith("vtttokens/") && doc.int && typeof doc.int === "object") doc = Object.assign({}, doc, { int: Object.assign({}, doc.int, { objs: (doc.int.objs || []).filter(o => o && o.layer !== "gm"), walls: (doc.int.walls || []).map(w => Array.isArray(w) && w[5] && w[5].secret ? w.slice(0, 5) : w) }) });
   if (!doc || !p.startsWith("vttpages/")) return doc;
-  return Object.assign({}, doc, { objs: (doc.objs || []).filter(o => o && o.layer !== "gm"), walls: (doc.walls || []).map(w => Array.isArray(w) && w[5] && w[5].secret ? w.slice(0, 5) : w) });
+  // (A generated building's plan names every room and marks its secret doors: players only get it on a map they may edit.)
+  const out = Object.assign({}, doc, { objs: (doc.objs || []).filter(o => o && o.layer !== "gm"), walls: (doc.walls || []).map(w => Array.isArray(w) && w[5] && w[5].secret ? w.slice(0, 5) : w) });
+  if (!doc.playerEdit) delete out.gen;
+  return out;
 }
 const PLAYER_COLS = ["entries", "books", "tags", "characters", "map", "maptowns", "settings", "vttcamps", "vttpages", "vtttokens", "vttfog", "vttlive", "vttdraw"];
 // Doodles: players may add drawings on a map they can see, and rub any of them out.
@@ -187,6 +190,20 @@ function playerJourney(old, j) {
   return { stops: j.stops || [], pace: ["slow", "normal", "fast"].includes(j.pace) ? j.pace : "normal", veh: typeof j.veh === "string" ? j.veh.slice(0, 80) : "",
     party: j.party && typeof j.party === "object" ? j.party : {}, mph: j.mph && typeof j.mph === "object" ? j.mph : {},
     ...(Array.isArray(j.who) ? { who: j.who.filter(x => typeof x === "string").slice(0, 60) } : {}) };
+}
+// Players rebuilding a map the GM lets them edit (a base, a bag of holding): the building's plan and what it makes (pictures,
+// walls, raised floors, stairs). The GM's own GM-layer pictures stay; nothing else about the page changes.
+const MAP_EDIT_KEYS = ["objs", "walls", "areas", "links", "levelNames", "minLevel", "maxLevel", "w", "h", "gen", "genMarked"];
+function playerMapEdit(p, doc) {
+  if (!/^vttpages\/[A-Za-z0-9_.-]+$/.test(p) || !doc) return null;
+  const old = docs[p]; if (!old || !old.playerEdit || !old.gen || !vttVisible(p.slice(9), old)) return null;
+  if (!doc.gen || typeof doc.gen !== "object" || !doc.gen.custom || JSON.stringify(doc.gen) === JSON.stringify(old.gen)) return null;
+  if (!Array.isArray(doc.objs) || doc.objs.length > 6000 || !Array.isArray(doc.walls) || doc.walls.length > 20000 || JSON.stringify(doc).length > 20e6) return null;
+  const next = Object.assign({}, old);
+  for (const k of MAP_EDIT_KEYS) if (k in doc) next[k] = doc[k];
+  next.w = Math.max(1, Math.min(200, Math.round(Number(doc.w) || old.w))); next.h = Math.max(1, Math.min(200, Math.round(Number(doc.h) || old.h)));
+  next.objs = (old.objs || []).filter(o => o && o.layer === "gm" && !o.gb).concat(doc.objs.filter(o => o && typeof o === "object" && (o.layer !== "gm" || o.gb)));
+  return unpackImages(next, "maps");
 }
 function playerDoorWrite(p, doc) {
   if (!/^vttpages\/[A-Za-z0-9_.-]+$/.test(p) || !doc) return null;
@@ -622,7 +639,7 @@ async function handle(req, res) {
       for (const op of body.ops || []) {
         if (typeof op.path !== "string" || !/^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+$/.test(op.path)) continue;
         // Players may only touch characters they can see, and can't hide or unhide one.
-        if (role !== "gm" && op.path.startsWith("vttpages/")) { const merged = playerDoorWrite(op.path, op.doc); if (!merged) { rejected.push(op.path); continue; } docs[op.path] = merged; const sq = ++SEQ; broadcast({ path: op.path, doc: merged, from: body.from, seq: sq }); saved[op.path] = { seq: sq }; continue; }
+        if (role !== "gm" && op.path.startsWith("vttpages/")) { const merged = playerMapEdit(op.path, op.doc) || playerDoorWrite(op.path, op.doc); if (!merged) { rejected.push(op.path); continue; } docs[op.path] = merged; const sq = ++SEQ; broadcast({ path: op.path, doc: merged, from: body.from, seq: sq }); saved[op.path] = { seq: sq }; continue; }
         // What the server adds to tokens for players (a form's size, an NPC's picture) comes back with their writes: drop it.
         if (role !== "gm" && op.doc && op.path.startsWith("vtttokens/")) { op.doc = Object.assign({}, op.doc); delete op.doc.formSz; delete op.doc.npc; }
         // A player moving a token sends its whole doc, which can be a moment out of date (the GM changed its fuel or HP

@@ -1547,6 +1547,7 @@ function genPage(o, opt) {
   if (porchCells.length) areas.push({ id: vid("a"), level: roofLvl, cells: cells(new Set(porchCells)) }); // its own roof: stepping onto the porch lifts only that
   // One stairs link per staircase: each joins its two floors only.
   (B.stairs || []).forEach(t => links.push({ id: vid("l"), kind: "stairs", x: ox + t.x, y: oy + t.y, w: t.w, h: t.h, levels: [t.lo, t.lo + 1] }));
+  objs.forEach(x => { x.gb = 1; }); // (made by the generator: rebuilding the map replaces these, and keeps anything added since)
   if (opt && opt.split) return { B, walls, ext, page: { objs, areas, links, roofLvl } }; // a town loads a building's inside on its own (town.js)
   return { B, page: { w: W, h: H, bg: "#6f8f4f", grid: true, light: false, fogMem: true, objs, walls: genMergeWalls(walls), areas, links, levelNames: names, minLevel: B.cellar ? -1 : 0, maxLevel: roofLvl } };
 }
@@ -1680,7 +1681,8 @@ async function genPlace(camp, o) {
   VTT.camp = camp; VTT.page = pid; if (location.hash === "#vtt-" + camp) render(); else location.hash = "vtt-" + camp; toast(`${o.name || T.name} is a new map in ${(S.vttCamps.get(camp) || {}).name || "the campaign"}. The players stay where they are.`);
 }
 document.addEventListener("click", async ev => {
-  const b = ev.target.closest && ev.target.closest("[data-act^=gen]"); if (!b || !vCanEdit()) return; const a = b.dataset.act;
+  const b = ev.target.closest && ev.target.closest("[data-act^=gen]"); if (!b) return; const a = b.dataset.act;
+  if (!vCanEdit() && !(gedMay() && ["genchk", "genreroom", "genrereset"].includes(a))) return;
   if (a === "genopt" && GEN.o) { GEN.o[b.dataset.k] = b.dataset.v; GEN.o.furnRe = {}; b.parentElement.querySelectorAll("button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); genRefresh(); return; }
   if (a === "genchk" && GEN.o) { GEN.o[b.dataset.k] = b.checked; genRefresh(); return; }
   if (a === "genreroom" && GEN.o) { const re = Object.assign({}, GEN.o.furnRe); re[b.dataset.k] = (re[b.dataset.k] || 0) + 1; GEN.o.furnRe = re; genRefresh(); return; }

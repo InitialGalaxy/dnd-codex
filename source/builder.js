@@ -106,14 +106,48 @@ function gedPush() { GED.hist.push(JSON.stringify(GEN.o.custom)); if (GED.hist.l
 function gedUndo(redo) { const from = redo ? GED.fut : GED.hist, to = redo ? GED.hist : GED.fut; if (!from.length) return; to.push(JSON.stringify(GEN.o.custom)); GEN.o.custom = JSON.parse(from.pop());
   if (!gedLevel(GED.lv)) GED.lv = 0; GED.sel = null; GEN.o.furnRe = {}; gedPaint(true); }
 
+// Editing a map on the tabletop that was made from a building (#mapedit-<page>): the GM always can, players when the GM
+// has ticked "Players can edit this map" (a base, the inside of a bag of holding). Saving rebuilds the map in place.
+const gedMay = () => vCanEdit() || !!(GEN.o && GEN.o.mapPid && S.vttPages && (S.vttPages.get(GEN.o.mapPid) || {}).playerEdit);
+function viewMapEdit(pid) {
+  const p = S.vttPages && S.vttPages.get(pid);
+  if (!p) return `<section class="page"><p class="muted">${S.vttPages ? "That map isn't here any more." : "Opening…"}</p></section>`;
+  const back = `<a href="#vtt-${esc(p.camp)}" class="vback">← Back to the table</a>`;
+  if (!p.gen || !p.gen.type || !(vCanEdit() || p.playerEdit)) return `<section class="page">${back}<p class="muted">This map can't be edited here.</p></section>`;
+  if (!GEN.o || GEN.o.mapPid !== pid) {
+    const g = p.gen; let o;
+    if (g.custom) o = Object.assign({}, g, { custom: JSON.parse(JSON.stringify(g.custom)) });
+    else { const T = genType(g.type); o = { type: "custom", seed: g.seed, size: "custom", custom: gedFromB(genBuilding(g)), furn: g.furn !== false, furnRe: {}, name: g.name || T.name, tags: (g.tags || []).slice() }; }
+    GEN.o = Object.assign(o, { type: "custom", camp: p.camp, mapPid: pid, name: p.name, _own: 1 }); GED.tool = "select";
+  }
+  return viewGenCustom(p.camp);
+}
+async function gedSaveMap(btn) {
+  const o = GEN.o, pid = o && o.mapPid, p = pid && S.vttPages.get(pid); if (!p) return;
+  const B = genBuilding(o), probs = gedCheck(B);
+  if (probs.length && !(await confirmBox(`There ${probs.length === 1 ? "is 1 thing" : `are ${probs.length} things`} to fix before it plays right (listed under the plan). Save to the map anyway?`, "Save anyway"))) return;
+  btn.disabled = true; btn.textContent = "Drawing the map…";
+  try {
+    const { page } = genPage(o); await genStoreImages(page, "Drawing the map");
+    // Anything added to the map since it was made stays (tokens' own pictures, the GM's notes); what the building made is replaced.
+    const marked = p.genMarked || (p.objs || []).some(x => x.gb), keep = (p.objs || []).filter(x => x.layer === "token" || (marked && !x.gb));
+    // Doors where they were keep their state (open, locked).
+    const old = new Map((p.walls || []).filter(w => w[5] && w[5].k === "door").map(w => [w.slice(0, 5).join(","), w[5]]));
+    const walls = page.walls.map(w => { const m = w[5] && old.get(w.slice(0, 5).join(",")); return m && w[5].k === "door" ? w.slice(0, 5).concat([Object.assign({}, w[5], { id: m.id, open: !!m.open }, m.locked ? { locked: true } : {})]) : w; });
+    const gen = genKeep(o); gen.name = p.name;
+    await vPatch("vttpages/" + pid, { objs: keep.concat(page.objs), walls, areas: page.areas, links: page.links, levelNames: page.levelNames, minLevel: page.minLevel, maxLevel: page.maxLevel, w: page.w, h: page.h, gen, genMarked: true });
+    const want = JSON.stringify(gen); for (let i = 0; i < 60 && JSON.stringify((S.vttPages.get(pid) || {}).gen) !== want; i++) await new Promise(r => setTimeout(r, 50)); // the rebuilt map arrives
+    VTT.lvlSig = ""; GEN.o = null; VTT.camp = p.camp; VTT.page = pid; VTT.fitDone = ""; location.hash = "vtt-" + p.camp; toast(`${p.name || "The map"} is rebuilt.`);
+  } catch (e) { btn.disabled = false; btn.textContent = "Save to the map"; toast("Couldn't save the map: " + (e && e.message || e), "bad"); }
+}
 function viewGenCustom(camp) {
   if (!GEN.o || GEN.o.type !== "custom" || GEN.o.camp !== camp || !GEN.o.custom) GEN.o = Object.assign(genDefaults("custom"), { camp, size: "custom", custom: gedBlank() });
   if (GED.o !== GEN.o) { GED.o = GEN.o; GED.lv = 0; GED.sel = null; GED.hist = []; GED.fut = []; GED.joining = false; } // a different building: start its history afresh
   if (!GEN.o._own) { GEN.o.custom = JSON.parse(JSON.stringify(GEN.o.custom)); GEN.o._own = 1; } // a copy to change, not the saved one
   if (!gedLevel(GED.lv)) GED.lv = 0;
   const o = GEN.o;
-  return `<section class="page genpage"><a href="#gen-${esc(camp)}/building" class="vback">← Buildings</a>
-    <h1>✏️ Custom building</h1><p class="muted">Draw the rooms on the grid, then the doors, windows and stairs. The furniture fills itself in, and every piece stays reachable.</p>
+  return `<section class="page genpage">${o.mapPid ? `<a href="#vtt-${esc(camp)}" class="vback">← Back to the table</a>` : `<a href="#gen-${esc(camp)}/building" class="vback">← Buildings</a>`}
+    <h1>✏️ ${o.mapPid ? "Editing " + esc(o.name || "the map") : "Custom building"}</h1><p class="muted">Draw the rooms on the grid, then the doors, windows and stairs. The furniture fills itself in, and every piece stays reachable.${o.mapPid ? " Save to the map when you're done: tokens stay where they are." : ""}</p>
     <div class="genlayout gedlayout"><div class="genopts" id="ged-side">${gedSideHtml()}</div>
     <div class="gedmain"><div id="ged-floors" class="gedfloors">${gedFloorsHtml()}</div><div id="ged-canvas"></div><div id="ged-checks"></div></div></div>
     <h2 class="sect">Every floor</h2><div class="genpreview" id="genpreview">${genPreviewHtml(o)}</div></section>`;
@@ -143,9 +177,9 @@ function gedSideHtml() {
     <label class="genchk"><input type="checkbox" data-act="genchk" data-k="furn"${o.furn !== false ? " checked" : ""}> <span>Furniture <small class="muted">fills itself in; 🎲 on a room for new</small></span></label>
     <label class="genchk"><input type="checkbox" data-act="genchk" data-k="overlay"${o.overlay ? " checked" : ""}> <span>Show walls, doors &amp; windows <small class="muted">as the tabletop will use them</small></span></label>
     <hr>
-    <label><span>Name</span><input id="gen-name" type="text" value="${esc(o.name || "")}" placeholder="Custom building"></label>
+    ${o.mapPid ? `<div class="acts"><button class="btn" data-act="gedmapsave">Save to the map</button><a class="btn ghost" href="#vtt-${esc(o.camp)}">Cancel</a></div>` : `<label><span>Name</span><input id="gen-name" type="text" value="${esc(o.name || "")}" placeholder="Custom building"></label>
     <label><span>Tags <small class="muted">comma between</small></span><input id="gen-tags" type="text" value="${esc((o.tags || []).join(", "))}"></label>
-    <div class="acts"><button class="btn" data-act="gensave">${o.pid ? "Save changes" : "Save to your buildings"}</button><button class="btn ghost" data-act="genplace" data-camp="${esc(o.camp)}">Place in the campaign</button></div>`;
+    <div class="acts"><button class="btn" data-act="gensave">${o.pid ? "Save changes" : "Save to your buildings"}</button><button class="btn ghost" data-act="genplace" data-camp="${esc(o.camp)}">Place in the campaign</button></div>`}`;
 }
 function gedFloorsHtml() {
   const C = GEN.o.custom, lvs = C.levels.map(l => l.level).sort((a, b) => b - a), top = Math.max(...lvs), hasCellar = lvs.includes(-1);
@@ -309,9 +343,11 @@ document.addEventListener("pointerup", ev => {
     gedChanged(); }
 });
 document.addEventListener("click", async ev => {
-  const b = ev.target.closest && ev.target.closest("[data-act^=ged],[data-act=gencopy],[data-act=genchk],[data-act=genreroom],[data-act=genrereset]"); if (!b || !vCanEdit()) return; const a = b.dataset.act;
-  if (a === "gednew") { GEN.o = null; return; } // the card: a fresh plan (the link then opens it)
+  const b = ev.target.closest && ev.target.closest("[data-act^=ged],[data-act=gencopy],[data-act=genchk],[data-act=genreroom],[data-act=genrereset]"); if (!b || !gedMay()) return; const a = b.dataset.act;
+  if (a === "gednew") { if (vCanEdit()) GEN.o = null; return; } // the card: a fresh plan (the link then opens it)
   if (!GEN.o) return;
+  if (a === "gedmapsave") { gedSaveMap(b); return; }
+  if (a === "gencopy" && !vCanEdit()) return;
   if (a === "gencopy") { genReadForm(); const T = genType(GEN.o.type), o0 = GEN.o, B = genBuilding(o0);
     GEN.o = { type: "custom", camp: o0.camp, seed: o0.seed, size: "custom", custom: gedFromB(B), furn: o0.furn !== false, furnRe: {}, overlay: o0.overlay, name: o0.name || T.name, tags: (o0.tags || []).slice(), _own: 1 };
     GED.lv = 0; GED.sel = null; GED.hist = []; GED.fut = []; GED.tool = "select"; location.hash = `gen-${o0.camp}/building/custom`; return; }
