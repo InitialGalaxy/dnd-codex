@@ -2887,7 +2887,9 @@ function srvPinHtml() {
     <p style="margin-top:14px"><strong>Player password</strong> <span class="muted small">${window.__CODEX_PLAYER_PW_SET || (SRV.info && SRV.info.playerPwSet) ? "Set. Changing it signs every player out." : "Not set yet: players can't join from the internet, and join freely on your home Wi-Fi."}</span></p>
     <div class="row"><label><span class="sr">New player password</span><input id="srvnewppw" type="password" placeholder="New player password (4+ characters)" autocomplete="new-password"></label><button class="btn" data-act="srvsetppw">Save password</button></div>
     <p class="muted small">This computer is always the GM. Players see everything except entries and books marked hidden, and can only change characters. Once a player password is set, players need it on your home Wi-Fi too. Five wrong passwords lock that device out for 15 minutes.</p></div>
-    <div id="ghsync">${srvGhInner()}</div>`;
+    <div id="ghsync">${srvGhInner()}</div>
+    <div class="gmpin"><p><strong>Unused pictures</strong> <span class="muted small">Pictures nothing uses any more, from deleted maps, replaced portraits and the like.</span></p>
+    <div class="row"><button class="btn" data-act="imgscan">Clean up unused pictures</button></div></div>`;
 }
 // ---------- Sync with GitHub (GM): the library and pictures kept in a private repository ----------
 function srvGhInner() {
@@ -2930,6 +2932,27 @@ document.addEventListener("click", async ev => {
   const el = ev.target.closest("[data-act]"); if (!el) return;
   const a = el.dataset.act;
   if (a === "srvlogin") srvLogin(el.dataset.v);
+  else if (a === "imgscan") {
+    const mb = b => b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+    el.disabled = true; const was = el.textContent; el.textContent = "Looking…";
+    try {
+      const r = await (await fetch("api/images/unused")).json();
+      if (!r.count) { toast(`All ${r.total} picture${r.total === 1 ? " is" : "s are"} in use. Nothing to clean up.`); return; }
+      const gh = SRV.info && SRV.info.github && SRV.info.github.connected;
+      const ok = await new Promise(done => openModal(`<h2>Clean up unused pictures</h2>
+        <p><strong>${r.count}</strong> of ${r.total} pictures aren't used by anything in the library${r.maps ? ` (${r.maps} of them map pictures)` : ""}: <strong>${mb(r.bytes)}</strong> in all.</p>
+        <p>Delete them from this computer${gh ? " and from GitHub" : ""}?</p>
+        <p class="muted small">Restoring an older backup that used them would bring those maps or entries back without their pictures${gh ? " (GitHub's history still has them, if ever needed)" : ""}.</p>
+        <div class="acts"><button class="btn danger" id="cyes">Delete ${r.count}</button><button class="btn ghost" id="cno">Cancel</button></div>`, m => {
+        m.querySelector("#cyes").onclick = () => { closeModal(); done(true); }; m.querySelector("#cno").onclick = () => { closeModal(); done(false); }; }));
+      if (!ok) return;
+      el.textContent = gh ? "Syncing, then cleaning up…" : "Cleaning up…";
+      const res = await fetch("api/images/clean", { method: "POST" }), d = await res.json().catch(() => ({}));
+      if (!res.ok) toast(d.error || "Couldn't clean up the pictures.", "bad");
+      else toast(`Deleted ${d.removed} unused picture${d.removed === 1 ? "" : "s"} (${mb(d.bytes)})${gh && d.removed ? ". GitHub follows in a moment." : "."}`);
+    } catch (e) { toast("Couldn't clean up the pictures.", "bad"); }
+    finally { el.disabled = false; el.textContent = was; }
+  }
   else if (a === "srvrole") { await fetch("api/logout", { method: "POST" }); location.reload(); }
   else if (a === "srvsetpin") {
     const pin = (document.getElementById("srvnewpin") || {}).value || "";

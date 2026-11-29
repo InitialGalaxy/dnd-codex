@@ -381,7 +381,7 @@ async function ghSyncOnce(why, retry) {
   }
   // Pictures: fetch ones only GitHub has, send ones only this computer has.
   fs.mkdirSync(path.join(IMG, "maps"), { recursive: true });
-  const localImgs = new Set(imgList());
+  const localImgs = new Set(imgList()), gone = new Set(conf.imgGone || []);
   // (GitHub's limits: about 5,000 requests an hour, and only so many saves a minute. Pictures go a few at a time, saved
   // to GitHub every 50, so nothing is lost if a limit is hit; whatever's left goes on the next try, when GitHub allows.)
   const KEEP = 40, budget = () => ghRate.remaining > KEEP;
@@ -391,6 +391,7 @@ async function ghSyncOnce(why, retry) {
     const name = pth.slice(7); if (localImgs.has(name) || !IMG_NAME.test(name)) continue;
     // (Moved into maps/ here: the old copy on GitHub isn't needed.)
     if (!name.includes("/") && localImgs.has("maps/" + name)) continue;
+    if (gone.has(name)) continue; // (tidied away here: taken off GitHub below, not fetched back)
     if (!budget()) { getLeft++; continue; }
     const b = await ghReq("GET", R + "/git/blobs/" + sha); fs.writeFileSync(path.join(IMG, ...name.split("/")), Buffer.from(b.content, "base64")); localImgs.add(name); got++;
   }
@@ -399,8 +400,9 @@ async function ghSyncOnce(why, retry) {
   // the old name taken away once nothing here still uses it.
   const moved = newImgs.filter(n => n.startsWith("maps/") && files.has("images/" + n.slice(5)));
   const needLib = !remoteFile || !ghSame(fromFile(toFile()), remote);
+  const goneHere = [...gone].filter(n => files.has("images/" + n) && !localImgs.has(n));
   let sent = 0, sendLeft = 0, libSha = files.get("library.json") || "";
-  if (needLib || newImgs.length) {
+  if (needLib || newImgs.length || goneHere.length) {
     let parent = headSha, baseTree = commit.tree.sha, first = true; const entries = [];
     const flush = async () => {
       if (!entries.length) return;
@@ -414,7 +416,9 @@ async function ghSyncOnce(why, retry) {
       // The library first, on its own, so it's saved even if the pictures take a while.
       if (needLib) await flush();
       for (const n of moved) { const old = "images/" + n.slice(5); entries.push({ path: "images/" + n, mode: "100644", type: "blob", sha: files.get(old) }); if (!localImgs.has(n.slice(5))) entries.push({ path: old, mode: "100644", type: "blob", sha: null }); if (entries.length >= 300) await flush(); }
+      for (const n of goneHere) { entries.push({ path: "images/" + n, mode: "100644", type: "blob", sha: null }); if (entries.length >= 300) await flush(); }
       await flush();
+      if (gone.size) { conf.imgGone = []; saveConf(); }
       for (const n of newImgs) { if (moved.includes(n)) continue;
         if (!budget()) { sendLeft = newImgs.length - moved.length - sent; break; }
         const b = await ghReq("POST", R + "/git/blobs", { content: fs.readFileSync(path.join(IMG, ...n.split("/"))).toString("base64"), encoding: "base64" }); entries.push({ path: "images/" + n, mode: "100644", type: "blob", sha: b.sha }); sent++;
@@ -459,6 +463,15 @@ function saveImage(buf, ext, hint, folder) {
 // Every picture in images/ and images/maps/, as "name" or "maps/name".
 function imgList() { const out = []; for (const sub of ["", "maps/"]) { let l = []; try { l = fs.readdirSync(path.join(IMG, sub), { withFileTypes: true }); } catch (e) {} for (const d of l) if (d.isFile() && !d.name.startsWith(".")) out.push(sub + d.name); } return out; }
 const IMG_NAME = /^(maps\/)?[A-Za-z0-9._-]+$/;
+// Pictures nothing in the library uses any more (a map deleted, a portrait replaced). Ones added in the last 10 minutes
+// are left alone: they may be about to be used.
+function imgUnused() {
+  const used = new Set(), RE = /images\/((?:maps\/)?[A-Za-z0-9._-]+)/g, j = JSON.stringify(docs); let m;
+  while ((m = RE.exec(j))) used.add(m[1]);
+  const out = [], fresh = Date.now() - 10 * 60000;
+  for (const n of imgList()) { if (used.has(n)) continue; let st; try { st = fs.statSync(path.join(IMG, ...n.split("/"))); } catch (e) { continue; } if (st.mtimeMs > fresh) continue; out.push({ n, size: st.size }); }
+  return out;
+}
 // Pictures packed into a map page's document go in images/maps/.
 const imgFolderOf = p => String(p).startsWith("vttpages/") ? "maps" : "";
 function unpackDocs(map) { const o = {}; for (const [k, v] of Object.entries(map)) o[k] = unpackImages(v, imgFolderOf(k)); return o; }
@@ -574,6 +587,21 @@ async function handle(req, res) {
       if (body.action === "disconnect") { delete conf.github; saveConf(); try { fs.unlinkSync(GH_BASE); } catch (e) {} return send(res, 200, ghStatus()); }
       if (body.action === "connect") { const r = await ghConnect(String(body.repo || "").trim(), String(body.token || "").trim()); return send(res, r.ok ? 200 : 400, Object.assign(ghStatus(), r)); }
       return send(res, 400, { error: "unknown action" });
+    }
+    // Tidying pictures (GM): what nothing uses, and taking those away, here and (on the next sync) on GitHub.
+    if (p === "/api/images/unused" && req.method === "GET") {
+      if (role !== "gm") return send(res, 403, { error: "gm only" });
+      const l = imgUnused(); return send(res, 200, { count: l.length, bytes: l.reduce((a, x) => a + x.size, 0), maps: l.filter(x => x.n.startsWith("maps/")).length, total: imgList().length });
+    }
+    if (p === "/api/images/clean" && req.method === "POST") {
+      if (role !== "gm") return send(res, 403, { error: "gm only" });
+      // First catch up with GitHub, so a picture another device has just started using isn't taken away.
+      if (ghConf()) { const r = await ghSync("before tidying pictures"); if (!r.ok) return send(res, 400, { error: "Couldn't sync with GitHub first, so nothing was removed. " + (r.error || "") }); }
+      const l = imgUnused(), gone = new Set(conf.imgGone || []); let bytes = 0, n = 0;
+      for (const x of l) { try { fs.unlinkSync(path.join(IMG, ...x.n.split("/"))); bytes += x.size; n++; gone.add(x.n); if (x.n.startsWith("maps/")) gone.add(x.n.slice(5)); } catch (e) {} }
+      conf.imgGone = [...gone]; saveConf(); if (n) ghSoon(true);
+      console.log("  Removed " + n + " unused picture" + (n === 1 ? "" : "s") + ".");
+      return send(res, 200, { removed: n, bytes });
     }
     if (p === "/api/all" && req.method === "GET") {
       const out = role === "gm" ? docs : Object.fromEntries(Object.entries(docs).filter(([k, d]) => playerSees(k, d)).map(([k, d]) => [k, playerCopy(k, d)]));
