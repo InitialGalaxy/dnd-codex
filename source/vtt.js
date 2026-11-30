@@ -495,13 +495,20 @@ function vToolsHtml() {
   const L = [["map", "Map", "Battle maps and backgrounds, under the grid"], ["token", "Tokens", "Creatures and things players can see"], ["gm", "GM", "Only you can see these"], ["walls", "Walls", "Lines that block sight"], ["lights", "Lights", "Torches, lanterns and glows: click to place one, drag to move it"]];
   const T = [["select", "↖", "Select and move (V)"], ["pan", "✋", "Pan (H, or drag empty space)"], ["measure", "📏", "Measure (M)"], ["wall", "╱", "Draw walls (W): click points, double-click or Enter to finish"], ["area", "▦", "Raised squares (A): drag over the squares that are up on the level you're editing (a rooftop or upper floor). Alt-drag to remove squares."], ["link", "⇅", "Stairs or lift (S): drag over the squares; tokens standing there get a button to change level"], ["draw", "✏️", "Draw (D): doodle on the map for everyone to see"], ["scale", "📐", "Travel scale: drag a line and say how much travel it is (e.g. one day)"], ["gridfit", "#", "Move the grid: drag the grid onto the squares drawn in the picture, size it with the corner handle, then Apply. Every level moves together."], ["align", "⊞", "Line up with the grid: drag across something on the map (a corridor, a door) and say how many squares it is. Every level moves together."], ["travel", "🧭", "Travel (T): click out a route to see how long it takes; double-click or Enter to finish"], ["ping", "📍", "Ping (P): click to flash a spot for everyone; Shift-click to move everyone's view there. Or hold the mouse still on the map anywhere."]];
   { const hp = (vPageNow() || {}).p; if (hp && vHexOf(hp)) T.splice(T.findIndex(x => x[0] === "scale") + 1 || T.length, 0, ["terrain", "🛣", "Roads and impassable hexes: paint them for the route planner"]); }
+  // Each kind of map has the tools it needs: a live map's or base's walls, raised floors and stairs come from its plan
+  // (✏️ Edit map changes them); only a travel map travels; only a battlemap's grid is fitted to a picture. (Ping: hold still.)
+  { const hp = (vPageNow() || {}).p, k = vKind(hp), plan = k === "live" || k === "base", veh = hp && hp.vehicle;
+    const keep = v => v === "ping" || v === "align" ? false : (v === "wall" || v === "area" || v === "link") ? !plan && k !== "travel" : v === "gridfit" ? k === "battle" || veh : v === "scale" ? k === "travel" && !vHexOf(hp) : v === "travel" || v === "terrain" ? k === "travel" : true;
+    for (let i = T.length - 1; i >= 0; i--) if (!keep(T[i][0])) T.splice(i, 1);
+    const gf = T.find(x => x[0] === "gridfit"); if (gf) gf[2] = "Fit the grid to the map picture: drag the grid onto it, or measure something on it"; }
   return `<div class="vgroup"><span class="vlab">Layer</span>${L.map(([v, l, t]) => `<button class="vbtn${VTT.layer === v ? " on" : ""}" data-act="vttlayer" data-v="${v}" title="${t}" aria-pressed="${VTT.layer === v}">${l}</button>`).join("")}</div>
-    <div class="vgroup"><span class="vlab">Tool</span>${T.map(([v, l, t]) => `<button class="vbtn icon${VTT.tool === v ? " on" : ""}" data-act="vtttool" data-v="${v}" title="${t}" aria-label="${t}" aria-pressed="${VTT.tool === v}">${l}</button>`).join("")}</div>
+    <div class="vgroup"><span class="vlab">Tool</span>${T.map(([v, l, t]) => { const on = VTT.tool === v || (v === "gridfit" && VTT.tool === "align"); return `<button class="vbtn icon${on ? " on" : ""}" data-act="vtttool" data-v="${v}" title="${t}" aria-label="${t}" aria-pressed="${on}">${l}</button>`; }).join("")}</div>
     <div class="vgroup vundo"><button class="vbtn" data-act="vttundo"${VTT.undo.length ? "" : " disabled"} title="Undo (Ctrl+Z)">↶ Undo</button><button class="vbtn" data-act="vttredo"${VTT.redo.length ? "" : " disabled"} title="Redo (Ctrl+Shift+Z)">↷ Redo</button></div>
     ${vWorkshopToolsHtml((vPageNow() || {}).p)}
     ${vLevelToolsHtml()}
     ${vMeasToolsHtml(true)}
     ${VTT.tool === "draw" ? `<div class="vgroup"><span class="vlab">Pen</span>${vPenHtml(true)}</div>` : ""}
+    ${VTT.tool === "gridfit" || VTT.tool === "align" ? `<div class="vgroup"><span class="vlab">Fit the grid</span><div class="seg">${[["gridfit", "Drag the grid"], ["align", "Measure something"]].map(([v, l]) => `<button class="${VTT.tool === v ? "on" : ""}" data-act="vtttool" data-v="${v}" aria-pressed="${VTT.tool === v}">${l}</button>`).join("")}</div></div>` : ""}
     ${VTT.tool === "gridfit" ? vGridEdToolsHtml() : ""}${VTT.tool === "terrain" ? vTrTerrainToolsHtml() : ""}
     ${VTT.tool === "travel" || VTT.tool === "scale" || VTT.tool === "align" ? `<div class="vgroup"><span class="vlab">${VTT.tool === "scale" ? "Scale" : VTT.tool === "align" ? "Line up" : "Travel"}</span>${vTravelToolsHtml(true)}</div>` : ""}
     ${VTT.tool === "wall" ? `<div class="vgroup"><span class="vlab">Draw as</span><div class="seg vwk">${[["wall", "Wall"], ["door", "🚪 Door"], ["window", "🪟 Window"]].map(([v, l]) => `<button class="${(VTT.wallKind || "wall") === v ? "on" : ""}" data-act="vttwk" data-v="${v}" aria-pressed="${(VTT.wallKind || "wall") === v}">${l}</button>`).join("")}</div>
@@ -1005,7 +1012,7 @@ function vWire(view) {
     if (ev.button === 2 && drag && drag.kind === "tok") return;
     ptrs.delete(ev.pointerId); if (ptrs.size < 2) pinch = null;
     const d = drag; drag = null; if (!d) return;
-    if (d.kind === "meas") { vLiveMeas(true); return; }
+    if (d.kind === "meas") { const m = VTT.meas; if (!m || m.shape === "line" || Math.hypot(m.e[0] - m.s[0], m.e[1] - m.s[1]) < 0.1) { vMeasClear(); return; } vLiveMeas(true); return; } // (a ruler goes when you let go; a shape stays until a tap or Esc)
     if (d.kind === "link") { vLinkAdd(d); return; }
     if (d.kind === "area") { vAreaPaint(d); return; }
     if (d.kind === "draw") { vDrawSave(d.pts); return; }
@@ -1086,7 +1093,6 @@ document.addEventListener("keydown", ev => {
   const k = ev.key;
   if (k === "Escape" && VTT.meas) { vMeasClear(); return; }
   if (k === "m" || k === "M") { vSetTool(VTT.tool === "measure" ? "select" : "measure"); return; }
-  if (k === "p" || k === "P") { vSetTool(VTT.tool === "ping" ? "select" : "ping"); return; }
   if ((k === "[" || k === "]") && vCanEdit() && VTT.sel && VTT.sel.kind === "tok") { vTokZ(k === "]" ? "up" : "down"); return; }
   if ((k === "t" || k === "T") && (vCanEdit() || vTravelOk(((vPageNow() || {}).p)))) { vSetTool(VTT.tool === "travel" ? "select" : "travel"); return; }
   if (k === "Enter" && VTT.meas && VTT.meas.shape === "travel" && VTT.meas.open) { vTravelFinish(); return; }
@@ -1371,36 +1377,6 @@ async function vAlignPage(pid, A, B, n, snap, fit) {
   await vTransformPage(pid, k, dx, dy, Math.min(200, W), Math.min(200, H));
   toast(`Lined up: ${n} square${n === 1 ? "" : "s"} across (${Math.round(k * 100)}%). The page is ${Math.min(200, W)} × ${Math.min(200, H)}. Undo puts it back.`);
 }
-// ----- Page settings -----
-function vSettings() {
-  const cur = vPageNow(); if (!cur) return;
-  const p = cur.p;
-  openModal(`<h2>Page settings</h2><form class="vset">
-    <label><span>Name</span><input id="vs-name" type="text" value="${esc(p.name || "")}"></label>
-    <div class="frow tight"><label><span>Width (squares)</span><input id="vs-w" type="number" min="1" max="200" value="${p.w}"></label><label><span>Height (squares)</span><input id="vs-h" type="number" min="1" max="200" value="${p.h}"></label><label><span>Background</span><input id="vs-bg" type="color" value="${esc(p.bg || "#1b1f27")}"></label></div>
-    <label><span>Folder</span><select id="vs-folder"><option value="">(top level)</option>${vFolders(S.vttCamps.get(p.camp)).map(f => `<option value="${esc(f.id)}"${p.folder === f.id ? " selected" : ""}>${esc(vFolderPath(S.vttCamps.get(p.camp), f.parent) + f.name)}</option>`).join("")}</select></label>
-    <label class="check"><input id="vs-open" type="checkbox"${p.open ? " checked" : ""}> Players can switch to this map themselves <small class="muted">it appears in their map list, like a base they can teleport to</small></label>
-    <label class="check"><input id="vs-grid" type="checkbox"${p.grid !== false ? " checked" : ""}> Show the grid</label>
-    <label class="check"><input id="vs-light" type="checkbox"${p.light ? " checked" : ""}> Dynamic lighting <small class="muted">players only see what their tokens can see past walls</small></label>
-    <label class="check"><input id="vs-mem" type="checkbox"${p.fogMem !== false ? " checked" : ""}> Remember explored areas <small class="muted">places a token has seen stay dimly visible</small></label>
-    <div class="acts wrap"><button class="btn" type="submit">Save</button><button class="btn ghost" type="button" id="vs-fog">Reset explored areas</button><button class="btn ghost" type="button" id="vs-fogall">Explore whole map</button><button class="btn ghost" type="button" id="vs-walls">Remove all walls</button><button class="btn ghost danger" type="button" id="vs-del">Delete page</button><button class="btn ghost" type="button" data-act="closemodal">Cancel</button></div></form>`, m => {
-    m.querySelector("form").onsubmit = ev => {
-      ev.preventDefault();
-      const n = (id, lo, hi, d) => Math.max(lo, Math.min(hi, Math.round(Number(m.querySelector(id).value) || d)));
-      vPatch("vttpages/" + cur.id, { name: m.querySelector("#vs-name").value.trim() || "Page", w: n("#vs-w", 1, 200, 15), h: n("#vs-h", 1, 200, 15), bg: m.querySelector("#vs-bg").value, grid: m.querySelector("#vs-grid").checked, light: m.querySelector("#vs-light").checked, fogMem: m.querySelector("#vs-mem").checked, folder: m.querySelector("#vs-folder").value, open: m.querySelector("#vs-open").checked });
-      VTT.fitDone = ""; closeModal();
-    };
-    m.querySelector("#vs-fogall").onclick = async () => { closeModal(); await vFogAll(cur); };
-    m.querySelector("#vs-fog").onclick = async () => { closeModal(); if (await confirmBox("Forget everything the players' tokens have explored on this page?", "Reset")) { VTT.fogBits = null; VTT.fogKey = ""; await vDel("vttfog/" + cur.id).catch(() => {}); vDraw(); } };
-    m.querySelector("#vs-walls").onclick = async () => { closeModal(); if (await confirmBox(`Remove all ${(p.walls || []).length} walls from this page?`, "Remove walls")) vPatch("vttpages/" + cur.id, { walls: [] }); };
-    m.querySelector("#vs-del").onclick = async () => {
-      closeModal(); if (!(await confirmBox(`Delete the page “${p.name}” and its tokens?`, "Delete page"))) return;
-      for (const [tid] of vTokens(cur.id)) await vDel("vtttokens/" + tid);
-      await vDel("vttfog/" + cur.id).catch(() => {}); await vDel("vttpages/" + cur.id); VTT.page = null; render();
-    };
-  });
-}
-
 // ----- Actions -----
 async function vttAction(a, el, ev) {
   if (a === "vttexfill") { const t = S.vttTokens.get(el.dataset.id), ex = vExOf(t); if (!ex) return;
@@ -1535,12 +1511,11 @@ document.addEventListener("change", ev => {
 const VSHAPES = [["line", "📏", "Ruler"], ["beam", "▬", "Line / beam"], ["cone", "◣", "Cone"], ["square", "■", "Cube / square"], ["circle", "●", "Sphere / circle"]];
 function vMeasToolsHtml(gm) {
   const on = VTT.tool === "measure";
-  const bc = window.__CODEX_SERVER ? `<label class="check small vbcast" title="Everyone at the table sees your measurements"><input type="checkbox" data-act="vttmbcast"${VTT.mbcast ? " checked" : ""}> Broadcast</label>` : "";
-  const clr = VTT.meas ? `<button class="vbtn" data-act="vttmclear" title="Clear your measurement (Esc)">✕ Clear</button>` : "";
+  const bc = "", clr = ""; // (measurements are always shared; a ruler goes when you let go, a shape with a tap or Esc)
   const shapes = VSHAPES.map(([v, i, l]) => `<button class="vbtn icon${VTT.mshape === v ? " on" : ""}" data-act="vttmshape" data-v="${v}" title="${l}" aria-label="${l}" aria-pressed="${VTT.mshape === v}">${i}</button>`).join("");
   const beam = VTT.mshape === "beam" ? `<select data-act="vttmbeam" class="vbeamw" aria-label="Beam width">${[5, 10, 15, 20, 30].map(n => `<option value="${n}"${VTT.mbeam === n ? " selected" : ""}>${n} ft</option>`).join("")}</select>` : "";
   if (gm) return on || VTT.meas ? `<div class="vgroup"><span class="vlab">Measure</span>${on ? `<div class="vshapes">${shapes}</div>${beam ? `<label class="small">Width ${beam}</label>` : ""}` : ""}<div class="vmrow">${bc}${clr}</div></div>` : "";
-  return `<button class="vbtn icon${!on && VTT.tool !== "ping" ? " on" : ""}" data-act="vtttool" data-v="select" title="Move tokens" aria-label="Move tokens">↖</button><button class="vbtn icon${on ? " on" : ""}" data-act="vtttool" data-v="measure" title="Measure (M)" aria-label="Measure">📏</button>${vTravelOk((vPageNow() || {}).p) ? `<button class="vbtn icon${VTT.tool === "travel" ? " on" : ""}" data-act="vtttool" data-v="travel" title="Travel (T): click out a route to see how long it takes" aria-label="Travel">🧭</button>` : ""}<button class="vbtn icon${VTT.tool === "draw" ? " on" : ""}" data-act="vtttool" data-v="draw" title="Draw (D): doodle on the map" aria-label="Draw">✏️</button><button class="vbtn icon${VTT.tool === "ping" ? " on" : ""}" data-act="vtttool" data-v="ping" title="Ping (P): tap the map to point something out. You can also hold your finger or mouse still on the map." aria-label="Ping">📍</button>
+  return `<button class="vbtn icon${!on && VTT.tool !== "ping" ? " on" : ""}" data-act="vtttool" data-v="select" title="Move tokens" aria-label="Move tokens">↖</button><button class="vbtn icon${on ? " on" : ""}" data-act="vtttool" data-v="measure" title="Measure (M)" aria-label="Measure">📏</button>${vTravelOk((vPageNow() || {}).p) ? `<button class="vbtn icon${VTT.tool === "travel" ? " on" : ""}" data-act="vtttool" data-v="travel" title="Travel (T): click out a route to see how long it takes" aria-label="Travel">🧭</button>` : ""}<button class="vbtn icon${VTT.tool === "draw" ? " on" : ""}" data-act="vtttool" data-v="draw" title="Draw (D): doodle on the map" aria-label="Draw">✏️</button>
     ${on ? `<span class="vsep"></span>${shapes}${beam}` : ""}${VTT.tool === "travel" ? `<span class="vsep"></span>${vTravelToolsHtml(false)}` : ""}${VTT.tool === "draw" ? `<span class="vsep"></span>${vPenHtml(false)}` : ""}${vQuestBtn()}${on || VTT.meas ? `<span class="vsep"></span>${bc}${clr}` : ""}${(((vPageNow() || {}).p || {}).fx || {}).k ? `<span class="vsep"></span><button class="vbtn icon${VTT.fxOff ? "" : " on"}" data-act="vttfxlocal" title="Weather and lighting effects on this device" aria-label="Weather effects" aria-pressed="${!VTT.fxOff}">🌦</button>` : ""}${window.__CODEX_SERVER ? `<span class="vsep"></span><button class="vbtn" data-act="vttmyname" title="Your name on pings and measurements">👤 ${esc(vLiveName())}</button>` : ""}`;
 }
 function vMeasToolsRefresh() { const tl = document.getElementById("vtools"); if (tl && vCanEdit()) tl.innerHTML = vToolsHtml(); const pt = document.getElementById("vptools"); if (pt) pt.innerHTML = vMeasToolsHtml(false); }
@@ -1980,17 +1955,18 @@ function vLevelSwap(cur, a, b) {
 // GM level filter: VTT.lvlShow is null (show every level) or a Set of the levels to show and edit.
 function vLvlHid(l) { return !!(VTT.lvlShow && vCanEdit() && !VTT.preview && !VTT.lvlShow.has(Number(l) || 0)); }
 function vLevelToolsHtml() {
-  const cur = vPageNow(), p = cur ? cur.p : {}, all = !VTT.lvlShow, lo = vMinLevel(p), hi = vMaxLevel(p);
+  const cur = vPageNow(), p = cur ? cur.p : {}, all = !VTT.lvlShow, lo = vMinLevel(p), hi = vMaxLevel(p), kd = vKind(p), edit = !(kd === "live" || kd === "base"); // (a live map's levels come from its plan)
+  if (kd === "travel" && lo === hi) return "";
   const rows = vLevelList(p).reverse().map(n => { const shown = all || VTT.lvlShow.has(n), nm = (p.levelNames || {})[n] || "";
     return `<div class="vlvrow${VTT.lvl === n ? " on" : ""}${shown ? "" : " off"}">
       <label class="vlvtick" title="${all ? "Show only this level" : shown ? "Hide this level" : "Show this level too"}"><input type="checkbox" data-act="vttlvlshow" data-v="${n}"${!all && shown ? " checked" : ""}></label>
       <button class="vlvname" data-act="vttlvl" data-v="${n}" aria-pressed="${VTT.lvl === n}" title="Show and edit ${esc(vLevelName(p, n))}: new walls, squares, pictures and lights go here"><b>${vLevelBadge(n)}</b><span>${esc(nm || (!n ? "Ground" : n > 0 ? "Level " + n : n === -1 ? "Basement" : "Basement " + (-n)))}</span></button>
-      <span class="vlvtools"><span class="vlvarrows">${n < hi ? `<button class="vlvmv" data-act="vttlvlmove" data-v="${n}" data-d="1" title="Move this level up (swaps with ${esc(vLevelName(p, n + 1))})" aria-label="Move up">▲</button>` : ""}${n > lo ? `<button class="vlvmv" data-act="vttlvlmove" data-v="${n}" data-d="-1" title="Move this level down (swaps with ${esc(vLevelName(p, n - 1))})" aria-label="Move down">▼</button>` : ""}</span>${true ? `<button class="vlvren" data-act="vttrenlvl" data-v="${n}" title="Rename this level">✎</button>` : ""}</span></div>`; }).join("");
+      ${edit ? `<span class="vlvtools"><span class="vlvarrows">${n < hi ? `<button class="vlvmv" data-act="vttlvlmove" data-v="${n}" data-d="1" title="Move this level up (swaps with ${esc(vLevelName(p, n + 1))})" aria-label="Move up">▲</button>` : ""}${n > lo ? `<button class="vlvmv" data-act="vttlvlmove" data-v="${n}" data-d="-1" title="Move this level down (swaps with ${esc(vLevelName(p, n - 1))})" aria-label="Move down">▼</button>` : ""}</span>${true ? `<button class="vlvren" data-act="vttrenlvl" data-v="${n}" title="Rename this level">✎</button>` : ""}</span>` : ""}</div>`; }).join("");
   return `<div class="vgroup vlvgroup"><span class="vlab">Levels</span>
     <button class="vlvall${all ? " on" : ""}" data-act="vttlvlall" aria-pressed="${all}">${all ? "✓ " : ""}Show all</button>
     <div class="vlvrows">${rows}</div>
-    <button class="vbtn small vlvedit" data-act="vttlvldlg" title="The map's levels, and where each vehicle's decks sit among them">Levels &amp; vehicles…</button>
-    <div class="vlvadds"><button class="vbtn small vlvadd" data-act="vttaddlvl" data-v="above" title="Add a floor above the top level">+ Above</button><button class="vbtn small vlvadd" data-act="vttaddlvl" data-v="below" title="Add a basement below the lowest level">+ Below</button></div></div>`;
+    ${edit ? `<button class="vbtn small vlvedit" data-act="vttlvldlg" title="The map's levels, and where each vehicle's decks sit among them">Levels &amp; vehicles…</button>
+    <div class="vlvadds"><button class="vbtn small vlvadd" data-act="vttaddlvl" data-v="above" title="Add a floor above the top level">+ Above</button><button class="vbtn small vlvadd" data-act="vttaddlvl" data-v="below" title="Add a basement below the lowest level">+ Below</button></div>` : ""}</div>`;
 }
 function vTokLevel(delta) {
   const id = VTT.sel && VTT.sel.kind === "tok" && VTT.sel.id, t = id && S.vttTokens.get(id), cur = vPageNow(); if (!t || !cur) return;
@@ -2290,7 +2266,7 @@ function vTurnFollow(cur, p, toks) {
 // ===== Shared measurements and pings =====
 // Each device keeps one doc, vttlive/<device id>: { page, who, col, gm, meas, ping: { x, y, t, pull } }.
 // Only used when running from the PC (the server passes these on and forgets them; they aren't saved to the library).
-VTT.mbcast = (() => { try { return localStorage.getItem("vttBcast") !== "0"; } catch (e) { return true; } })();
+VTT.mbcast = true; // (everyone sees measurements)
 VTT.pings = []; VTT.pingSeen = null;
 const VLIVE_ID = (() => { try { let v = sessionStorage.getItem("vttLiveId"); if (!v) { v = "d" + Math.random().toString(36).slice(2, 10); sessionStorage.setItem("vttLiveId", v); } return v; } catch (e) { return "d" + Math.random().toString(36).slice(2, 10); } })();
 function vLiveName() { if (vCanEdit()) return "GM"; try { return localStorage.getItem("vttName") || "Player"; } catch (e) { return "Player"; } }
@@ -2385,7 +2361,7 @@ function vFxToolsHtml() {
     <select class="vfxsel" data-act="vttfx" aria-label="Atmosphere"><option value="">None</option>${Object.entries(VFX).map(([k, d]) => `<option value="${k}"${fx.k === k ? " selected" : ""}>${d.name}</option>`).join("")}</select>
     ${fx.k ? `<label class="vfxamt small"><span>Strength</span><input type="range" min="10" max="100" step="5" value="${fx.a == null ? 60 : fx.a}" class="vfxa" aria-label="Strength"></label>
     <label class="check small"><input type="checkbox" data-act="vttfxlocal"${VTT.fxOff ? "" : " checked"}> Show on my screen</label>
-    ${VFX[fx.k] && VFX[fx.k].dark ? `<label class="check small" title="Players only see places that are lit, or within their darkvision. Unlit tokens there are hidden."><input type="checkbox" data-act="vttfxhide"${vDarkOn(cur.p) ? " checked" : ""}> Darkness hides what isn't lit</label>` : ""}` : ""}</div>`;
+    ${vDarkOn(cur.p) ? `<p class="muted small vlhint">In the dark, players only see what's lit or within their darkvision.</p>` : ""}` : ""}</div>`;
 }
 document.addEventListener("input", ev => { if (!ev.target.matches || !ev.target.matches(".vfxa")) return; const cur = vPageNow(); if (!cur) return; cur.p.fx = Object.assign({}, cur.p.fx, { a: Number(ev.target.value) }); vDraw(); });
 document.addEventListener("change", ev => {
@@ -2580,7 +2556,7 @@ document.addEventListener("change", ev => {
 
 // ===== Darkness and darkvision =====
 // Applies on Night and Darkness by default (and any dark atmosphere where the GM ticks it): see vFog.
-function vDarkOn(p) { const fx = p && p.fx, d = fx && VFX[fx.k]; if (!d || !d.dark) return false; return fx.hide != null ? !!fx.hide : (fx.k === "night" || fx.k === "dark"); }
+function vDarkOn(p) { const fx = p && p.fx, d = fx && VFX[fx.k]; if (!d || !d.dark) return false; return fx.k === "night" || fx.k === "dark"; }
 const VDV_RACES = [[/\b(drow|dark elf|duergar|deep gnome|svirfneblin)\b/i, 120], [/\b(dwarf|elf|gnome|half-orc|half orc|orc|tiefling|half-elf|half elf|goblin|hobgoblin|bugbear|kobold|yuan-ti|tabaxi|firbolg|genasi|aasimar|githyanki|githzerai|shifter|changeling|kenku|lizardfolk|minotaur|satyr|fairy|harengon|owlin|dhampir|hexblood|reborn)\b/i, 60]];
 function vDvText(text) { const m = String(text || "").match(/darkvision[\s\S]{0,160}?(\d+)\s*-?\s*(?:ft|feet|foot)/i); return m ? Number(m[1]) : 0; }
 function vDarkvisionAuto(t) {
@@ -2966,29 +2942,33 @@ function vWallHits(p, h, a, b) {
 
 // ===== Page settings, in the side panel when nothing is selected =====
 function vPageSideHtml(p) {
-  const cur = vPageNow(), camp = S.vttCamps.get(p.camp), n = vTokens(VTT.page).length;
-  const hasMap = (p.objs || []).some(o => o.layer === "map" && !o.level);
+  const cur = vPageNow(), camp = S.vttCamps.get(p.camp), n = vTokens(VTT.page).length, kd = vKind(p), plan = kd === "live" || kd === "base", hex = vHexOf(p);
+  const hasMap = (p.objs || []).some(o => o.layer === "map" && !o.level), sec = t => `<h3 class="vpsec">${t}</h3>`;
+  // What each kind of map needs: a live map's size, walls and levels come from its plan; only a travel map has distances.
   return `<h2>${esc(p.name || "Page")}</h2><p class="muted small">${p.w} × ${p.h} squares · ${n} token${n === 1 ? "" : "s"} · ${(p.walls || []).length} wall${(p.walls || []).length === 1 ? "" : "s"}</p>
     <div class="vform vpset" data-page="${esc(cur ? cur.id : "")}">
       <label><span>Name</span><input id="ps-name" type="text" data-ps="name" value="${esc(p.name || "")}"></label>
-      <label><span>Kind of map <small class="muted">${esc(VKINDS[vKind(p)].tip)}</small></span><select data-ps="kind">${Object.entries(VKINDS).filter(([k]) => p.gen && p.gen.type ? true : k === "battle" || k === "travel").map(([k, d]) => `<option value="${k}"${vKind(p) === k ? " selected" : ""}>${d.icon} ${d.name}${k === "base" ? " (players can edit it)" : ""}</option>`).join("")}</select></label>
-      <div><span class="flabel">Map image</span><div class="acts wrap"><button class="btn small" data-act="vttmapimg">🖼 ${hasMap ? "Add another map image" : "Add a map image"}</button></div>
+      <label><span>Kind of map <small class="muted">${esc(VKINDS[kd].tip)}</small></span><select data-ps="kind">${Object.entries(VKINDS).filter(([k]) => p.gen && p.gen.type ? true : k === "battle" || k === "travel").map(([k, d]) => `<option value="${k}"${kd === k ? " selected" : ""}>${d.icon} ${d.name}${k === "base" ? " (players can edit it)" : ""}</option>`).join("")}</select></label>
+      <label><span>Folder</span><select data-ps="folder"><option value="">(top level)</option>${vFolders(camp).map(f => `<option value="${esc(f.id)}"${p.folder === f.id ? " selected" : ""}>${esc(vFolderPath(camp, f.parent) + f.name)}</option>`).join("")}</select></label>
+      <label class="check"><input type="checkbox" data-ps="open"${p.open ? " checked" : ""}> Players can switch to this map themselves</label>
+      ${plan ? `<p class="muted small">Its size, walls, doors and levels come from its plan: change them with <strong>✏️ Edit map</strong>.</p>` : `${sec("The map")}
+      <div><div class="acts wrap"><button class="btn small" data-act="vttmapimg">🖼 ${hasMap ? "Add another map image" : "Add a map image"}</button></div>
         <p class="muted small">Goes on the Map layer, under the grid. Name the file like <em>tavern 30x40.jpg</em> or <em>cave 140dpi.png</em> and the grid is read from it.</p></div>
       <div class="frow tight"><label><span>Width</span><input type="number" min="1" max="200" data-ps="w" value="${p.w}"></label><label><span>Height</span><input type="number" min="1" max="200" data-ps="h" value="${p.h}"></label><label><span>Background</span><input type="color" data-ps="bg" value="${esc(p.bg || "#1b1f27")}"></label></div>
       <div class="vscale"><label><span>Scale everything</span><span class="vscalein"><input type="number" min="10" max="400" step="5" value="100" id="ps-k" aria-label="Scale, percent"> %</span></label><button class="btn ghost small" type="button" data-act="vttpsscale">Scale</button><span class="muted small" id="ps-kout">${p.w} × ${p.h} squares</span>
-        <small class="muted">Shrinks or grows the whole map: pictures, walls, doors, raised squares, stairs, lights${p.vehicle ? ", the helm and centre of mass" : ""} and where tokens stand. Tokens keep their own size. Undo puts it back.</small></div>
-      <label><span>Folder</span><select data-ps="folder"><option value="">(top level)</option>${vFolders(camp).map(f => `<option value="${esc(f.id)}"${p.folder === f.id ? " selected" : ""}>${esc(vFolderPath(camp, f.parent) + f.name)}</option>`).join("")}</select></label>
-      <label class="check"><input type="checkbox" data-ps="open"${p.open ? " checked" : ""}> Players can switch to this map themselves</label>
-
-      <label><span>Grid</span><select data-ps="gridType"><option value=""${vHexOf(p) ? "" : " selected"}>Squares</option><option value="hexflat"${p.gridType === "hexflat" ? " selected" : ""}>Hexes, flat-topped</option><option value="hexpointy"${p.gridType === "hexpointy" ? " selected" : ""}>Hexes, pointy-topped</option></select></label>
-      ${vHexOf(p) ? `<label><span>Each hex is <small class="muted">miles across, for the 🧭 travel tool</small></span><input type="number" min="0.1" step="0.5" data-ps="hexMi" value="${esc(p.hexMi || "")}" placeholder="6" style="width:110px"></label>
-      <label><span>Roads are faster by <small class="muted">%, moving road hex to road hex</small></span><input type="number" min="0" max="400" step="5" data-ps="roadBonus" value="${esc(p.roadBonus != null ? p.roadBonus : 50)}" style="width:110px"></label>` : ""}
+        <small class="muted">Shrinks or grows the whole map: pictures, walls, doors, raised squares, stairs, lights${p.vehicle ? ", the helm and centre of mass" : ""} and where tokens stand. Tokens keep their own size. Undo puts it back.</small></div>`}
+      ${kd === "travel" ? `${sec("Distances")}
+      <label><span>Grid</span><select data-ps="gridType"><option value="hexflat"${p.gridType === "hexflat" ? " selected" : ""}>Hexes, flat-topped</option><option value="hexpointy"${p.gridType === "hexpointy" ? " selected" : ""}>Hexes, pointy-topped</option><option value=""${hex ? "" : " selected"}>Squares, with a travel scale</option></select></label>
+      ${hex ? `<label><span>Each hex is <small class="muted">miles across</small></span><input type="number" min="0.1" step="0.5" data-ps="hexMi" value="${esc(p.hexMi || "")}" placeholder="6" style="width:110px"></label>
+      <label><span>Roads are faster by <small class="muted">%, moving road hex to road hex</small></span><input type="number" min="0" max="400" step="5" data-ps="roadBonus" value="${esc(p.roadBonus != null ? p.roadBonus : 50)}" style="width:110px"></label>`
+      : `<div>${p.scale && p.scale.len ? `<p class="small">${vScaleText(p.scale)} <button class="linkbtn small" data-act="vttscaleclr">Clear</button></p>` : `<p class="muted small">No scale yet. Use the <strong>📐 Scale</strong> tool to drag a line and say how far a day's travel is; then anyone can plan routes with <strong>🧭 Travel</strong>.</p>`}</div>`}` : ""}
       <label class="check"><input type="checkbox" data-ps="grid"${p.grid !== false ? " checked" : ""}> Show the grid</label>
-      <label class="check"><input type="checkbox" data-ps="snap"${p.snap !== false ? " checked" : ""}> Snap tokens to the grid <small class="muted">untick for world and region maps (Alt flips it)</small></label>
-      ${vHexOf(p) ? "" : `<div><span class="flabel">Travel scale</span>${p.scale && p.scale.len ? `<p class="small">${vScaleText(p.scale)} <button class="linkbtn small" data-act="vttscaleclr">Clear</button></p>` : `<p class="muted small">None yet. Use the <strong>📐 Scale</strong> tool to drag a line and say how far a day's travel is; then anyone can plan routes with <strong>🧭 Travel</strong>.</p>`}</div>`}
-      <label class="check"><input type="checkbox" data-ps="light"${p.light ? " checked" : ""}> Dynamic lighting <small class="muted">walls block what players' tokens can see</small></label>
+      ${sec("Sight and fog")}
+      <label class="check"><input type="checkbox" data-ps="light"${p.light ? " checked" : ""}> Walls block what players see</label>
       <label class="check"><input type="checkbox" data-ps="fogMem"${p.fogMem !== false ? " checked" : ""}> Remember explored areas</label>
-      <div class="acts wrap"><button class="btn ghost small" data-act="vttpsfog">Reset explored areas</button><button class="btn ghost small" data-act="vttpsfogall">Explore whole map</button><button class="btn ghost small" data-act="vttpswalls">Remove all walls</button><button class="btn ghost small danger" data-act="vttpsdel">Delete page</button></div>
+      <div class="acts wrap"><button class="btn ghost small" data-act="vttpsfog">Reset explored areas</button><button class="btn ghost small" data-act="vttpsfogall">Explore whole map</button></div>
+      <p class="muted small">Atmosphere and lights are in the toolbar: Night and Darkness hide what isn't lit.</p>
+      <div class="acts wrap vpsdanger">${plan || kd === "travel" ? "" : `<button class="btn ghost small" data-act="vttpswalls">Remove all walls</button>`}<button class="btn ghost small danger" data-act="vttpsdel">Delete map</button></div>
     </div>
     <details class="vtipsd"><summary>Tips</summary>${vSideTips(p)}</details>`;
 }
@@ -3003,7 +2983,6 @@ document.addEventListener("change", ev => {
   if (k === "kind") { const pg = S.vttPages.get(pid) || {}, f2 = vKindPatch(pg, v); vPatch("vttpages/" + pid, f2);
     toast(`Now a ${VKINDS[v].name.toLowerCase()}${f2.gridType ? ", in hexes" + (f2.open ? " players can switch to themselves" : "") + `. Each hex is ${f2.hexMi || pg.hexMi} miles` : ""}${v === "base" ? ": players can ✏️ Edit map it" : ""}.`); return; }
   if (k === "gridType") { const pg = S.vttPages.get(pid) || {}, f2 = { gridType: v };
-    if (!pg.gen) f2.kind = v ? "travel" : (pg.scale && pg.scale.len ? "travel" : "battle"); // (hexes make it a travel map)
     // A hex map is a map of a region: players can open it themselves, and travel needs its miles a hex.
     if (v && !pg.gridType) { if (!pg.open) f2.open = true; if (!(Number(pg.hexMi) > 0)) f2.hexMi = 6; toast(`Now a hex map${f2.open ? ", and players can switch to it themselves" : ""}. Each hex is ${f2.hexMi || pg.hexMi} miles: change it below.`); }
     vPatch("vttpages/" + pid, f2); return; }
@@ -3122,7 +3101,7 @@ function vHexGridSvg(p, W, H) {
 }
 
 // ===== Grid snapping per page =====
-const vNoSnap = () => { const cur = vPageNow(); return !!(cur && cur.p && cur.p.snap === false); };
+const vNoSnap = () => { const cur = vPageNow(); return !!(cur && cur.p && vKind(cur.p) === "travel"); }; // (a travel map is a region: tokens go anywhere)
 
 // ===== Travel: a scale for the map, and routes measured in days =====
 // page.scale = { len: squares, amt, unit: "day" | "hour", mi } : a line of len squares is amt days (or hours) of travel, mi miles (optional).
