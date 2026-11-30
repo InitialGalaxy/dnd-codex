@@ -9600,7 +9600,7 @@ function viewVtt() {
 const VKINDS = { battle: { icon: "⚔️", name: "Battlemap", tip: "A map picture with a square grid on top" }, travel: { icon: "🧭", name: "Travel map", tip: "A region in hexes, for journeys: miles a hex, roads, the route planner" },
   base: { icon: "🏰", name: "Player base", tip: "A building the players can visit and change themselves" }, live: { icon: "🏘", name: "Live map", tip: "Made by the generators: buildings, villages, towns, cities" } };
 function vKind(p) {
-  if (!p) return "battle"; const k = p.kind;
+  if (!p) return "battle"; const k = p.kind; if (p.town) return "live";
   if ((k === "base" || k === "live") && p.gen && p.gen.type) return k; if (k === "battle" || k === "travel") return k;
   if (p.gen && p.gen.type) return p.playerEdit ? "base" : "live";
   return vHexOf(p) || (p.scale && p.scale.len) ? "travel" : "battle";
@@ -9779,7 +9779,7 @@ function vDraw() {
   if (VTT.lvlShowPid !== cur.id) { VTT.lvlShowPid = cur.id; VTT.lvlShow = null; }
   { const sig = cur.id + "|" + vMinLevel(p) + "|" + vMaxLevel(p) + "|" + JSON.stringify(p.levelNames || {}); if (VTT.lvlSig !== sig || !document.querySelector("#vtools .vlvgroup")) { VTT.lvlSig = sig; const tl = document.getElementById("vtools"); if (tl) tl.innerHTML = vToolsHtml(); } }
   const lvlCls = l => vLvlHid(l) ? " lvlhid" : gm && !VTT.preview && (l || 0) > VTT.lvl ? " above" : gm && !VTT.preview && (l || 0) < 0 && (l || 0) < VTT.lvl ? " lvlhid" : "";
-  const img = o => `<img class="vobj${lvlCls(o.level)}${VTT.sel && VTT.sel.kind === "obj" && VTT.sel.id === o.id ? " sel" : ""}${o.layer === "gm" ? " gmonly" : ""}" data-oid="${esc(o.id)}" data-layer="${o.layer}" data-level="${o.level || 0}"${o.far ? ' data-far="1"' : ""} ${o.far ? `src="${esc(o.img)}"` : vImgAttr(o)} alt="" draggable="false" style="left:${o.x * VCELL}px;top:${o.y * VCELL}px;width:${o.w * VCELL}px;height:${o.h * VCELL}px${o.rot ? `;transform:rotate(${Number(o.rot) || 0}deg)` : ""}">`;
+  const img = o => `<img class="vobj${lvlCls(o.level)}${VTT.sel && VTT.sel.kind === "obj" && VTT.sel.id === o.id ? " sel" : ""}${o.layer === "gm" ? " gmonly" : ""}" data-oid="${esc(o.id)}" data-layer="${o.layer}" data-level="${o.level || 0}"${o.far ? ' data-far="1"' : ""} ${o.far && o.img ? `src="${esc(o.img)}"` : vImgAttr(o)} alt="" draggable="false" style="left:${o.x * VCELL}px;top:${o.y * VCELL}px;width:${o.w * VCELL}px;height:${o.h * VCELL}px${o.rot ? `;transform:rotate(${Number(o.rot) || 0}deg)` : ""}">`;
   const tok = ([id, t]) => { const src = vTokSrc(t), s = vTokSz(t) * VCELL, fly = Math.max(0, Number(t.fly) || 0);
     return `<div class="vtok${vDead(t) ? " vdead" : ""}${vIsTurn(id, t) ? " vturn" : ""}${(VTT.sel && VTT.sel.kind === "tok" && VTT.sel.id === id) || VTT.multi.has(id) ? " sel" : ""}${t.layer === "gm" ? " gmonly" : ""}${vInvisible(t) ? " vinvis" : ""}${t.owner && (S.chars.get(t.owner) ? !S.chars.get(t.owner).hidden : false) ? " owned" : ""}${fly ? " flying" : ""}${lvlCls(t.lvl)}" data-tid="${esc(id)}" data-layer="${t.layer}" style="left:${t.x * VCELL}px;top:${t.y * VCELL}px;width:${s}px;height:${s}px;--fly:${Math.min(fly, 6)}">${fly ? `<span class="vfly" title="Flight band ${fly}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 14c3-1 6-4 8-8 1 3 1 6-1 9 3-1 6-3 8-7 1 4-1 9-6 11-4 1-7 0-9-5z"/></svg>${fly}</span>` : ""}${t.lvl ? `<span class="vlvl" title="Standing on ${esc(vLevelName(p, t.lvl))}">⌂${vLevelBadge(Number(t.lvl) || 0)}</span>` : ""}${vCondBadges(t)}${gm && !VTT.preview ? vAcBadge(t, id) : vAcPlayer(t)}${gm ? (vPimgSync(t, id), "") : ""}${vBubblesHtml(t)}
       ${vDead(t) ? `<span class="vdeadx" aria-label="Down"></span>` : vBarsHtml(t)}${src ? `<img src="${esc(src)}" alt="" draggable="false">` : `<span class="vinit">${esc((t.name || "?")[0])}</span>`}<span class="vname">${esc(t.name || "")}</span></div>`; };
@@ -9827,7 +9827,9 @@ function vLodSrc(o) { if (!o.lod || !o.lod.length) return vObjSrc(o); const need
   for (const [px, url] of o.lod) { if (px >= need) best = url; else break; } return best; }
 const vObjIn = (o, R) => { const m = o.rot ? Math.max(o.w, o.h) / 2 : 0, cx = o.x + o.w / 2, cy = o.y + o.h / 2, hw = o.rot ? m : o.w / 2, hh = o.rot ? m : o.h / 2; return cx + hw >= R[0] && cx - hw <= R[0] + R[2] && cy + hh >= R[1] && cy - hh <= R[1] + R[3]; };
 const vFarOn = () => { const cur = vPageNow(); return VTT.zoom < 0.3 && !!(cur && cur.p && (cur.p.objs || []).some(o => o.far)); };
-function vImgAttr(o) { if (!o.lod && !(o.w * o.h > 64)) return `src="${esc(vObjSrc(o))}"`; if (vFarOn() && (o.lod || o.roof)) return `data-lazy="1"`; const R = vViewRect(1); if (!R || vObjIn(o, R)) return `src="${esc(vLodSrc(o))}"`; return `data-lazy="1"`; }
+function vImgAttr(o) {
+  if (liveIsTown(o)) { const u = vObjSrc(o); return u && !o.far ? `src="${esc(u)}"` : `data-lazy="1"`; } // (live.js: drawn in its queue)
+  if (!o.lod && !(o.w * o.h > 64)) return `src="${esc(vObjSrc(o))}"`; if (vFarOn() && (o.lod || o.roof)) return `data-lazy="1"`; const R = vViewRect(1); if (!R || vObjIn(o, R)) return `src="${esc(vLodSrc(o))}"`; return `data-lazy="1"`; }
 let vCullRaf = 0; const vCullSoon = () => { if (!vCullRaf) vCullRaf = requestAnimationFrame(() => { vCullRaf = 0; vCull(); vWallsPaint(); }); };
 // The GM's wall lines: drawn on a canvas just the size of the screen, only the walls in view, again on each pan or zoom
 // (thousands of lines as one drawing made every zoom step slow). Same colours as before: doors, windows, secret, other floors.
@@ -9882,7 +9884,15 @@ function vCull() {
   const cur = vPageNow(); if (!cur || !cur.p) return; const near = vViewRect(1), far = vViewRect(2); if (!near) return;
   if (!VTT.cullIdx || VTT.cullFor !== cur.p.objs) { VTT.cullFor = cur.p.objs; VTT.cullIdx = new Map((cur.p.objs || []).map(o => [o.id, o])); }
   const farOn = vFarOn();
-  document.querySelectorAll("#vstage img.vobj").forEach(el => { const o = VTT.cullIdx.get(el.dataset.oid); if (!o || o.far || (!o.lod && !(o.w * o.h > 64))) return;
+  document.querySelectorAll("#vstage img.vobj").forEach(el => { const o = VTT.cullIdx.get(el.dataset.oid); if (!o) return;
+    if (liveIsTown(o)) { // a live town's picture (live.js): asked for when near the screen, let go when well away
+      if (o.far) { if (farOn && !el.hasAttribute("src")) { const u = liveTownGet(cur.id, o, 0); if (u) el.setAttribute("src", u); else liveWant(el, o, cur.id, cur.p, 0); } return; }
+      if (farOn && (o.rc === "tt" || o.rc === "roof")) return;
+      // (at the detail this zoom needs; what's there already stays up until the sharper one is ready)
+      if (vObjIn(o, near)) { const ppc = liveBucket(); if (!(Number(el.dataset.ppc) >= ppc) || !el.hasAttribute("src")) { const u = liveTownGet(cur.id, o, ppc); if (u) { el.setAttribute("src", u); el.dataset.ppc = ppc; } else liveWant(el, o, cur.id, cur.p, ppc); } }
+      else if (!vObjIn(o, far) && el.hasAttribute("src")) el.removeAttribute("src");
+      return; }
+    if (o.far || (!o.lod && !(o.w * o.h > 64))) return;
     if (farOn && o.lod) return; // (the overview stands in for them)
     if (vObjIn(o, near)) { const want = vLodSrc(o); if (el.getAttribute("src") !== want) el.setAttribute("src", want); }
     else if (!vObjIn(o, far) && el.hasAttribute("src")) el.removeAttribute("src"); });
@@ -13466,7 +13476,11 @@ function genShare(r, F, rooms, filler) {
 function genBuilding(o) {
   let B = null;
   for (let attempt = 0; attempt < 12; attempt++) { B = genBuildingTry(o, attempt); if (B.ok) break; }
-  genHearths(o, B); if (typeof genFurnish === "function") genFurnish(o, B); return B;
+  genHearths(o, B);
+  // A plan written out from a generated building (gedFromB) keeps its fireplaces and chimneys as they were.
+  const C = o.custom; if (C && Array.isArray(C.chimneys)) { B.chimneys = C.chimneys.map(h => Object.assign({}, h)); (C.levels || []).forEach(cl => { const L = B.levels.find(q => q.level === cl.level); if (L && Array.isArray(cl.hearths)) L.hearths = cl.hearths.map(h => Object.assign({}, h)); }); }
+  if (C && C.castle) B.castle = 1;
+  if (typeof genFurnish === "function") genFurnish(o, B); return B;
 }
 function genBuildingTry(o, attempt) {
   if (o.custom) return genCustomTry(o); // drawn by hand (builder.js)
@@ -16357,13 +16371,15 @@ function genCustomTry(o) {
 }
 
 // A generated building as a plan you can change ("Edit a copy").
-function gedFromB(B) {
+// (frozen: keep its fireplaces and chimneys as they are, for a map that's drawn from it rather than edited)
+function gedFromB(B, frozen) {
   const lib = genFurnLib(), has = n => !!GEN_FURN_ROOMS[n] || lib.some(a => a.rooms && a.rooms[n]);
   const keep = ["x", "y", "w", "h", "n", "k", "porch", "arcade", "zone", "hub", "openY", "dark", "gate", "pass", "circ", "openHearth", "secret"];
   return { W: B.W, H: B.H, doorTier: B.doorTier || "framed",
     levels: B.levels.map(L => ({ level: L.level, name: L.name, rooms: L.rooms.map(rm => { const c = {}; keep.forEach((k, j) => { if (rm[k] != null && (j < 6 || (rm[k] !== 0 && rm[k] !== false))) c[k] = rm[k]; });
         const tk = B.type + ":" + rm.n; c.fl = has(tk) ? tk : has(rm.n) ? rm.n : B.plan ? "-" : (GEN_FURN_KIND[rm.k] || "-"); return c; }),
-      doors: [...L.doors], wins: [...L.wins], front: [...(L.front || [])], gates: [...(L.gates || [])], secret: [...(L.secret || [])] })),
+      doors: [...L.doors], wins: [...L.wins], front: [...(L.front || [])], gates: [...(L.gates || [])], secret: [...(L.secret || [])], ...(frozen ? { hearths: (L.hearths || []).map(h => Object.assign({}, h)) } : {}) })),
+    ...(frozen ? { chimneys: (B.chimneys || []).map(h => Object.assign({}, h)) } : {}), ...(B.castle ? { castle: 1 } : {}),
     stairs: (B.stairs || []).map(t => { const Llo = B.levels.find(L => L.level === t.lo), s = Llo && (Llo.stairs || []).find(q => q.x === t.x && q.y === t.y && q.w === t.w && q.h === t.h);
       return { x: t.x, y: t.y, w: t.w, h: t.h, lo: t.lo, toward: s ? s.toward : t.toward }; }) };
 }
@@ -16424,7 +16440,7 @@ function viewMapEdit(pid) {
   if (!p.gen || !p.gen.type || !(vCanEdit() || p.playerEdit)) return `<section class="page">${back}<p class="muted">This map can't be edited here.</p></section>`;
   if (!GEN.o || GEN.o.mapPid !== pid) {
     const g = p.gen; let o;
-    if (g.custom) o = Object.assign({}, g, { custom: JSON.parse(JSON.stringify(g.custom)) });
+    if (g.custom) { o = Object.assign({}, g, { custom: JSON.parse(JSON.stringify(g.custom)) }); delete o.custom.chimneys; o.custom.levels.forEach(L => delete L.hearths); } // (fireplaces found afresh for the rooms as they'll be)
     else { const T = genType(g.type); o = { type: "custom", seed: g.seed, size: "custom", custom: gedFromB(genBuilding(g)), furn: g.furn !== false, furnRe: {}, name: g.name || T.name, tags: (g.tags || []).slice() }; }
     GEN.o = Object.assign(o, { type: "custom", camp: p.camp, mapPid: pid, name: p.name, _own: 1 }); GED.tool = "select";
   }
@@ -16796,6 +16812,7 @@ function liveFurn(id) {
 // What an object on the board shows: its own picture, or one drawn from the plan.
 function vObjSrc(o, p) {
   if (o.img) return o.img;
+  if (liveIsTown(o)) { const cur = typeof vPageNow === "function" && vPageNow(); return (cur && liveTownGet(cur.id, o)) || ""; }
   if (o.fa) return liveFurn(o.fa);
   if (o.rc) { if (!p) { const cur = typeof vPageNow === "function" && vPageNow(); p = cur && cur.p; } if (!p || !p.gen) return "";
     const e = livePlan(p.gen); let u = e.url.get(o.rc); if (u) return u; const svg = e.svg.get(o.rc); if (!svg) return "";
@@ -16807,10 +16824,110 @@ const vIsLive = p => !!(p && (p.objs || []).some(o => o.rc));
 // and so it's the same however the generator changes later), from whatever the generator made.
 function liveGen(o) {
   const g = genKeep(o); if (g.custom) return g;
-  const B = genBuilding(o); return Object.assign(g, { type: "custom", from: o.type, size: "custom", custom: gedFromB(B) });
+  const B = genBuilding(o); return Object.assign(g, { type: "custom", from: o.type, size: "custom", custom: gedFromB(B, true) });
 }
 // (What's kept of a live page's objects: the plan's own drawings aren't.)
 function liveStrip(page) { (page.objs || []).forEach(o => { delete o._svg; }); return page; }
+
+// ----- Live towns and cities -----
+// A town map keeps its finished layout (page.town.layout: the town's grid and everything drawn on it, gzipped) and each
+// building's plan written out (page.town.plans). Nothing is regenerated: the town stays exactly as it was made.
+// Its pictures: ground in 32-square tiles (rc "tt", obj.vb), each building's roof (rc "roof", obj.bld), the insides of
+// buildings someone has gone into (obj.rcb + rc), and one simple picture of the whole town for far out (rc "far").
+// These are drawn a few at a time between frames, nearest the middle of the screen first, so panning never stalls.
+const LIVE_TA = { Uint8Array, Int8Array, Uint16Array, Int16Array, Uint32Array, Int32Array, Float32Array, Float64Array };
+async function liveGz(text) { const s = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip")); const b = new Uint8Array(await new Response(s).arrayBuffer()); let out = ""; for (let i = 0; i < b.length; i += 32768) out += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(out); }
+async function liveGunzip(b64) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text(); }
+// The layout as text: typed arrays and sets kept as what they are; buildings without their own settings (those are the plans).
+async function liveTownPack(T) {
+  const skip = new Set(["reach2", "wagon", "_boats"]), o = {};
+  for (const [k, v] of Object.entries(T)) if (!skip.has(k)) o[k] = k === "buildings" ? v.map(b => { const c = Object.assign({}, b); if (b.o) { const B = tnB(b.o); c.sh = { W: B.W, H: B.H, wings: B.F.wings && B.F.wings.length ? B.F.wings : null }; } delete c.o; return c; }) : v;
+  const json = JSON.stringify(o, (k, v) => v instanceof Set ? { $set: [...v] } : v instanceof Map ? { $map: [...v] } : ArrayBuffer.isView(v) ? { $ta: v.constructor.name, a: Array.from(v) } : v);
+  return { gz: await liveGz(json), v: 1 };
+}
+async function liveTownUnpack(L) {
+  const json = await liveGunzip(L.gz);
+  return JSON.parse(json, (k, v) => v && typeof v === "object" ? (v.$set ? new Set(v.$set) : v.$map ? new Map(v.$map) : v.$ta && LIVE_TA[v.$ta] ? LIVE_TA[v.$ta].from(v.a) : v) : v);
+}
+LIVE.towns = new Map(); // layout text → its town (a promise while it's unpacked)
+function liveTown(p) { const L = p && p.town && p.town.layout; if (!L || !L.gz) return null; const k = L.gz.length + ":" + L.gz.slice(0, 64) + L.gz.slice(-64);
+  let e = LIVE.towns.get(k); if (!e) { e = { T: null, p: liveTownUnpack(L).then(T => (e.T = T)).catch(err => { console.warn("Couldn't open the town's layout", err); }) }; LIVE.towns.set(k, e); if (LIVE.towns.size > 3) LIVE.towns.delete(LIVE.towns.keys().next().value); }
+  return e; }
+// A building's plan on a town map, as a generator plan.
+const liveTownPlan = (p, bid) => p && p.town && p.town.plans && p.town.plans[bid];
+LIVE.bld = new Map(); // plan → its building, for roofs
+function liveBuilding(gen) { const k = liveHash(JSON.stringify(gen)); let B = LIVE.bld.get(k); if (!B) { B = genBuilding(gen); LIVE.bld.set(k, B); if (LIVE.bld.size > 400) LIVE.bld.delete(LIVE.bld.keys().next().value); } return B; }
+// Pictures of a town that take a moment: drawn in the queue below.
+const liveIsTown = o => o && (o.rc === "tt" || o.rc === "far" || (o.rc === "roof" && o.bld) || o.rcb);
+// Each picture goes to the browser as an SVG: its compositor rasterises it in tiles at whatever zoom the board is at
+// (measured: far fewer stalls than drawing bitmaps here, which costs an encode per tile and again at each zoom level).
+const liveBucket = () => 1;
+LIVE.turl = new Map(); LIVE.tbytes = 0; // page|object|level → { url, bytes }, least recently used first
+const liveTKey = (pid, o, ppc) => pid + "|" + (o.rc === "tt" ? "tt" + o.vb.join(",") : o.rc === "far" ? "far" : o.rcb ? "b" + o.rcb + o.rc : "roof" + o.bld) + (o.rc === "far" ? "" : "@" + ppc);
+function liveTownGet(pid, o, ppc) { if (ppc == null && o.rc !== "far") ppc = liveBucket();
+  const k = liveTKey(pid, o, ppc), e = LIVE.turl.get(k); if (e) { LIVE.turl.delete(k); LIVE.turl.set(k, e); } return e ? e.url : null; }
+function liveTownPut(pid, o, url, ppc, bytes) { const k = liveTKey(pid, o, ppc), was = LIVE.turl.get(k); if (was) LIVE.tbytes -= was.bytes; LIVE.turl.set(k, { url, bytes: bytes || 0 }); LIVE.tbytes += bytes || 0;
+  const cap = ((navigator.deviceMemory || 8) <= 4 ? 40 : 120) * 1048576; // (SVG text) let guard = LIVE.turl.size;
+  for (const [ok, oe] of LIVE.turl) { if (LIVE.tbytes <= cap || guard-- <= 0) break; if (ok === k || document.querySelector(`img.vobj[src="${oe.url}"]`)) continue; LIVE.turl.delete(ok); LIVE.tbytes -= oe.bytes; URL.revokeObjectURL(oe.url); } }
+async function liveTownDraw(pid, p, o, ppc) {
+  const ras = svg => svg ? { url: URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), bytes: svg.length * 2 } : null;
+  if (o.rc === "roof") { const g = liveTownPlan(p, o.bld); if (!g) return null; return ras(genRoofSvg(liveBuilding(g), g.seed)); }
+  if (o.rcb) { const g = liveTownPlan(p, o.rcb); if (!g) return null; return ras(livePlan(g).svg.get(o.rc)); }
+  const e = liveTown(p); if (!e) return null; const T = e.T || await e.p; if (!T) return null;
+  if (o.rc === "tt") return ras(tnTerrainSvg(T, GEN_PX, o.vb));
+  if (o.rc === "far") { const url = await liveTownFar(T, url => { const old = liveTownGet(pid, o); liveTownPut(pid, o, url, 0, T.W * T.H * liveFarK() ** 2 * 4); document.querySelectorAll(`img.vobj[data-oid="${o.id}"]`).forEach(el => el.setAttribute("src", url)); if (old) setTimeout(() => URL.revokeObjectURL(old), 2000); });
+    return url ? { url, bytes: T.W * T.H * liveFarK() ** 2 * 4 } : null; }
+  return null;
+}
+// Far out: the whole town in one picture. First a quick one straight from the grid (ground by colour, each roof its shape),
+// then, in the background, the real ground drawn small tile by tile over it (a coarse level of detail, like a map's
+// zoomed-out tiles), swapped in when it's done.
+const liveFarK = () => (navigator.deviceMemory || 8) <= 4 ? 4 : 8;
+function liveFarRoofs(g, T, k) {
+  const roofs = ["#7a3b2e", "#6b4a3a", "#55585f", "#6e5440", "#5e3a32"];
+  (T.buildings || []).forEach((b, i) => { const sh = b.sh || { W: b.w, H: b.h, wings: null }, tf = vgTurn(b.k || 0, sh.W, sh.H);
+    (sh.wings && sh.wings.length ? sh.wings : [{ x: 0, y: 0, w: sh.W, h: sh.H }]).forEach(wg => { const R = tnRectTurn(tf, wg), x = (b.x + R.x) * k, y = (b.y + R.y) * k, w = R.w * k, h = R.h * k;
+      g.fillStyle = "rgba(20,25,10,.35)"; g.fillRect(x + k * 0.2, y + k * 0.3, w, h);
+      g.fillStyle = roofs[i % roofs.length]; g.fillRect(x, y, w, h);
+      g.fillStyle = "rgba(255,240,210,.10)"; if (w >= h) g.fillRect(x, y, w, h / 2); else g.fillRect(x, y, w / 2, h);
+      g.strokeStyle = "rgba(0,0,0,.5)"; g.lineWidth = Math.max(1, k / 6); g.strokeRect(x, y, w, h); }); });
+}
+async function liveTownFar(T, done) {
+  const k = liveFarK(), cv = document.createElement("canvas"); cv.width = T.W * k; cv.height = T.H * k; const g = cv.getContext("2d");
+  const col = { [TNT.GRASS]: "#5d7a3a", [TNT.FIELD]: "#8a8a48", [TNT.STREET]: "#a89a80", [TNT.ROAD]: "#9c8c70", [TNT.LANE]: "#968872", [TNT.RING]: "#a89a80", [TNT.PLAZA]: "#b4a68a", [TNT.MARKET]: "#b9aa8a", [TNT.YARD]: "#6c7f45", [TNT.CROSS]: "#b4a68a",
+    [TNT.WATER]: "#3f6f8f", [TNT.QUAY]: "#8d8a80", [TNT.BRIDGE]: "#8b7355", [TNT.WALL]: "#6f6a62", [TNT.TOWER]: "#5f5a52", [TNT.CWALL]: "#7a756c", [TNT.GATEB]: "#8c8478", [TNT.CHURCH]: "#9a9285", [TNT.HILL]: "#6b8445", [TNT.BAILEY]: "#8a8070", [TNT.PEN]: "#7d6b4a", [TNT.BUILD]: "#6c7f45" };
+  const img = new ImageData(T.W, T.H), d = img.data, rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)], cache = {};
+  for (let i = 0; i < T.W * T.H; i++) { const c = cache[T.G[i]] || (cache[T.G[i]] = rgb(col[T.G[i]] || "#5d7a3a")); d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; }
+  const sm = document.createElement("canvas"); sm.width = T.W; sm.height = T.H; sm.getContext("2d").putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(sm, 0, 0, cv.width, cv.height); sm.width = sm.height = 0;
+  liveFarRoofs(g, T, k);
+  const blob = await new Promise(res => cv.toBlob(res, "image/png"));
+  if (done) liveFarRefine(T, cv, g, k, done); else cv.width = cv.height = 0;
+  return blob ? URL.createObjectURL(blob) : "";
+}
+// The background part: the real ground, a tile at a time when the page is idle, then the roofs again on top.
+function liveFarRefine(T, cv, g, k, done) {
+  const tiles = []; for (let y = 0; y < T.H; y += 32) for (let x = 0; x < T.W; x += 32) tiles.push([x, y, Math.min(32, T.W - x), Math.min(32, T.H - y)]);
+  const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(() => f({ timeRemaining: () => 12 }), 30));
+  const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  const step = async dl => { while (tiles.length && dl.timeRemaining() > 6) { const vb = tiles.shift(); try { const u = URL.createObjectURL(new Blob([tnTerrainSvg(T, k, vb)], { type: "image/svg+xml" })); const im = await load(u); g.drawImage(im, vb[0] * k, vb[1] * k, vb[2] * k, vb[3] * k); URL.revokeObjectURL(u); } catch (e) { } }
+    if (tiles.length) { idle(step); return; }
+    liveFarRoofs(g, T, k); cv.toBlob(b => { cv.width = cv.height = 0; if (b) done(URL.createObjectURL(b)); }, "image/png"); };
+  idle(step);
+}
+// The queue: pictures the board wants, drawn nearest the middle of the screen first, about 8 ms of work a frame.
+LIVE.q = new Map(); LIVE.running = false;
+function liveWant(el, o, pid, p, ppc) { if (!el) return; const was = LIVE.q.get(el); if (was && was.ppc === ppc) return; LIVE.q.set(el, { o, pid, p, ppc }); if (!LIVE.running) { LIVE.running = true; requestAnimationFrame(liveRun); } }
+async function liveRun() {
+  const t0 = performance.now(), R = typeof vViewRect === "function" && vViewRect(0); const mid = R ? [R[0] + R[2] / 2, R[1] + R[3] / 2] : [0, 0];
+  while (LIVE.q.size && performance.now() - t0 < 8) {
+    let best = null, bd = Infinity; for (const [el, j] of LIVE.q) { if (!el.isConnected) { LIVE.q.delete(el); continue; } const o = j.o, d = o.far ? -1 : Math.hypot(o.x + o.w / 2 - mid[0], o.y + o.h / 2 - mid[1]); if (d < bd) { bd = d; best = el; } }
+    if (!best) break; const j = LIVE.q.get(best); LIVE.q.delete(best);
+    let url = liveTownGet(j.pid, j.o, j.ppc); if (!url) { let r = null; try { r = await liveTownDraw(j.pid, j.p, j.o, j.ppc); } catch (e) { console.warn(e); } if (r && r.url) { url = r.url; liveTownPut(j.pid, j.o, url, j.ppc, r.bytes); } }
+    if (url && best.isConnected) { best.setAttribute("src", url); best.dataset.ppc = j.ppc || ""; }
+  }
+  if (LIVE.q.size) requestAnimationFrame(liveRun); else LIVE.running = false;
+}
 
 // ===== Villages =====
 // After the research on medieval villages: most people lived in nucleated villages — houses along a street (a "row" or street
@@ -18229,7 +18346,7 @@ function tnTerrainSvg(T, s, vb) {
       if (t.old) m = m.split("/>").filter((q, i) => q && (i * 7) % 5 > 1).map(q => q + "/>").join(""); // the old gate towers: merlons gone here and there, darker with age
       out.push(`<circle cx="${X + s * 0.15}" cy="${Y + s * 0.2}" r="${s * 2}" fill="rgba(0,0,0,.3)"/><circle cx="${X}" cy="${Y}" r="${s * 2}" fill="${t.old ? "#7d766a" : "#8f877a"}" stroke="#2b2520" stroke-width="${Math.max(1, s * 0.1)}"/><circle cx="${X}" cy="${Y}" r="${s * 1.45}" fill="#a39b8c" stroke="#2b2520" stroke-width="${Math.max(0.5, s * 0.05)}"/><g fill="#6e675c" stroke="#2b2520" stroke-width="${Math.max(0.5, s * 0.03)}">${m}</g>`); }); }
   // Buildings sit in the ground: a soft shadow under each.
-  { let sh = ""; T.buildings.forEach(b => { if (!inBox(b.x, b.y, b.w, b.h, 2) || b.castle) return; const B = tnB(b.o), tf = vgTurn(b.k, B.W, B.H);
+  { let sh = ""; T.buildings.forEach(b => { if (!inBox(b.x, b.y, b.w, b.h, 2) || b.castle) return; const B = b.o ? tnB(b.o) : b.sh ? { W: b.sh.W, H: b.sh.H, F: { wings: b.sh.wings } } : null; if (!B) return; const tf = vgTurn(b.k, B.W, B.H);
       (B.F.wings && B.F.wings.length ? B.F.wings : [{ x: 0, y: 0, w: B.W, h: B.H }]).forEach(g => { const R = tnRectTurn(tf, g); sh += `<rect x="${(b.x + R.x + 0.15) * s}" y="${(b.y + R.y + 0.25) * s}" width="${R.w * s}" height="${R.h * s}"/>`; }); });
     if (sh) out.push(`<filter id="tnsh" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${(s * 0.4).toFixed(1)}"/></filter><g filter="url(#tnsh)" fill="rgba(20,25,10,.5)">${sh}</g>`); }
   const vbx = box[0] * s, vby = box[1] * s;
@@ -18255,11 +18372,11 @@ function tnRoofsSvg(T, s) { // each building's own roof shape, small and plain, 
 // doors and windows, and the town wall. A building's inside (its floors, furniture, inside walls and doors, stairs, the
 // outside walls upstairs and below) is added when someone comes near it, from its stored seed, and taken away again when no
 // one has been near it for a while, if nothing in it has changed: the same seed builds it again square for square.
-function tnShell(b, P) {
+function tnShell(b, P, live) {
   const B = tnB(b.o), tf = vgTurn(b.k, B.W, B.H), to = (x, y) => { const [a, c] = tf(x, y); return [a + b.x, c + b.y]; }, objs = [], walls = [], areas = [];
   const roofLvl = B.floors, cells = set => [...set].map(k => { const [x, y] = k.split(",").map(Number), [p1, p2] = to(x, y), [q1, q2] = to(x + 1, y + 1); return [Math.min(p1, q1), Math.min(p2, q2)]; });
   // The roof: drawn upright for the building, turned as it stands.
-  const [cx, cy] = to(B.W / 2, B.H / 2); objs.push({ id: vid("o"), layer: "map", level: roofLvl, x: cx - B.W / 2, y: cy - B.H / 2, w: B.W, h: B.H, rot: (b.k * 90) || undefined, img: genUrl(genRoofSvg(B, b.o.seed)), bld: b.id, roof: 1 });
+  const [cx, cy] = to(B.W / 2, B.H / 2); objs.push({ id: vid("o"), layer: "map", level: roofLvl, x: cx - B.W / 2, y: cy - B.H / 2, w: B.W, h: B.H, rot: (b.k * 90) || undefined, img: live ? "" : genUrl(genRoofSvg(B, b.o.seed)), ...(live ? { rc: "roof" } : {}), bld: b.id, roof: 1 });
   areas.push({ id: vid("a"), level: roofLvl, cells: cells(B.F.body), bld: b.id });
   if (B.F.porch) { const pc = new Set(); for (let x = B.F.porch.x; x < B.F.porch.x + B.F.porch.w; x++) for (let y = B.F.porch.y; y < B.F.porch.y + B.F.porch.h; y++) pc.add(x + "," + y); areas.push({ id: vid("a"), level: roofLvl, cells: cells(pc), bld: b.id }); }
   // The ground floor's outside walls, doors, windows and gates.
@@ -18270,11 +18387,12 @@ function tnShell(b, P) {
   return { objs, walls, areas, top: roofLvl, cellar: !!B.cellar };
 }
 function tnName(b) { if (b.label) return b.label; return b.type === "markethall" ? "Market hall" : b.type === "temple" ? "Parish church" : b.type === "gatehouse" ? `${({ E: "East", W: "West", N: "North", S: "South" })[b.front]} gate` : genType(b.type).name; }
-function tnTownPage(o) {
-  const T = genTown(o), objs = [], walls = [], areas = [], id = () => vid("o"), P = GEN_PX; let maxL = 1, minL = 0;
-  const px = genDetailPx(), TS = Math.min(32, Math.floor(2600 / px)); for (let ty = 0; ty < T.H; ty += TS) for (let tx = 0; tx < T.W; tx += TS) { const w = Math.min(TS, T.W - tx), h = Math.min(TS, T.H - ty); objs.push({ id: id(), layer: "map", level: 0, x: tx, y: ty, w, h, px: 40, land: 1, img: "", vb: [tx, ty, w, h] }); }
+// (A live town, live.js: the ground and roofs say what part of the town they are, and are drawn on each screen.)
+function tnTownPage(o, T0) {
+  const T = T0 || genTown(o), objs = [], walls = [], areas = [], id = () => vid("o"), P = GEN_PX; let maxL = 1, minL = 0;
+  const px = genDetailPx(), TS = 16; for (let ty = 0; ty < T.H; ty += TS) for (let tx = 0; tx < T.W; tx += TS) { const w = Math.min(TS, T.W - tx), h = Math.min(TS, T.H - ty); objs.push({ id: id(), layer: "map", level: 0, x: tx, y: ty, w, h, rc: "tt", vb: [tx, ty, w, h] }); }
   const bld = [];
-  T.buildings.forEach(b => { const sh = tnShell(b); objs.push(...sh.objs); walls.push(...sh.walls); areas.push(...sh.areas); maxL = Math.max(maxL, sh.top); if (sh.cellar) minL = -1;
+  T.buildings.forEach(b => { const sh = tnShell(b, P, true); objs.push(...sh.objs); walls.push(...sh.walls); areas.push(...sh.areas); maxL = Math.max(maxL, sh.top); if (sh.cellar) minL = -1;
     const name = tnName(b); bld.push({ id: b.id, o: b.o, x: b.x, y: b.y, k: b.k, w: b.w, h: b.h, top: sh.top, name, type: b.type });
     if (o.names !== false) { const lw = b.w + 8, lh = Math.max(3, b.h); objs.push({ id: id(), layer: "gm", level: sh.top, x: b.x - 4, y: b.y + (b.h - lh) / 2, w: lw, h: lh, bld: b.id, img: genUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${lw * P} ${lh * P}" width="${lw * P}" height="${lh * P}"><text x="${lw * P / 2}" y="${lh * P / 2}" font-family="Georgia,serif" font-size="28" font-weight="bold" fill="#f1e6cf" stroke="#1e1a16" stroke-width="6" paint-order="stroke" text-anchor="middle" dominant-baseline="central">${esc(name)}</text></svg>`) }); } });
   // The town wall and its towers: walls along both faces (nothing gets through but by the gates).
@@ -18286,7 +18404,7 @@ function tnTownPage(o) {
     for (let x = 0; x <= T.W; x++) for (let y = 0; y < T.H; y++) { const a = blk(x - 1, y), c = blk(x, y); if (a !== c && !gb(a ? x : x - 1, y)) walls.push([x, y, x, y + 1, 0]); } }
   const names = { "-1": "Cellars", 0: "Ground" }; for (let l = 1; l <= maxL; l++) names[l] = l === maxL ? "Roofs" : `Floor ${l + 1} & roofs`;
   return { T, page: { w: T.W, h: T.H, bg: "#5d7a3a", grid: true, light: false, fogMem: true, objs, walls: genMergeWalls(walls), areas, links: [], levelNames: names, minLevel: minL, maxLevel: maxL,
-    town: { px, o: Object.assign({}, o), bld, live: {}, fp: {}, pin: {}, img: {}, flib: JSON.parse(JSON.stringify(genFurnStore())) } } };
+    town: { px, o: Object.assign({}, o), bld, live: {}, fp: {}, pin: {}, flib: JSON.parse(JSON.stringify(genFurnStore())) } } };
 }
 // A picture, uploaded with its smaller copies (genPyramid); the same picture again (a chair, the same floor rebuilt) reuses them.
 async function tnUpload(svgUrl, w, h, cache, px) {
@@ -18295,23 +18413,17 @@ async function tnUpload(svgUrl, w, h, cache, px) {
 async function tnPlace(camp, o) {
   tnProgress("Laying out the town…", 0); await new Promise(res => setTimeout(res, 40));
   try { await tnPlaceRun(camp, o); } finally { tnProgress(null); } }
-// The whole town in one picture (ground and roofs) for when the map is zoomed far out: one picture on the board instead
-// of hundreds (the board swaps to it below 30% zoom).
-async function tnOverview(T, page) {
-  if (!S.assets || !S.assets.upload) return null; const k = 8, cv = document.createElement("canvas"); cv.width = T.W * k; cv.height = T.H * k; const g = cv.getContext("2d");
-  const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
-  g.drawImage(await load(genUrl(tnTerrainSvg(T, k))), 0, 0, cv.width, cv.height);
-  for (const ob of page.objs.filter(x => x.roof && String(x.img).startsWith("data:image/svg"))) { try { const im = await load(ob.img); g.save(); g.translate((ob.x + ob.w / 2) * k, (ob.y + ob.h / 2) * k); if (ob.rot) g.rotate(ob.rot * Math.PI / 180); g.drawImage(im, -ob.w / 2 * k, -ob.h / 2 * k, ob.w * k, ob.h * k); g.restore(); } catch (e) { } }
-  const blob = await new Promise(res => cv.toBlob(res, "image/webp", 0.85)); cv.width = cv.height = 0; if (!blob) return null;
-  return assetPath(await S.assets.upload(new File([blob], "town-overview.webp", { type: blob.type || "image/webp" }), "maps")); }
+// Each building's plan written out (live.js), so the town is drawn the same everywhere and stays as it was made.
+function tnPlanOf(b) { const base = Object.assign({ floors: "auto", cellar: "auto", shape: "auto", porch: "no" }, b.o);
+  return Object.assign(genKeep(base), { type: "custom", from: b.o.type, size: "custom", custom: gedFromB(tnB(b.o), true), furn: b.o.furn !== false }); }
 async function tnPlaceRun(camp, o) {
-  const { T, page } = tnTownPage(o), cache = page.town.img, todo = page.objs.filter(ob => ob.land || String(ob.img).startsWith("data:image/svg"));
-  tnProgress("Drawing the town from afar…", 0); try { const ov = await tnOverview(T, page); if (ov) page.objs.unshift({ id: vid("o"), layer: "map", level: 0, x: 0, y: 0, w: T.W, h: T.H, img: ov, far: 1 }); } catch (e) { }
-  // A few at a time: while one picture is drawn the others upload.
-  let n = 0; const one = async ob => { if (ob.land) { const svg = genUrl(tnTerrainSvg(T, ob.px, ob.vb)); delete ob.vb; delete ob.land; delete ob.px; ob.img = svg; }
-    const r = await tnUpload(ob.img, ob.w, ob.h, cache, page.town.px); ob.img = r.img; if (r.lod) ob.lod = r.lod; if (++n % 2 === 0) tnProgress(`Drawing the town… ${n} of ${todo.length} pictures`, n / todo.length); };
-  tnProgress(`Drawing the town… 0 of ${todo.length} pictures`, 0);
-  for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(one));
+  const tick = () => new Promise(res => setTimeout(res, 0));
+  tnProgress("Laying out the town…", 0.05); await tick(); const T = genTown(o);
+  tnProgress("Laying out the town…", 0.35); await tick(); const { page } = tnTownPage(o, T);
+  const plans = {}; for (let i = 0; i < T.buildings.length; i++) { const b = T.buildings[i]; plans[b.id] = tnPlanOf(b); if (i % 40 === 39) { tnProgress(`Writing down the buildings… ${i + 1} of ${T.buildings.length}`, 0.4 + 0.45 * i / T.buildings.length); await tick(); } }
+  tnProgress("Packing up the map…", 0.9); await tick();
+  page.town.plans = plans; page.town.layout = await liveTownPack(T);
+  page.objs.unshift({ id: vid("o"), layer: "map", level: 0, x: 0, y: 0, w: T.W, h: T.H, rc: "far", far: 1 }); // (the whole town, simply, for far out)
   const pid = vid("p"), order = vPages(camp).length, nm = o.name || (TN_SIZES[o.size] || TN_SIZES.medium).name; tnProgress("Saving the map…", 1);
   await vSave("vttpages/" + pid, Object.assign(page, { camp, name: nm, order, folder: o.size === "city" ? "Cities" : "Towns", open: false, created: new Date().toISOString() }));
   for (let i = 0; i < 60 && !S.vttPages.has(pid); i++) await new Promise(res => setTimeout(res, 50));
@@ -18320,12 +18432,12 @@ async function tnPlaceRun(camp, o) {
 }
 
 // A building's inside, as it goes on the map (everything the shell hasn't got), tagged with the building.
-function tnInner(b, flib) {
-  let res; GEN_FURN_FROZEN = flib || null; try { res = genPage(b.o, { split: true }); } finally { GEN_FURN_FROZEN = null; }
+function tnInner(b, flib, plan) {
+  let res; GEN_FURN_FROZEN = flib || null; try { res = genPage(plan || b.o, { split: true, live: !!plan }); } finally { GEN_FURN_FROZEN = null; }
   const { B, walls, ext, page } = res, m = 3, tf = vgTurn(b.k, B.W, B.H), to = (x, y) => { const [a, c] = tf(x - m, y - m); return [a + b.x, c + b.y]; };
   const objs = [], ws = [], plain = [], areas = [], links = [];
   page.objs.forEach((ob, i) => { if (i === 0 || (ob.level === page.roofLvl && ob.layer === "map")) return; // the yard and the roof: the town has its own
-    const [cx, cy] = to(ob.x + ob.w / 2, ob.y + ob.h / 2); objs.push(Object.assign({}, ob, { id: vid("o"), x: cx - ob.w / 2, y: cy - ob.h / 2, rot: ((Number(ob.rot) || 0) + b.k * 90) % 360 || undefined, bld: b.id, tin: 1 })); });
+    const [cx, cy] = to(ob.x + ob.w / 2, ob.y + ob.h / 2), c = Object.assign({}, ob, { id: vid("o"), x: cx - ob.w / 2, y: cy - ob.h / 2, rot: ((Number(ob.rot) || 0) + b.k * 90) % 360 || undefined, bld: b.id, tin: 1 }); delete c._svg; if (c.rc) c.rcb = b.id; objs.push(c); });
   walls.forEach((w, i) => { if (ext[i] && (w[4] || 0) === 0) return; // the ground floor's outside walls are always there
     const [a, c] = to(w[0], w[1]), [d, e] = to(w[2], w[3]), nw = [a, c, d, e, w[4] || 0]; if (w[5]) ws.push(nw.concat([Object.assign({}, w[5], { id: vid("d"), bld: b.id })])); else plain.push(nw); });
   genMergeWalls(plain).forEach(w => ws.push(w.slice(0, 5).concat([{ k: "wall", bld: b.id }])));
@@ -18335,19 +18447,19 @@ function tnInner(b, flib) {
 }
 // What a building's inside is now, as a fingerprint: where everything is, which doors are open. (Ids left out: they're new each time.)
 function tnFp(p, bid) {
-  const o = (p.objs || []).filter(x => x.bld === bid && x.tin).map(x => [x.level || 0, +(+x.x).toFixed(2), +(+x.y).toFixed(2), +x.w, +x.h, x.rot || 0, x.img, x.layer]).sort();
+  const o = (p.objs || []).filter(x => x.bld === bid && x.tin).map(x => [x.level || 0, +(+x.x).toFixed(2), +(+x.y).toFixed(2), +x.w, +x.h, x.rot || 0, x.img || x.rc || x.fa, x.layer]).sort();
   const w = (p.walls || []).filter(x => x[5] && x[5].bld === bid).map(x => [x[0], x[1], x[2], x[3], x[4], x[5].k, !!x[5].open, !!x[5].locked, !!x[5].secret]).sort();
   return String(tnH(JSON.stringify([o, w]))); }
 const TN = { busy: false, want: new Set() };
 async function tnLoad(pid, bid) {
   let p = S.vttPages.get(pid); if (!p || !p.town) return; const b = p.town.bld.find(x => x.id === bid); if (!b || (p.town.live || {})[bid]) return;
-  const t0 = performance.now(), inner = tnInner(b, p.town.flib), cache = Object.assign({}, p.town.img || {});
-  // The pictures go up a few at a time; ones the town already has (the same chair, the same floor) aren't sent again.
-  const todo = inner.objs.filter(ob => String(ob.img).startsWith("data:image/svg")), seen = new Map();
+  const plan = p.town.plans && p.town.plans[bid], t0 = performance.now(), inner = tnInner(b, p.town.flib, plan), cache = Object.assign({}, p.town.img || {});
+  // The pictures go up a few at a time; ones the town already has (the same chair, the same floor) aren't sent again. (Not for a live town: drawn on the screen.)
+  const todo = plan ? [] : inner.objs.filter(ob => String(ob.img).startsWith("data:image/svg")), seen = new Map();
   for (let i = 0; i < todo.length; i += 6) await Promise.all(todo.slice(i, i + 6).map(async ob => { const k = ob.img; if (!seen.has(k)) seen.set(k, tnUpload(k, ob.w, ob.h, cache, p.town.px)); const r = await seen.get(k); ob.img = r.img; if (r.lod) ob.lod = r.lod; }));
   p = S.vttPages.get(pid); if (!p || !p.town || (p.town.live || {})[bid]) return; // (it changed while the pictures went up)
   const objs = (p.objs || []).concat(inner.objs), walls = (p.walls || []).concat(inner.walls), areas = (p.areas || []).concat(inner.areas), links = (p.links || []).concat(inner.links);
-  const town = Object.assign({}, p.town, { live: Object.assign({}, p.town.live, { [bid]: 1 }), img: cache }); town.fp = Object.assign({}, p.town.fp, { [bid]: tnFp({ objs, walls }, bid) });
+  const town = Object.assign({}, p.town, { live: Object.assign({}, p.town.live, { [bid]: 1 }) }, plan ? {} : { img: cache }); town.fp = Object.assign({}, p.town.fp, { [bid]: tnFp({ objs, walls }, bid) });
   const fields = { objs, walls, areas, links, town }; if (inner.objs.some(x => (x.level || 0) < 0) && !((p.minLevel || 0) < 0)) fields.minLevel = -1;
   const t1 = performance.now(); S.vttPages.set(pid, Object.assign({}, p, fields)); await vPatch("vttpages/" + pid, fields);
   if (window.TN_DEBUG) console.log(`town: ${b.id} built+uploaded ${Math.round(t1 - t0)} ms, saved ${Math.round(performance.now() - t1)} ms`);

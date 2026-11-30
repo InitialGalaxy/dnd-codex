@@ -60,13 +60,15 @@ function genCustomTry(o) {
 }
 
 // A generated building as a plan you can change ("Edit a copy").
-function gedFromB(B) {
+// (frozen: keep its fireplaces and chimneys as they are, for a map that's drawn from it rather than edited)
+function gedFromB(B, frozen) {
   const lib = genFurnLib(), has = n => !!GEN_FURN_ROOMS[n] || lib.some(a => a.rooms && a.rooms[n]);
   const keep = ["x", "y", "w", "h", "n", "k", "porch", "arcade", "zone", "hub", "openY", "dark", "gate", "pass", "circ", "openHearth", "secret"];
   return { W: B.W, H: B.H, doorTier: B.doorTier || "framed",
     levels: B.levels.map(L => ({ level: L.level, name: L.name, rooms: L.rooms.map(rm => { const c = {}; keep.forEach((k, j) => { if (rm[k] != null && (j < 6 || (rm[k] !== 0 && rm[k] !== false))) c[k] = rm[k]; });
         const tk = B.type + ":" + rm.n; c.fl = has(tk) ? tk : has(rm.n) ? rm.n : B.plan ? "-" : (GEN_FURN_KIND[rm.k] || "-"); return c; }),
-      doors: [...L.doors], wins: [...L.wins], front: [...(L.front || [])], gates: [...(L.gates || [])], secret: [...(L.secret || [])] })),
+      doors: [...L.doors], wins: [...L.wins], front: [...(L.front || [])], gates: [...(L.gates || [])], secret: [...(L.secret || [])], ...(frozen ? { hearths: (L.hearths || []).map(h => Object.assign({}, h)) } : {}) })),
+    ...(frozen ? { chimneys: (B.chimneys || []).map(h => Object.assign({}, h)) } : {}), ...(B.castle ? { castle: 1 } : {}),
     stairs: (B.stairs || []).map(t => { const Llo = B.levels.find(L => L.level === t.lo), s = Llo && (Llo.stairs || []).find(q => q.x === t.x && q.y === t.y && q.w === t.w && q.h === t.h);
       return { x: t.x, y: t.y, w: t.w, h: t.h, lo: t.lo, toward: s ? s.toward : t.toward }; }) };
 }
@@ -127,7 +129,7 @@ function viewMapEdit(pid) {
   if (!p.gen || !p.gen.type || !(vCanEdit() || p.playerEdit)) return `<section class="page">${back}<p class="muted">This map can't be edited here.</p></section>`;
   if (!GEN.o || GEN.o.mapPid !== pid) {
     const g = p.gen; let o;
-    if (g.custom) o = Object.assign({}, g, { custom: JSON.parse(JSON.stringify(g.custom)) });
+    if (g.custom) { o = Object.assign({}, g, { custom: JSON.parse(JSON.stringify(g.custom)) }); delete o.custom.chimneys; o.custom.levels.forEach(L => delete L.hearths); } // (fireplaces found afresh for the rooms as they'll be)
     else { const T = genType(g.type); o = { type: "custom", seed: g.seed, size: "custom", custom: gedFromB(genBuilding(g)), furn: g.furn !== false, furnRe: {}, name: g.name || T.name, tags: (g.tags || []).slice() }; }
     GEN.o = Object.assign(o, { type: "custom", camp: p.camp, mapPid: pid, name: p.name, _own: 1 }); GED.tool = "select";
   }

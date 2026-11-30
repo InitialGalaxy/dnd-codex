@@ -380,7 +380,7 @@ function viewVtt() {
 const VKINDS = { battle: { icon: "⚔️", name: "Battlemap", tip: "A map picture with a square grid on top" }, travel: { icon: "🧭", name: "Travel map", tip: "A region in hexes, for journeys: miles a hex, roads, the route planner" },
   base: { icon: "🏰", name: "Player base", tip: "A building the players can visit and change themselves" }, live: { icon: "🏘", name: "Live map", tip: "Made by the generators: buildings, villages, towns, cities" } };
 function vKind(p) {
-  if (!p) return "battle"; const k = p.kind;
+  if (!p) return "battle"; const k = p.kind; if (p.town) return "live";
   if ((k === "base" || k === "live") && p.gen && p.gen.type) return k; if (k === "battle" || k === "travel") return k;
   if (p.gen && p.gen.type) return p.playerEdit ? "base" : "live";
   return vHexOf(p) || (p.scale && p.scale.len) ? "travel" : "battle";
@@ -559,7 +559,7 @@ function vDraw() {
   if (VTT.lvlShowPid !== cur.id) { VTT.lvlShowPid = cur.id; VTT.lvlShow = null; }
   { const sig = cur.id + "|" + vMinLevel(p) + "|" + vMaxLevel(p) + "|" + JSON.stringify(p.levelNames || {}); if (VTT.lvlSig !== sig || !document.querySelector("#vtools .vlvgroup")) { VTT.lvlSig = sig; const tl = document.getElementById("vtools"); if (tl) tl.innerHTML = vToolsHtml(); } }
   const lvlCls = l => vLvlHid(l) ? " lvlhid" : gm && !VTT.preview && (l || 0) > VTT.lvl ? " above" : gm && !VTT.preview && (l || 0) < 0 && (l || 0) < VTT.lvl ? " lvlhid" : "";
-  const img = o => `<img class="vobj${lvlCls(o.level)}${VTT.sel && VTT.sel.kind === "obj" && VTT.sel.id === o.id ? " sel" : ""}${o.layer === "gm" ? " gmonly" : ""}" data-oid="${esc(o.id)}" data-layer="${o.layer}" data-level="${o.level || 0}"${o.far ? ' data-far="1"' : ""} ${o.far ? `src="${esc(o.img)}"` : vImgAttr(o)} alt="" draggable="false" style="left:${o.x * VCELL}px;top:${o.y * VCELL}px;width:${o.w * VCELL}px;height:${o.h * VCELL}px${o.rot ? `;transform:rotate(${Number(o.rot) || 0}deg)` : ""}">`;
+  const img = o => `<img class="vobj${lvlCls(o.level)}${VTT.sel && VTT.sel.kind === "obj" && VTT.sel.id === o.id ? " sel" : ""}${o.layer === "gm" ? " gmonly" : ""}" data-oid="${esc(o.id)}" data-layer="${o.layer}" data-level="${o.level || 0}"${o.far ? ' data-far="1"' : ""} ${o.far && o.img ? `src="${esc(o.img)}"` : vImgAttr(o)} alt="" draggable="false" style="left:${o.x * VCELL}px;top:${o.y * VCELL}px;width:${o.w * VCELL}px;height:${o.h * VCELL}px${o.rot ? `;transform:rotate(${Number(o.rot) || 0}deg)` : ""}">`;
   const tok = ([id, t]) => { const src = vTokSrc(t), s = vTokSz(t) * VCELL, fly = Math.max(0, Number(t.fly) || 0);
     return `<div class="vtok${vDead(t) ? " vdead" : ""}${vIsTurn(id, t) ? " vturn" : ""}${(VTT.sel && VTT.sel.kind === "tok" && VTT.sel.id === id) || VTT.multi.has(id) ? " sel" : ""}${t.layer === "gm" ? " gmonly" : ""}${vInvisible(t) ? " vinvis" : ""}${t.owner && (S.chars.get(t.owner) ? !S.chars.get(t.owner).hidden : false) ? " owned" : ""}${fly ? " flying" : ""}${lvlCls(t.lvl)}" data-tid="${esc(id)}" data-layer="${t.layer}" style="left:${t.x * VCELL}px;top:${t.y * VCELL}px;width:${s}px;height:${s}px;--fly:${Math.min(fly, 6)}">${fly ? `<span class="vfly" title="Flight band ${fly}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 14c3-1 6-4 8-8 1 3 1 6-1 9 3-1 6-3 8-7 1 4-1 9-6 11-4 1-7 0-9-5z"/></svg>${fly}</span>` : ""}${t.lvl ? `<span class="vlvl" title="Standing on ${esc(vLevelName(p, t.lvl))}">⌂${vLevelBadge(Number(t.lvl) || 0)}</span>` : ""}${vCondBadges(t)}${gm && !VTT.preview ? vAcBadge(t, id) : vAcPlayer(t)}${gm ? (vPimgSync(t, id), "") : ""}${vBubblesHtml(t)}
       ${vDead(t) ? `<span class="vdeadx" aria-label="Down"></span>` : vBarsHtml(t)}${src ? `<img src="${esc(src)}" alt="" draggable="false">` : `<span class="vinit">${esc((t.name || "?")[0])}</span>`}<span class="vname">${esc(t.name || "")}</span></div>`; };
@@ -607,7 +607,9 @@ function vLodSrc(o) { if (!o.lod || !o.lod.length) return vObjSrc(o); const need
   for (const [px, url] of o.lod) { if (px >= need) best = url; else break; } return best; }
 const vObjIn = (o, R) => { const m = o.rot ? Math.max(o.w, o.h) / 2 : 0, cx = o.x + o.w / 2, cy = o.y + o.h / 2, hw = o.rot ? m : o.w / 2, hh = o.rot ? m : o.h / 2; return cx + hw >= R[0] && cx - hw <= R[0] + R[2] && cy + hh >= R[1] && cy - hh <= R[1] + R[3]; };
 const vFarOn = () => { const cur = vPageNow(); return VTT.zoom < 0.3 && !!(cur && cur.p && (cur.p.objs || []).some(o => o.far)); };
-function vImgAttr(o) { if (!o.lod && !(o.w * o.h > 64)) return `src="${esc(vObjSrc(o))}"`; if (vFarOn() && (o.lod || o.roof)) return `data-lazy="1"`; const R = vViewRect(1); if (!R || vObjIn(o, R)) return `src="${esc(vLodSrc(o))}"`; return `data-lazy="1"`; }
+function vImgAttr(o) {
+  if (liveIsTown(o)) { const u = vObjSrc(o); return u && !o.far ? `src="${esc(u)}"` : `data-lazy="1"`; } // (live.js: drawn in its queue)
+  if (!o.lod && !(o.w * o.h > 64)) return `src="${esc(vObjSrc(o))}"`; if (vFarOn() && (o.lod || o.roof)) return `data-lazy="1"`; const R = vViewRect(1); if (!R || vObjIn(o, R)) return `src="${esc(vLodSrc(o))}"`; return `data-lazy="1"`; }
 let vCullRaf = 0; const vCullSoon = () => { if (!vCullRaf) vCullRaf = requestAnimationFrame(() => { vCullRaf = 0; vCull(); vWallsPaint(); }); };
 // The GM's wall lines: drawn on a canvas just the size of the screen, only the walls in view, again on each pan or zoom
 // (thousands of lines as one drawing made every zoom step slow). Same colours as before: doors, windows, secret, other floors.
@@ -662,7 +664,15 @@ function vCull() {
   const cur = vPageNow(); if (!cur || !cur.p) return; const near = vViewRect(1), far = vViewRect(2); if (!near) return;
   if (!VTT.cullIdx || VTT.cullFor !== cur.p.objs) { VTT.cullFor = cur.p.objs; VTT.cullIdx = new Map((cur.p.objs || []).map(o => [o.id, o])); }
   const farOn = vFarOn();
-  document.querySelectorAll("#vstage img.vobj").forEach(el => { const o = VTT.cullIdx.get(el.dataset.oid); if (!o || o.far || (!o.lod && !(o.w * o.h > 64))) return;
+  document.querySelectorAll("#vstage img.vobj").forEach(el => { const o = VTT.cullIdx.get(el.dataset.oid); if (!o) return;
+    if (liveIsTown(o)) { // a live town's picture (live.js): asked for when near the screen, let go when well away
+      if (o.far) { if (farOn && !el.hasAttribute("src")) { const u = liveTownGet(cur.id, o, 0); if (u) el.setAttribute("src", u); else liveWant(el, o, cur.id, cur.p, 0); } return; }
+      if (farOn && (o.rc === "tt" || o.rc === "roof")) return;
+      // (at the detail this zoom needs; what's there already stays up until the sharper one is ready)
+      if (vObjIn(o, near)) { const ppc = liveBucket(); if (!(Number(el.dataset.ppc) >= ppc) || !el.hasAttribute("src")) { const u = liveTownGet(cur.id, o, ppc); if (u) { el.setAttribute("src", u); el.dataset.ppc = ppc; } else liveWant(el, o, cur.id, cur.p, ppc); } }
+      else if (!vObjIn(o, far) && el.hasAttribute("src")) el.removeAttribute("src");
+      return; }
+    if (o.far || (!o.lod && !(o.w * o.h > 64))) return;
     if (farOn && o.lod) return; // (the overview stands in for them)
     if (vObjIn(o, near)) { const want = vLodSrc(o); if (el.getAttribute("src") !== want) el.setAttribute("src", want); }
     else if (!vObjIn(o, far) && el.hasAttribute("src")) el.removeAttribute("src"); });

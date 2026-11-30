@@ -151,7 +151,11 @@ function genShare(r, F, rooms, filler) {
 function genBuilding(o) {
   let B = null;
   for (let attempt = 0; attempt < 12; attempt++) { B = genBuildingTry(o, attempt); if (B.ok) break; }
-  genHearths(o, B); if (typeof genFurnish === "function") genFurnish(o, B); return B;
+  genHearths(o, B);
+  // A plan written out from a generated building (gedFromB) keeps its fireplaces and chimneys as they were.
+  const C = o.custom; if (C && Array.isArray(C.chimneys)) { B.chimneys = C.chimneys.map(h => Object.assign({}, h)); (C.levels || []).forEach(cl => { const L = B.levels.find(q => q.level === cl.level); if (L && Array.isArray(cl.hearths)) L.hearths = cl.hearths.map(h => Object.assign({}, h)); }); }
+  if (C && C.castle) B.castle = 1;
+  if (typeof genFurnish === "function") genFurnish(o, B); return B;
 }
 function genBuildingTry(o, attempt) {
   if (o.custom) return genCustomTry(o); // drawn by hand (builder.js)

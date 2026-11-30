@@ -102,6 +102,11 @@ function playerCopy(p, doc) {
   // (A generated building's plan names every room and marks its secret doors: players only get it on a map they may edit.)
   const out = Object.assign({}, doc, { objs: (doc.objs || []).filter(o => o && o.layer !== "gm"), walls: (doc.walls || []).map(w => Array.isArray(w) && w[5] && w[5].secret ? w.slice(0, 5) : w) });
   if (!doc.playerEdit) { const pub = genPublic(doc.gen); if (pub) out.gen = pub; else delete out.gen; }
+  // A town: its buildings' settings (each one's seed) stay with the GM, and their plans go without their secrets.
+  if (doc.town && typeof doc.town === "object") { const t = Object.assign({}, doc.town); delete t.flib;
+    if (Array.isArray(t.bld)) t.bld = t.bld.map(b => { const c = Object.assign({}, b); delete c.o; delete c.name; return c; });
+    if (t.plans && typeof t.plans === "object") { const pl = {}; for (const [k, g] of Object.entries(t.plans)) { const pub = genPublic(g); if (pub) pl[k] = pub; } t.plans = pl; }
+    out.town = t; }
   return out;
 }
 const PLAYER_COLS = ["entries", "books", "tags", "characters", "map", "maptowns", "settings", "vttcamps", "vttpages", "vtttokens", "vttfog", "vttlive", "vttdraw"];
