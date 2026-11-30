@@ -12,7 +12,9 @@ const resResetText = r => { const rs = (r && r.reset) || "long"; if (resIsCounte
 const resColor = c => /^#[0-9a-f]{3,8}$/i.test(String(c || "")) ? c : RES_DEFAULT_COLOR;
 // The top of a line: a number, or the character's proficiency bonus (amt: "pb").
 // (or, for a feature's resource, its formula: r.mf, in the class r.mcls; mechanics.js)
-const resMax = (r, c) => r && r.mf ? (c ? Math.max(0, Math.min(999, mechVal(r.mf, { c, cls: r.mcls || "" }) || 0)) : 0) : r && r.amt === "pb" ? (c ? cPB(c) : 0) : Math.max(0, Math.min(999, Number(r && r.max) || 0));
+const resMaxBase = (r, c) => r && r.mf ? (c ? mechVal(r.mf, { c, cls: r.mcls || "" }) || 0 : 0) : r && r.amt === "pb" ? (c ? cPB(c) : 0) : Number(r && r.max) || 0;
+// (plus features' bonuses to a resource of that name: mechanics.js)
+const resMax = (r, c) => Math.max(0, Math.min(999, resMaxBase(r, c) + (c && r && r.name && typeof mechResBonus === "function" ? mechResBonus(c, r.name) : 0)));
 const resValid = r => !!(r && r.name && (resIsCounter(r) || r.mf || r.amt === "pb" || Number(r.max) > 0));
 // A sheet resource: how many are left, and setting it.
 function charResHave(c, r) { return resIsCounter(r) ? Math.max(0, Number(r.count) || 0) : Math.max(0, resMax(r, c) - (Number(r.used) || 0)); }
@@ -144,7 +146,7 @@ function resourcesSectionHtml(c, id, E, P) {
   res.forEach((r, k) => {
     if (!r || (!r.name && !resValid(r))) return;
     const pbNote = r.amt === "pb" ? " · = proficiency bonus" : "";
-    add(r, charResHave(c, r), esc(r.name), `${r.auto ? esc(r.from) + " · " : ""}${sheetReset(r)}${pbNote}${r.note ? " · " + esc(r.note) : ""}`, { adj: `data-act="cresadj" data-k="${k}" data-id="${esc(id)}" data-v`, bar: `data-act="cresbar" data-k="${k}" data-id="${esc(id)}"`, pip: `data-act="cres" data-k="${k}" data-id="${esc(id)}"` });
+    add(r, charResHave(c, r), esc(r.name), `${r.auto ? esc(r.from) + " · " : ""}${sheetReset(r)}${pbNote}${r.note ? " · " + esc(r.note) : ""}${P ? resDiceHtml(c, id, r) : ""}`, { adj: `data-act="cresadj" data-k="${k}" data-id="${esc(id)}" data-v`, bar: `data-act="cresbar" data-k="${k}" data-id="${esc(id)}"`, pip: `data-act="cres" data-k="${k}" data-id="${esc(id)}"` });
   });
   items.forEach(it => it.lines.forEach((r, k) => {
     if (!resValid(r)) return;

@@ -4576,7 +4576,9 @@ const resResetText = r => { const rs = (r && r.reset) || "long"; if (resIsCounte
 const resColor = c => /^#[0-9a-f]{3,8}$/i.test(String(c || "")) ? c : RES_DEFAULT_COLOR;
 // The top of a line: a number, or the character's proficiency bonus (amt: "pb").
 // (or, for a feature's resource, its formula: r.mf, in the class r.mcls; mechanics.js)
-const resMax = (r, c) => r && r.mf ? (c ? Math.max(0, Math.min(999, mechVal(r.mf, { c, cls: r.mcls || "" }) || 0)) : 0) : r && r.amt === "pb" ? (c ? cPB(c) : 0) : Math.max(0, Math.min(999, Number(r && r.max) || 0));
+const resMaxBase = (r, c) => r && r.mf ? (c ? mechVal(r.mf, { c, cls: r.mcls || "" }) || 0 : 0) : r && r.amt === "pb" ? (c ? cPB(c) : 0) : Number(r && r.max) || 0;
+// (plus features' bonuses to a resource of that name: mechanics.js)
+const resMax = (r, c) => Math.max(0, Math.min(999, resMaxBase(r, c) + (c && r && r.name && typeof mechResBonus === "function" ? mechResBonus(c, r.name) : 0)));
 const resValid = r => !!(r && r.name && (resIsCounter(r) || r.mf || r.amt === "pb" || Number(r.max) > 0));
 // A sheet resource: how many are left, and setting it.
 function charResHave(c, r) { return resIsCounter(r) ? Math.max(0, Number(r.count) || 0) : Math.max(0, resMax(r, c) - (Number(r.used) || 0)); }
@@ -4708,7 +4710,7 @@ function resourcesSectionHtml(c, id, E, P) {
   res.forEach((r, k) => {
     if (!r || (!r.name && !resValid(r))) return;
     const pbNote = r.amt === "pb" ? " · = proficiency bonus" : "";
-    add(r, charResHave(c, r), esc(r.name), `${r.auto ? esc(r.from) + " · " : ""}${sheetReset(r)}${pbNote}${r.note ? " · " + esc(r.note) : ""}`, { adj: `data-act="cresadj" data-k="${k}" data-id="${esc(id)}" data-v`, bar: `data-act="cresbar" data-k="${k}" data-id="${esc(id)}"`, pip: `data-act="cres" data-k="${k}" data-id="${esc(id)}"` });
+    add(r, charResHave(c, r), esc(r.name), `${r.auto ? esc(r.from) + " · " : ""}${sheetReset(r)}${pbNote}${r.note ? " · " + esc(r.note) : ""}${P ? resDiceHtml(c, id, r) : ""}`, { adj: `data-act="cresadj" data-k="${k}" data-id="${esc(id)}" data-v`, bar: `data-act="cresbar" data-k="${k}" data-id="${esc(id)}"`, pip: `data-act="cres" data-k="${k}" data-id="${esc(id)}"` });
   });
   items.forEach(it => it.lines.forEach((r, k) => {
     if (!resValid(r)) return;
@@ -5892,7 +5894,7 @@ function featAddHtml(c) {
 // Formulas: numbers, + − × ÷, brackets, STR DEX CON INT WIS CHA (modifiers), level (character level), "<class> level",
 // "class level" (the level in the class the feature is from), PB, and min, max, half, floor, ceil, steps.
 const MECH_KINDS = [["ac", "Armour class"], ["res", "Resource"], ["bonus", "Bonus"], ["set", "At least"], ["prof", "Proficiency"], ["ability", "Ability score"], ["rest", "Resource rest"]];
-const MECH_TARGETS = [["ac", "AC"], ["speed", "Speed (ft)"], ["init", "Initiative"], ["hp", "Hit point maximum"], ["attack", "Weapon attacks (to hit)"], ["attack.melee", "Melee weapon attacks (to hit)"], ["attack.ranged", "Ranged weapon attacks (to hit)"],
+const MECH_TARGETS = [["res", "A resource (by name)"], ["ac", "AC"], ["speed", "Speed (ft)"], ["init", "Initiative"], ["hp", "Hit point maximum"], ["attack", "Weapon attacks (to hit)"], ["attack.melee", "Melee weapon attacks (to hit)"], ["attack.ranged", "Ranged weapon attacks (to hit)"],
   ["damage.melee", "Melee weapon damage"], ["saves", "Saving throws"], ["checks.unproficient", "Ability checks you're not proficient in"], ["spelldc", "Spell save DC"], ["spellattack", "Spell attacks"]];
 const MECH_SETS = [["speed", "Walking speed (ft)"], ["darkvision", "Darkvision (ft)"]];
 const MECH_PROFS = [["save", "Saving throw"], ["skill", "Skill"], ["expertise", "Expertise (skill)"], ["armour", "Armour"], ["weapon", "Weapons"], ["tool", "Tool"], ["lang", "Language"]];
@@ -5906,11 +5908,12 @@ function mechParse(src) {
   const toks = [], s = key.replace(/×/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-"); let i = 0;
   while (i < s.length) { const ch = s[i];
     if (/\s/.test(ch)) { i++; continue; }
+    const dm = s.slice(i).match(/^(\d*)d(\d+)(?![A-Za-z])/i); if (dm) { toks.push({ t: "d", n: Number(dm[1]) || 1, s: Number(dm[2]) }); i += dm[0].length; continue; } // dice: 2d4
     if (/[0-9.]/.test(ch)) { let j = i; while (j < s.length && /[0-9.]/.test(s[j])) j++; toks.push({ t: "n", v: Number(s.slice(i, j)) }); i = j; continue; }
     if (/[A-Za-z']/.test(ch)) { let j = i; while (j < s.length && /[A-Za-z'_-]/.test(s[j])) j++; toks.push({ t: "w", v: s.slice(i, j) }); i = j; continue; }
     if ("+-*/(),=:".includes(ch)) { toks.push({ t: ch === ":" ? "=" : ch }); i++; continue; }
     throw new Error(`I don't know “${ch}”`); }
-  let p = 0; const peek = () => toks[p], eat = t => { if (!toks[p] || toks[p].t !== t) throw new Error(t === ")" ? "A bracket isn't closed" : `Expected “${t}”`); return toks[p++]; };
+  let p = 0, diceN = 0; const peek = () => toks[p], eat = t => { if (!toks[p] || toks[p].t !== t) throw new Error(t === ")" ? "A bracket isn't closed" : `Expected “${t}”`); return toks[p++]; };
   const FN = ["min", "max", "half", "floor", "ceil", "steps"];
   function expr() { let a = term(); while (peek() && (peek().t === "+" || peek().t === "-")) { const op = toks[p++].t; a = { op, a, b: term() }; } return a; }
   function term() { let a = unary(); while (peek() && (peek().t === "*" || peek().t === "/")) { const op = toks[p++].t; a = { op, a, b: unary() }; } return a; }
@@ -5918,6 +5921,7 @@ function mechParse(src) {
   function atom() {
     const k = toks[p++]; if (!k) throw new Error("The formula ends too soon");
     if (k.t === "n") return { n: k.v };
+    if (k.t === "d") return { dice: [k.n, k.s], di: diceN++ };
     if (k.t === "(") { const e = expr(); eat(")"); return e; }
     if (k.t === "w") { const w = k.v.toLowerCase();
       if (FN.includes(w)) { eat("("); const args = []; if (peek() && peek().t !== ")") for (;;) { const a = expr(); if (peek() && peek().t === "=") { p++; args.push({ pair: [a, expr()] }); } else args.push(a); if (peek() && peek().t === ",") { p++; continue; } break; } eat(")"); return { fn: w, args }; }
@@ -5940,6 +5944,8 @@ function mechVal(src, ctx) {
   const mod = a => ctx.raw ? Math.floor(((Number((c.abilities || {})[a]) || 10) - 10) / 2) : cMod(c, a);
   const ev = n => {
     if (n.n != null) return n.n;
+    // Dice: what the character rolled for it (c.mrolls, by effect and die), or the average until then (2d4: 5).
+    if (n.dice) { const k = ctx.rk != null ? ctx.rk + ":" + n.di : null, r = k && (c.mrolls || {})[k]; return r != null ? Number(r) : Math.floor(n.dice[0] * (n.dice[1] + 1) / 2); }
     if (n.v) return n.v === "pb" ? cPB(c) : n.v === "level" ? Number(c.level) || 1 : mod(n.v);
     if (n.cls) return lvlOf(n.cls);
     if (n.op === "neg") return -ev(n.a);
@@ -5975,7 +5981,22 @@ function raceEntryOf(c) {
   return [...S.entries.values()].filter(e => e.type === "race" && e.title && t.includes(String(e.title).toLowerCase())).sort((a, b) => b.title.length - a.title.length)[0] || null;
 }
 const mechOf = (c, k) => charMechs(c).filter(x => x.e && x.e.k === k);
-const mechSum = (c, t) => mechOf(c, "bonus").filter(x => x.e.t === t).reduce((s, x) => s + (mechVal(x.e.f, { c, cls: x.cls }) || 0), 0);
+const mechKey = x => featKey(x.f.name) + "|" + (x.e.k || "") + "|" + (x.e.t || "") + "|" + featKey(x.e.n || "") + "|" + (x.e.f || "");
+const mechSum = (c, t) => mechOf(c, "bonus").filter(x => x.e.t === t).reduce((s, x) => s + (mechVal(x.e.f, { c, cls: x.cls, rk: mechKey(x) }) || 0), 0);
+// Bonuses to a resource, by its name (a level 9 feature adding 2d4 + WIS to a pool, say).
+const mechResBonuses = (c, name) => mechOf(c, "bonus").filter(x => x.e.t === "res" && String(x.e.n || "").trim().toLowerCase() === String(name || "").trim().toLowerCase());
+const mechResBonus = (c, name) => mechResBonuses(c, name).reduce((s, x) => s + (mechVal(x.e.f, { c, cls: x.cls, rk: mechKey(x) }) || 0), 0);
+// On the sheet: a button to roll each die a resource's bonuses still have at their average.
+function resDiceHtml(c, id, r) {
+  if (!r || !r.name || typeof mechResBonuses !== "function") return ""; const out = [];
+  mechResBonuses(c, r.name).forEach(x => mechDice(c, x).forEach(d => { if (d.rolled == null) out.push(`<button class="btn ghost tiny" data-act="mxroll" data-id="${esc(id)}" data-k="${esc(d.key)}" data-n="${d.n}" data-s="${d.s}" title="${esc(x.f.name)}: roll ${d.n}d${d.s} for ${esc(r.name)} (it's at its average, ${Math.floor(d.n * (d.s + 1) / 2)}, until then)">🎲 ${d.n}d${d.s}</button>`); }));
+  return out.join("");
+}
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=mxroll]"); if (!b) return;
+  const n = Number(b.dataset.n) || 1, sd = Number(b.dataset.s) || 4, rolls = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * sd)), t = rolls.reduce((a, v) => a + v, 0);
+  charChange(b.dataset.id, x => { x.mrolls = Object.assign({}, x.mrolls, { [b.dataset.k]: t }); }); toast(`Rolled ${n}d${sd}: ${rolls.join(" + ")}${n > 1 ? " = " + t : ""}`); });
+// The dice in a formula, for rolling them: [{ key, n, s, rolled }].
+function mechDice(c, x) { const P = mechParse(x.e.f), out = []; if (!P.ok) return out; const rk = mechKey(x), walk = n => { if (!n) return; if (n.dice) out.push({ key: rk + ":" + n.di, n: n.dice[0], s: n.dice[1], rolled: (c.mrolls || {})[rk + ":" + n.di] }); ["a", "b"].forEach(q => walk(n[q])); (n.args || []).forEach(q => q.pair ? q.pair.forEach(walk) : walk(q)); }; walk(P.tree); return out; }
 const mechMax = (c, t) => mechOf(c, "set").filter(x => x.e.t === t).reduce((s, x) => Math.max(s, mechVal(x.e.f, { c, cls: x.cls }) || 0), 0);
 // A proficiency's value can list several (commas); a save can be named as WIS or Wisdom.
 const mechProfNames = e => String(e.v || "").split(/\s*[,;]\s*|\s+and\s+/).map(s => s.trim().toLowerCase()).filter(Boolean);
@@ -6022,7 +6043,7 @@ function mechRowHtml(e) {
   const fx = (ph) => `<input type="text" class="mx-f" value="${esc(e.f || "")}" placeholder="${ph}" spellcheck="false"><span class="mx-out muted small"></span>`;
   const body = k === "ac" ? `${fx("10 + DEX + CON")}<label class="check small"><input type="checkbox" class="mx-shield"${e.shield === false ? "" : " checked"}> Shield allowed</label>`
     : k === "res" ? `<input type="text" class="mx-n" value="${esc(e.n || "")}" placeholder="Name, e.g. Ki">${fx("monk level")}${sel(RES_RESETS.filter(r => !/empty/.test(r[0])), e.reset || "long", "mx-reset")}`
-    : k === "bonus" ? `${sel(MECH_TARGETS, e.t || "speed", "mx-t")}${fx("10")}`
+    : k === "bonus" ? `${sel(MECH_TARGETS, e.t || "speed", "mx-t")}<input type="text" class="mx-n mx-resname" value="${esc(e.n || "")}" placeholder="Resource name"${e.t === "res" ? "" : " hidden"}>${fx("10")}`
     : k === "set" ? `${sel(MECH_SETS, e.t || "darkvision", "mx-t")}${fx("60")}`
     : k === "prof" ? `${sel(MECH_PROFS, e.c || "skill", "mx-c")}<input type="text" class="mx-v" value="${esc(e.v || "")}" placeholder="e.g. Insight" list="mx-names">`
     : k === "ability" ? `${sel(MECH_ABIL.map(a => [a, a.toUpperCase()]), e.a || "str", "mx-a")}${fx("2")}<label class="small">up to <input type="number" class="mx-max mini" min="1" max="30" value="${esc(e.max || "")}" placeholder="20"></label>`
@@ -6040,7 +6061,7 @@ function readMechEditor(box) {
   const out = rows.map(r => { const k = r.dataset.k, e = { k };
     if (k === "ac") Object.assign(e, { f: v(r, ".mx-f"), shield: v(r, ".mx-shield") });
     else if (k === "res") Object.assign(e, { n: v(r, ".mx-n"), f: v(r, ".mx-f"), reset: v(r, ".mx-reset") });
-    else if (k === "bonus" || k === "set") Object.assign(e, { t: v(r, ".mx-t"), f: v(r, ".mx-f") });
+    else if (k === "bonus" || k === "set") { Object.assign(e, { t: v(r, ".mx-t"), f: v(r, ".mx-f") }); if (k === "bonus" && e.t === "res") e.n = v(r, ".mx-n"); }
     else if (k === "prof") Object.assign(e, { c: v(r, ".mx-c"), v: v(r, ".mx-v") });
     else if (k === "ability") Object.assign(e, { a: v(r, ".mx-a"), f: v(r, ".mx-f"), max: Number(v(r, ".mx-max")) || undefined });
     else if (k === "rest") Object.assign(e, { n: v(r, ".mx-n"), reset: v(r, ".mx-reset") });
@@ -6054,10 +6075,11 @@ function mechPreview(input) {
   const P = mechParse(src); if (!P.ok) { out.textContent = "⚠ " + P.error; out.classList.add("bad"); return; }
   out.classList.remove("bad"); const cls = (document.getElementById("sc-cls") || {}).value || (document.querySelector("#e-title") || {}).value || "";
   const c = Object.assign({}, MECH_SAMPLE, cls ? { classList: [{ name: cls, level: 5 }] } : {});
-  out.textContent = "= " + mechVal(src, { c, cls: cls.toLowerCase() }) + " at level 5, abilities 14";
+  out.textContent = "= " + mechVal(src, { c, cls: cls.toLowerCase() }) + " at level 5, abilities 14" + (/\d*d\d/i.test(src) ? " (dice at their average until rolled)" : "");
 }
 document.addEventListener("input", ev => { if (ev.target.matches && ev.target.matches(".mxrow .mx-f")) mechPreview(ev.target); });
 document.addEventListener("change", ev => {
+  if (ev.target.matches && ev.target.matches(".mxrow .mx-t")) { const n = ev.target.parentElement.querySelector(".mx-resname"); if (n) n.hidden = ev.target.value !== "res"; return; }
   if (!ev.target.matches || !ev.target.matches(".mx-addk") || !ev.target.value) return; const box = ev.target.closest(".mxbox");
   box.querySelector(".mxrows").insertAdjacentHTML("beforeend", mechRowHtml({ k: ev.target.value })); ev.target.value = ""; const f = box.querySelector(".mxrows > .mxrow:last-child input"); if (f) f.focus();
 });
@@ -6082,11 +6104,12 @@ function mechHelp() {
       ${row("min(a, b)  max(a, b)", "The smaller or larger")}
       ${row("half(x)", "Half, rounded down")}
       ${row("steps(x, 1=2, 3=3, 6=4)", "A value by level: the last step x has reached (2 from 1, 3 from 3, 4 from 6)")}
+      ${row("2d4", "Dice: the average until the player rolls them on the sheet, then what they rolled")}
     </tbody></table>
     <h3>Effects</h3><table class="mxhelp"><tbody>
       ${row("Armour class", "An AC formula used when no armour is worn. The sheet uses the best one.", 1)}
       ${row("Resource", "A resource added to the sheet, with its maximum from the formula.", 1)}
-      ${row("Bonus", "Added to a number: AC, speed, initiative, HP, attacks, saves, checks, spell DC.", 1)}
+      ${row("Bonus", "Added to a number: a resource (by its name), AC, speed, initiative, HP, attacks, saves, checks, spell DC.", 1)}
       ${row("At least", "Sets speed or darkvision to at least this. The biggest wins.", 1)}
       ${row("Proficiency", "A save, skill, expertise, armour, weapon, tool or language. List several with commas.", 1)}
       ${row("Ability score", "Added to a score, up to a maximum (20 unless set).", 1)}
@@ -6100,6 +6123,7 @@ function mechHelp() {
       ${row("5 * class level", "Lay on Hands pool")}
       ${row("steps(class level, 2=10, 6=15, 10=20, 14=25, 18=30)", "Unarmored Movement")}
       ${row("half(PB)", "Jack of All Trades")}
+      ${row("2d4 + WIS", "A bonus to a resource, rolled once (a level 9 feature adding to a pool)")}
     </tbody></table></div>`;
   document.body.appendChild(ov); ov.querySelector("[data-act=mxhelpclose]").focus();
   const close = () => { ov.remove(); document.removeEventListener("keydown", key, true); }, key = ev => { if (ev.key === "Escape") { ev.stopPropagation(); close(); } };
