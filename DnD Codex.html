@@ -2116,6 +2116,10 @@ button.vtname.vtsel:hover { color: var(--brass); }
 
 .vtt { position: relative; }
 .vcurpage { font: .9rem var(--ui); color: var(--muted); } .vcurpage strong { color: var(--text); }
+.vkbadge { font-size:.78rem; padding:1px 7px; border:1px solid var(--line); border-radius:999px; margin-right:4px; white-space:nowrap; }
+.vmkinds { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0; } .vmkinds button { font:.8rem var(--ui); padding:2px 8px; border:1px solid var(--line); border-radius:999px; background:none; color:var(--text); cursor:pointer; } .vmkinds button.on { background:var(--panel-2); border-color:var(--brass); color:var(--brass); }
+.vkpick { display:grid; gap:6px; margin:10px 0; } .vkopt { display:flex; gap:10px; align-items:center; padding:8px 10px; border:1px solid var(--line); border-radius:8px; cursor:pointer; } .vkopt:has(input:checked) { border-color:var(--brass); background:var(--panel-2); }
+.vkopt input { margin:0; } .vkic { font-size:1.4rem; } .vkopt strong { display:block; } .vkopt small { display:block; } .vnewmap [hidden] { display:none; }
 .vpsel select { width: auto !important; padding: 4px 8px; font-size: .9rem; }
 .vmaps { position: absolute; left: 0; top: 49px; bottom: 0; width: 310px; z-index: 6; background: var(--panel); border-right: 1px solid var(--line); box-shadow: 8px 0 24px rgba(0,0,0,.4); padding: 10px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
 .vmhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -9589,6 +9593,48 @@ function viewVtt() {
       ${vCanEdit() ? `<div class="vcampacts"><button class="btn ghost small" data-act="vttrencamp" data-id="${esc(id)}">Rename</button><button class="btn ghost small danger" data-act="vttdelcamp" data-id="${esc(id)}">Delete</button></div>` : ""}</article>`; }).join("")}</div>`
       : `<div class="empty">${vCanEdit() ? "No campaigns yet. Make one to start building maps." : "The GM hasn't set up a campaign yet."}</div>`}</section>`;
 }
+// ----- Kinds of map -----
+// page.kind: "battle" (a picture with a square grid), "travel" (a region: hexes or a travel scale, the 🧭 journey tools),
+// "base" (a building the players may change: a home, the inside of a bag of holding) or "live" (made by the generators).
+// Maps from before kinds are sorted by what they are; picking a kind in the map's settings saves it.
+const VKINDS = { battle: { icon: "⚔️", name: "Battlemap", tip: "A map picture with a square grid on top" }, travel: { icon: "🧭", name: "Travel map", tip: "A region in hexes, for journeys: miles a hex, roads, the route planner" },
+  base: { icon: "🏰", name: "Player base", tip: "A building the players can visit and change themselves" }, live: { icon: "🏘", name: "Live map", tip: "Made by the generators: buildings, villages, towns, cities" } };
+function vKind(p) {
+  if (!p) return "battle"; const k = p.kind;
+  if ((k === "base" || k === "live") && p.gen && p.gen.type) return k; if (k === "battle" || k === "travel") return k;
+  if (p.gen && p.gen.type) return p.playerEdit ? "base" : "live";
+  return vHexOf(p) || (p.scale && p.scale.len) ? "travel" : "battle";
+}
+const vKindIcon = p => VKINDS[vKind(p)].icon;
+// Switching a map's kind: what each kind needs (hexes for travel; players' editing for a base).
+function vKindPatch(p, k) {
+  const f = { kind: k };
+  if (k === "travel" && !vHexOf(p) && !(p.scale && p.scale.len)) { f.gridType = "hexflat"; if (!(Number(p.hexMi) > 0)) f.hexMi = 6; if (!p.open) f.open = true; f.snap = false; }
+  if (k === "battle" && vHexOf(p)) f.gridType = "";
+  if (k === "base") { f.playerEdit = true; if (!p.open) f.open = true; }
+  if (k === "live") f.playerEdit = false;
+  return f;
+}
+// A new map: its name and kind. A player base starts in the building maker; a live map in the generators.
+function vNewMapAsk(camp, folder) {
+  openModal(`<h2>New map</h2><form class="vnewmap"><label><span>Name</span><input id="vnm-name" type="text" placeholder="Map"></label>
+    <div class="vkpick" role="radiogroup" aria-label="Kind of map">${Object.entries(VKINDS).map(([k, d], i) => `<label class="vkopt"><input type="radio" name="vnm-k" value="${k}"${i ? "" : " checked"}><span class="vkic">${d.icon}</span><span><strong>${d.name}</strong><small class="muted">${d.tip}</small></span></label>`).join("")}</div>
+    <label class="check" id="vnm-imgrow"><input type="checkbox" id="vnm-img"> Start from a picture <small class="muted">the board is sized to fit it</small></label>
+    <div class="acts"><button class="btn" type="submit">Create</button><button class="btn ghost" type="button" data-act="closemodal">Cancel</button></div></form>`, m => {
+    const kind = () => (m.querySelector("[name=vnm-k]:checked") || {}).value || "battle";
+    const sync = () => { const k = kind(); m.querySelector("#vnm-imgrow").hidden = !(k === "battle" || k === "travel"); m.querySelector("#vnm-name").disabled = k === "live"; m.querySelector("button[type=submit]").textContent = k === "live" ? "Open the generators" : k === "base" ? "Draw it in the building maker" : "Create"; };
+    m.querySelectorAll("[name=vnm-k]").forEach(r => r.onchange = sync); sync();
+    setTimeout(() => m.querySelector("#vnm-name").focus(), 0);
+    m.querySelector("form").onsubmit = async ev => { ev.preventDefault(); const k = kind(), name = m.querySelector("#vnm-name").value.trim(), img = m.querySelector("#vnm-img").checked; closeModal();
+      if (folder) VCLOSED.delete(folder);
+      if (k === "live") { location.hash = "gen-" + camp; return; }
+      if (k === "base") { GEN.o = Object.assign(genDefaults("custom"), { camp, size: "custom", name: name || "Player base", custom: gedBlank(), _base: 1, _folder: folder || "" }); GED.tool = "room"; location.hash = "gen-" + camp + "/building/custom"; return; }
+      if (img) { vNewMapFromImage(camp, folder, k === "travel" ? vKindPatch({}, "travel") : { kind: "battle" }); return; }
+      const nid = await vNewPage(camp, name || "Map", vPages(camp).length, folder || "");
+      if (k === "travel") await vPatch("vttpages/" + nid, Object.assign(vKindPatch({}, "travel"), { w: 30, h: 20, bg: "#3f5a3a" })); else await vPatch("vttpages/" + nid, { kind: "battle" });
+      for (let i = 0; i < 40 && !S.vttPages.has(nid); i++) await new Promise(r => setTimeout(r, 50)); VTT.page = nid; VTT.sel = null; VTT.fitDone = ""; render(); };
+  });
+}
 async function vNewPage(camp, name, order, folder) {
   const id = vid("p");
   await vSave("vttpages/" + id, { camp, name: name || "Page 1", order: order || 0, folder: folder || "", open: false, w: 15, h: 15, bg: "#1b1f27", grid: true, light: false, fogMem: true, objs: [], walls: [], created: new Date().toISOString() });
@@ -9644,8 +9690,8 @@ function viewVttCamp(camp) {
   const pid = vCurrentPage(camp), p = pid && S.vttPages.get(pid);
   const gm = vCanEdit();
   const avail = gm ? [] : vPages(camp).filter(([id, pg]) => pg.open || c.playerPage === id);
-  const tabs = gm ? `<button class="btn ghost small${VTT.mapsOpen ? " on" : ""}" data-act="vttmaps" aria-expanded="${!!VTT.mapsOpen}">🗺 Maps</button>${p ? `<span class="vcurpage">${esc(vFolderPath(c, p.folder))}<strong>${esc(p.name || "Map")}</strong></span>` : ""}`
-    : avail.length > 1 ? `<label class="vpsel"><span class="sr">Map</span><select id="vpsel">${avail.map(([id, pg]) => `<option value="${esc(id)}"${id === pid ? " selected" : ""}>${c.playerPage === id ? "★ " : ""}${esc(vFolderPath(c, pg.folder) + (pg.name || "Map"))}</option>`).join("")}</select></label>${pid !== c.playerPage && c.playerPage ? `<button class="btn ghost small" data-act="vttgoparty">★ Back to the party</button>` : ""}`
+  const tabs = gm ? `<button class="btn ghost small${VTT.mapsOpen ? " on" : ""}" data-act="vttmaps" aria-expanded="${!!VTT.mapsOpen}">🗺 Maps</button>${p ? `<span class="vcurpage"><span class="vkbadge" title="${esc(VKINDS[vKind(p)].tip)}">${vKindIcon(p)} ${VKINDS[vKind(p)].name}</span> ${esc(vFolderPath(c, p.folder))}<strong>${esc(p.name || "Map")}</strong></span>` : ""}`
+    : avail.length > 1 ? `<label class="vpsel"><span class="sr">Map</span><select id="vpsel">${avail.map(([id, pg]) => `<option value="${esc(id)}"${id === pid ? " selected" : ""}>${c.playerPage === id ? "★ " : ""}${vKindIcon(pg)} ${esc(vFolderPath(c, pg.folder) + (pg.name || "Map"))}</option>`).join("")}</select></label>${pid !== c.playerPage && c.playerPage ? `<button class="btn ghost small" data-act="vttgoparty">★ Back to the party</button>` : ""}`
     : p ? `<span class="vcurpage"><strong>${esc(p.name || "Map")}</strong></span>` : "";
   return `<section class="vtt" data-camp="${esc(camp)}">
     <div class="vttbar"><a href="#camp-${esc(camp)}" class="vback" title="This campaign's page">← ${esc(c.name || "Campaign")}</a><h1>${esc(c.name)}</h1>${p && gm ? `<button class="btn small vtoolsbtn${VTT.toolsOpen ? " on" : ""}" data-act="vtttoolsopen" aria-expanded="${!!VTT.toolsOpen}">🛠 Tools</button>` : ""}${tabs}
@@ -10544,7 +10590,6 @@ function vSettings() {
     <div class="frow tight"><label><span>Width (squares)</span><input id="vs-w" type="number" min="1" max="200" value="${p.w}"></label><label><span>Height (squares)</span><input id="vs-h" type="number" min="1" max="200" value="${p.h}"></label><label><span>Background</span><input id="vs-bg" type="color" value="${esc(p.bg || "#1b1f27")}"></label></div>
     <label><span>Folder</span><select id="vs-folder"><option value="">(top level)</option>${vFolders(S.vttCamps.get(p.camp)).map(f => `<option value="${esc(f.id)}"${p.folder === f.id ? " selected" : ""}>${esc(vFolderPath(S.vttCamps.get(p.camp), f.parent) + f.name)}</option>`).join("")}</select></label>
     <label class="check"><input id="vs-open" type="checkbox"${p.open ? " checked" : ""}> Players can switch to this map themselves <small class="muted">it appears in their map list, like a base they can teleport to</small></label>
-    ${p.gen && p.gen.type ? `<label class="check"><input id="vs-pedit" type="checkbox"${p.playerEdit ? " checked" : ""}> Players can edit this map <small class="muted">an ✏️ Edit map button on the table opens it in the building maker for them (a base, the inside of a bag of holding)</small></label>` : ""}
     <label class="check"><input id="vs-grid" type="checkbox"${p.grid !== false ? " checked" : ""}> Show the grid</label>
     <label class="check"><input id="vs-light" type="checkbox"${p.light ? " checked" : ""}> Dynamic lighting <small class="muted">players only see what their tokens can see past walls</small></label>
     <label class="check"><input id="vs-mem" type="checkbox"${p.fogMem !== false ? " checked" : ""}> Remember explored areas <small class="muted">places a token has seen stay dimly visible</small></label>
@@ -10552,7 +10597,7 @@ function vSettings() {
     m.querySelector("form").onsubmit = ev => {
       ev.preventDefault();
       const n = (id, lo, hi, d) => Math.max(lo, Math.min(hi, Math.round(Number(m.querySelector(id).value) || d)));
-      vPatch("vttpages/" + cur.id, { name: m.querySelector("#vs-name").value.trim() || "Page", w: n("#vs-w", 1, 200, 15), h: n("#vs-h", 1, 200, 15), bg: m.querySelector("#vs-bg").value, grid: m.querySelector("#vs-grid").checked, light: m.querySelector("#vs-light").checked, fogMem: m.querySelector("#vs-mem").checked, folder: m.querySelector("#vs-folder").value, open: m.querySelector("#vs-open").checked, ...(m.querySelector("#vs-pedit") ? { playerEdit: m.querySelector("#vs-pedit").checked } : {}) });
+      vPatch("vttpages/" + cur.id, { name: m.querySelector("#vs-name").value.trim() || "Page", w: n("#vs-w", 1, 200, 15), h: n("#vs-h", 1, 200, 15), bg: m.querySelector("#vs-bg").value, grid: m.querySelector("#vs-grid").checked, light: m.querySelector("#vs-light").checked, fogMem: m.querySelector("#vs-mem").checked, folder: m.querySelector("#vs-folder").value, open: m.querySelector("#vs-open").checked });
       VTT.fitDone = ""; closeModal();
     };
     m.querySelector("#vs-fogall").onclick = async () => { closeModal(); await vFogAll(cur); };
@@ -10634,7 +10679,7 @@ async function vttAction(a, el, ev) {
   if (a === "vttfx") { const cur = vPageNow(); if (!cur) return; const fx = Object.assign({ a: 60 }, cur.p.fx || {}, { k: el.value }); if ((cur.p.fx || {}).k === fx.k) return; cur.p.fx = fx; const tl = document.getElementById("vtools"); if (tl) tl.innerHTML = vToolsHtml(); vDraw(); vPatch("vttpages/" + cur.id, { fx }); return; }
   if (/^vttcl/.test(a) || a === "vttcondlib") return vCondLibAction(a, el);
   if (/^vttll/.test(a) || a === "vttlightlib") return vLightLibAction(a, el);
-  if (/^vtt(maps|fold|newfolder|renfolder|delfolder|newmap|newmapimg|renpage|openmap|sendto)$/.test(a)) return vMapsAction(a, el);
+  if (/^vtt(maps|fold|newfolder|renfolder|delfolder|newmap|newmapimg|renpage|openmap|sendto|mapkind)$/.test(a)) return vMapsAction(a, el);
   if (a === "vttlvlall") { VTT.lvlShow = null; VTT.sel = null; const tl = document.getElementById("vtools"); if (tl) tl.innerHTML = vToolsHtml(); vRefresh(); return; }
   if (a === "vttlvlshow") { const n = Number(el.dataset.v) || 0;
     if (!VTT.lvlShow) { VTT.lvlShow = new Set([n]); VTT.lvl = n; }
@@ -11020,21 +11065,25 @@ const VCLOSED = (() => { try { return new Set(JSON.parse(localStorage.getItem("v
 const vSaveClosed = () => { try { localStorage.setItem("vttClosed", JSON.stringify([...VCLOSED])); } catch (e) {} };
 function vMapsHtml(camp) {
   const c = S.vttCamps.get(camp); if (!c) return "";
-  const pid = VTT.page, folders = vFolders(c), pages = vPages(camp);
+  const pid = VTT.page, folders = vFolders(c), all = vPages(camp), kf = VKINDS[VTT.mapKind] ? VTT.mapKind : "", pages = kf ? all.filter(([, p]) => vKind(p) === kf) : all;
+  // (Showing one kind: folders with none of that kind inside are left out.)
+  const holds = fid => pages.some(([, p]) => p.folder === fid) || folders.some(f => f.parent === fid && holds(f.id));
+  const kinds = Object.keys(VKINDS).filter(k => all.some(([, p]) => vKind(p) === k));
+  const kbar = kinds.length > 1 || kf ? `<div class="vmkinds" role="group" aria-label="Show maps of one kind"><button class="${kf ? "" : "on"}" data-act="vttmapkind" data-v="" aria-pressed="${!kf}">All</button>${Object.entries(VKINDS).filter(([k]) => kinds.includes(k) || k === kf).map(([k, d]) => `<button class="${kf === k ? "on" : ""}" data-act="vttmapkind" data-v="${k}" aria-pressed="${kf === k}" title="${esc(d.name)}s">${d.icon} ${all.filter(([, p]) => vKind(p) === k).length}</button>`).join("")}</div>` : "";
   const byName = (a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { numeric: true });
   const tree = (parent, d) => {
-    const fs = folders.filter(f => (f.parent || "") === parent).sort(byName);
+    const fs = folders.filter(f => (f.parent || "") === parent && (!kf || holds(f.id))).sort(byName);
     const ps = pages.filter(([, p]) => (p.folder || "") === parent && (parent === "" || folders.some(f => f.id === parent)) || (parent === "" && p.folder && !folders.some(f => f.id === p.folder)));
     return fs.map(f => { const open = !VCLOSED.has(f.id); return `<div class="vmrow vmfolder" draggable="true" data-fid="${esc(f.id)}" style="--d:${d}">
         <button class="vmtw" data-act="vttfold" data-id="${esc(f.id)}" aria-expanded="${open}" aria-label="${open ? "Collapse" : "Expand"} ${esc(f.name)}">${open ? "▾" : "▸"}</button><span class="vmname">📁 ${esc(f.name)}</span>
         <span class="vmacts"><button data-act="vttnewmap" data-folder="${esc(f.id)}" title="New map in ${esc(f.name)}">+🗺</button><button data-act="vttnewmapimg" data-folder="${esc(f.id)}" title="New map from an image in ${esc(f.name)}">+🖼</button><button data-act="vttnewfolder" data-folder="${esc(f.id)}" title="New folder in ${esc(f.name)}">+📁</button><button data-act="vttrenfolder" data-id="${esc(f.id)}" title="Rename">✎</button><button data-act="vttdelfolder" data-id="${esc(f.id)}" title="Delete folder">🗑</button></span></div>
         ${open ? tree(f.id, d + 1) : ""}`; }).join("")
       + ps.sort((a, b) => (a[1].order || 0) - (b[1].order || 0) || byName(a[1], b[1])).map(([id, p]) => `<div class="vmrow vmpage${id === pid ? " on" : ""}" draggable="true" data-pid="${esc(id)}" style="--d:${d}">
-        <button class="vmopen" data-act="vttpage" data-id="${esc(id)}">${c.playerPage === id ? `<span class="vstar" title="The party is here">★</span>` : "🗺"} ${esc(p.name || "Map")}</button>
+        <button class="vmopen" data-act="vttpage" data-id="${esc(id)}" title="${esc(VKINDS[vKind(p)].name)}">${c.playerPage === id ? `<span class="vstar" title="The party is here">★</span>` : ""}<span class="vmkind">${vKindIcon(p)}</span> ${esc(p.name || "Map")}</button>
         <span class="vmacts"><button class="vmeye${p.open ? " on" : ""}" data-act="vttopenmap" data-id="${esc(id)}" title="${p.open ? "Players can switch to this map themselves (click to stop)" : "Let players switch to this map themselves"}" aria-pressed="${!!p.open}">👁</button><button data-act="vttsendto" data-id="${esc(id)}" title="Send the party here">★</button><button data-act="vttrenpage" data-id="${esc(id)}" title="Rename">✎</button></span></div>`).join("");
   };
   return `<div class="vmhead"><strong>Maps</strong><span class="vmacts always"><button data-act="vttnewmap" data-folder="" title="New map">+ Map</button><button data-act="vttnewmapimg" data-folder="" title="New map from an image: the board is sized to fit it">+ From image</button><button data-act="vttnewfolder" data-folder="" title="New folder">+ Folder</button><button data-act="vttmaps" title="Close">✕</button></span></div>
-    <div class="vmtree" data-fid="">${tree("", 0) || `<p class="muted small">No maps yet.</p>`}</div>
+    ${kbar}<div class="vmtree" data-fid="">${tree("", 0) || `<p class="muted small">${kf ? `No ${VKINDS[kf].name.toLowerCase()}s.` : "No maps yet."}</p>`}</div>
     <div class="vmroot" data-fid="">Drop here to move to the top level</div>
     <p class="muted small vmhelp">Drag maps and folders to reorganise. <span class="vmeye on">👁</span> lets players switch to a map themselves; <span class="vstar">★</span> is where the party is.</p>`;
 }
@@ -11053,8 +11102,9 @@ async function vMapsAction(a, el) {
     await vPatch("vttcamps/" + camp, { folders: folders.filter(x => x.id !== f.id).map(x => x.parent === f.id ? Object.assign(x, { parent: f.parent || "" }) : x) });
     return;
   }
+  if (a === "vttmapkind") { VTT.mapKind = el.dataset.v || ""; vMapsRefresh(); return; }
   if (a === "vttnewmapimg") { vNewMapFromImage(camp, el.dataset.folder || ""); return; }
-  if (a === "vttnewmap") { const name = await vAsk("New map", "Name", "", "Create"); if (!name) return; if (el.dataset.folder) VCLOSED.delete(el.dataset.folder); const nid = await vNewPage(camp, name, vPages(camp).length, el.dataset.folder || ""); for (let i = 0; i < 40 && !S.vttPages.has(nid); i++) await new Promise(r => setTimeout(r, 50)); VTT.page = nid; VTT.sel = null; render(); return; }
+  if (a === "vttnewmap") { vNewMapAsk(camp, el.dataset.folder || ""); return; }
   if (a === "vttrenpage") { const p = S.vttPages.get(el.dataset.id); if (!p) return; const name = await vAsk("Rename map", "Name", p.name, "Save"); if (name) vPatch("vttpages/" + el.dataset.id, { name }); return; }
   if (a === "vttopenmap") { const p = S.vttPages.get(el.dataset.id); if (p) { await vPatch("vttpages/" + el.dataset.id, { open: !p.open }); toast(p.open ? "Players can no longer switch to that map" : "Players can now switch to that map themselves"); } return; }
   if (a === "vttsendto") { await vPatch("vttcamps/" + camp, { playerPage: el.dataset.id }); toast("The party is now on “" + ((S.vttPages.get(el.dataset.id) || {}).name || "that map") + "”"); return; }
@@ -12131,6 +12181,7 @@ function vPageSideHtml(p) {
   return `<h2>${esc(p.name || "Page")}</h2><p class="muted small">${p.w} × ${p.h} squares · ${n} token${n === 1 ? "" : "s"} · ${(p.walls || []).length} wall${(p.walls || []).length === 1 ? "" : "s"}</p>
     <div class="vform vpset" data-page="${esc(cur ? cur.id : "")}">
       <label><span>Name</span><input id="ps-name" type="text" data-ps="name" value="${esc(p.name || "")}"></label>
+      <label><span>Kind of map <small class="muted">${esc(VKINDS[vKind(p)].tip)}</small></span><select data-ps="kind">${Object.entries(VKINDS).filter(([k]) => p.gen && p.gen.type ? true : k === "battle" || k === "travel").map(([k, d]) => `<option value="${k}"${vKind(p) === k ? " selected" : ""}>${d.icon} ${d.name}${k === "base" ? " (players can edit it)" : ""}</option>`).join("")}</select></label>
       <div><span class="flabel">Map image</span><div class="acts wrap"><button class="btn small" data-act="vttmapimg">🖼 ${hasMap ? "Add another map image" : "Add a map image"}</button></div>
         <p class="muted small">Goes on the Map layer, under the grid. Name the file like <em>tavern 30x40.jpg</em> or <em>cave 140dpi.png</em> and the grid is read from it.</p></div>
       <div class="frow tight"><label><span>Width</span><input type="number" min="1" max="200" data-ps="w" value="${p.w}"></label><label><span>Height</span><input type="number" min="1" max="200" data-ps="h" value="${p.h}"></label><label><span>Background</span><input type="color" data-ps="bg" value="${esc(p.bg || "#1b1f27")}"></label></div>
@@ -12138,7 +12189,7 @@ function vPageSideHtml(p) {
         <small class="muted">Shrinks or grows the whole map: pictures, walls, doors, raised squares, stairs, lights${p.vehicle ? ", the helm and centre of mass" : ""} and where tokens stand. Tokens keep their own size. Undo puts it back.</small></div>
       <label><span>Folder</span><select data-ps="folder"><option value="">(top level)</option>${vFolders(camp).map(f => `<option value="${esc(f.id)}"${p.folder === f.id ? " selected" : ""}>${esc(vFolderPath(camp, f.parent) + f.name)}</option>`).join("")}</select></label>
       <label class="check"><input type="checkbox" data-ps="open"${p.open ? " checked" : ""}> Players can switch to this map themselves</label>
-      ${p.gen && p.gen.type ? `<label class="check"><input type="checkbox" data-ps="playerEdit"${p.playerEdit ? " checked" : ""}> Players can edit this map <small class="muted">✏️ Edit map opens it in the building maker for them</small></label>` : ""}
+
       <label><span>Grid</span><select data-ps="gridType"><option value=""${vHexOf(p) ? "" : " selected"}>Squares</option><option value="hexflat"${p.gridType === "hexflat" ? " selected" : ""}>Hexes, flat-topped</option><option value="hexpointy"${p.gridType === "hexpointy" ? " selected" : ""}>Hexes, pointy-topped</option></select></label>
       ${vHexOf(p) ? `<label><span>Each hex is <small class="muted">miles across, for the 🧭 travel tool</small></span><input type="number" min="0.1" step="0.5" data-ps="hexMi" value="${esc(p.hexMi || "")}" placeholder="6" style="width:110px"></label>
       <label><span>Roads are faster by <small class="muted">%, moving road hex to road hex</small></span><input type="number" min="0" max="400" step="5" data-ps="roadBonus" value="${esc(p.roadBonus != null ? p.roadBonus : 50)}" style="width:110px"></label>` : ""}
@@ -12159,7 +12210,10 @@ document.addEventListener("change", ev => {
   if (k === "name") v = String(v).trim() || "Page";
   if (k === "hexMi") v = Math.max(0.1, Math.min(1000, Number(v) || 6));
   if (k === "roadBonus") v = Math.max(0, Math.min(400, Math.round(Number(v)) || 0));
+  if (k === "kind") { const pg = S.vttPages.get(pid) || {}, f2 = vKindPatch(pg, v); vPatch("vttpages/" + pid, f2);
+    toast(`Now a ${VKINDS[v].name.toLowerCase()}${f2.gridType ? ", in hexes" + (f2.open ? " players can switch to themselves" : "") + `. Each hex is ${f2.hexMi || pg.hexMi} miles` : ""}${v === "base" ? ": players can ✏️ Edit map it" : ""}.`); return; }
   if (k === "gridType") { const pg = S.vttPages.get(pid) || {}, f2 = { gridType: v };
+    if (!pg.gen) f2.kind = v ? "travel" : (pg.scale && pg.scale.len ? "travel" : "battle"); // (hexes make it a travel map)
     // A hex map is a map of a region: players can open it themselves, and travel needs its miles a hex.
     if (v && !pg.gridType) { if (!pg.open) f2.open = true; if (!(Number(pg.hexMi) > 0)) f2.hexMi = 6; toast(`Now a hex map${f2.open ? ", and players can switch to it themselves" : ""}. Each hex is ${f2.hexMi || pg.hexMi} miles: change it below.`); }
     vPatch("vttpages/" + pid, f2); return; }
@@ -12185,7 +12239,7 @@ document.addEventListener("click", async ev => {
 });
 
 // ===== A new map straight from an image =====
-function vNewMapFromImage(camp, folder) {
+function vNewMapFromImage(camp, folder, extra) {
   pickImage(async (res, file) => {
     const url = assetPath(res);
     const im = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = url; });
@@ -12200,7 +12254,7 @@ function vNewMapFromImage(camp, folder) {
     const name = base.replace(/[_-]+/g, " ").replace(/\s*\(?\d{1,3}\s*[x×]\s*\d{1,3}\)?\s*/i, " ").replace(/\s*\d{2,3}\s*(dpi|ppi|px|pps)\b/i, " ").replace(/\s+/g, " ").trim() || "Map";
     const id = await vNewPage(camp, name, vPages(camp).length, folder);
     const W = Math.max(1, Math.ceil(g.w - 0.01)), H = Math.max(1, Math.ceil(g.h - 0.01));
-    await vPatch("vttpages/" + id, { w: W, h: H, objs: [{ id: vid("o"), layer: "map", img: url, x: 0, y: 0, w: g.w, h: g.h, level: 0 }] });
+    await vPatch("vttpages/" + id, Object.assign({ w: W, h: H, objs: [{ id: vid("o"), layer: "map", img: url, x: 0, y: 0, w: g.w, h: g.h, level: 0 }] }, extra || {}));
     if (folder) VCLOSED.delete(folder);
     for (let i = 0; i < 40 && !S.vttPages.has(id); i++) await new Promise(r => setTimeout(r, 50));
     VTT.page = id; VTT.sel = null; VTT.fitDone = ""; render();
@@ -14937,7 +14991,8 @@ async function genSaveLib(o) {
 }
 async function genPlace(camp, o) {
   const { page } = genPage(o), T = genType(o.type), pid = vid("p"), order = vPages(camp).length; await genStoreImages(page);
-  await vSave("vttpages/" + pid, Object.assign(page, { camp, name: o.name || T.name, order, folder: "Buildings", open: false, gen: genKeep(o), created: new Date().toISOString() }));
+  await vSave("vttpages/" + pid, Object.assign(page, { camp, name: o.name || T.name, order, folder: "Buildings", open: false, gen: genKeep(o), created: new Date().toISOString() },
+    o._base ? { kind: "base", playerEdit: true, open: true, folder: o._folder || "" } : { kind: "live" }));
   for (let i = 0; i < 40 && !S.vttPages.has(pid); i++) await new Promise(res => setTimeout(res, 50)); // wait for the new map to arrive
   VTT.camp = camp; VTT.page = pid; if (location.hash === "#vtt-" + camp) render(); else location.hash = "vtt-" + camp; toast(`${o.name || T.name} is a new map in ${(S.vttCamps.get(camp) || {}).name || "the campaign"}. The players stay where they are.`);
 }
@@ -16432,7 +16487,7 @@ function gedSideHtml() {
     <hr>
     ${o.mapPid ? `<div class="acts"><button class="btn" data-act="gedmapsave">Save to the map</button><a class="btn ghost" href="#vtt-${esc(o.camp)}">Cancel</a></div>` : `<label><span>Name</span><input id="gen-name" type="text" value="${esc(o.name || "")}" placeholder="Custom building"></label>
     <label><span>Tags <small class="muted">comma between</small></span><input id="gen-tags" type="text" value="${esc((o.tags || []).join(", "))}"></label>
-    <div class="acts"><button class="btn" data-act="gensave">${o.pid ? "Save changes" : "Save to your buildings"}</button><button class="btn ghost" data-act="genplace" data-camp="${esc(o.camp)}">Place in the campaign</button></div>`}`;
+    <div class="acts"><button class="btn" data-act="gensave">${o.pid ? "Save changes" : "Save to your buildings"}</button><button class="btn ${o._base ? "" : "ghost"}" data-act="genplace" data-camp="${esc(o.camp)}">${o._base ? "🏰 Make the player base" : "Place in the campaign"}</button></div>`}`;
 }
 function gedFloorsHtml() {
   const C = GEN.o.custom, lvs = C.levels.map(l => l.level).sort((a, b) => b - a), top = Math.max(...lvs), hasCellar = lvs.includes(-1);

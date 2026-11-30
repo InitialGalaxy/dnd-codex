@@ -194,7 +194,7 @@ function gedSideHtml() {
     <hr>
     ${o.mapPid ? `<div class="acts"><button class="btn" data-act="gedmapsave">Save to the map</button><a class="btn ghost" href="#vtt-${esc(o.camp)}">Cancel</a></div>` : `<label><span>Name</span><input id="gen-name" type="text" value="${esc(o.name || "")}" placeholder="Custom building"></label>
     <label><span>Tags <small class="muted">comma between</small></span><input id="gen-tags" type="text" value="${esc((o.tags || []).join(", "))}"></label>
-    <div class="acts"><button class="btn" data-act="gensave">${o.pid ? "Save changes" : "Save to your buildings"}</button><button class="btn ghost" data-act="genplace" data-camp="${esc(o.camp)}">Place in the campaign</button></div>`}`;
+    <div class="acts"><button class="btn" data-act="gensave">${o.pid ? "Save changes" : "Save to your buildings"}</button><button class="btn ${o._base ? "" : "ghost"}" data-act="genplace" data-camp="${esc(o.camp)}">${o._base ? "🏰 Make the player base" : "Place in the campaign"}</button></div>`}`;
 }
 function gedFloorsHtml() {
   const C = GEN.o.custom, lvs = C.levels.map(l => l.level).sort((a, b) => b - a), top = Math.max(...lvs), hasCellar = lvs.includes(-1);
