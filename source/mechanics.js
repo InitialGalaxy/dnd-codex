@@ -111,6 +111,17 @@ function resDiceHtml(c, id, r) {
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=mxroll]"); if (!b) return;
   const n = Number(b.dataset.n) || 1, sd = Number(b.dataset.s) || 4, rolls = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * sd)), t = rolls.reduce((a, v) => a + v, 0);
   charChange(b.dataset.id, x => { x.mrolls = Object.assign({}, x.mrolls, { [b.dataset.k]: t }); }); toast(`Rolled ${n}d${sd}: ${rolls.join(" + ")}${n > 1 ? " = " + t : ""}`); });
+// In Edit sheet: the dice a resource's bonuses use, to type in what was rolled at the table (blank = the average).
+function resDiceEditHtml(c, id, r) {
+  if (!r || !r.name || typeof mechResBonuses !== "function") return ""; const out = [];
+  mechResBonuses(c, r.name).forEach(x => mechDice(c, x).forEach(d => { const avg = Math.floor(d.n * (d.s + 1) / 2);
+    out.push(`<label class="mxdice"><span>${d.n}d${d.s} rolled <small class="muted">(${esc(x.f.name)})</small></span><input type="number" class="mini mxroll-in" min="${d.n}" max="${d.n * d.s}" data-id="${esc(id)}" data-k="${esc(d.key)}" value="${d.rolled == null ? "" : esc(d.rolled)}" placeholder="${avg}" title="What was rolled. Leave blank to use the average, ${avg}."></label>`); }));
+  return out.length ? `<div class="frow tight mxdicerow">${out.join("")}</div>` : "";
+}
+document.addEventListener("change", ev => { const i = ev.target.closest && ev.target.closest(".mxroll-in"); if (!i) return;
+  const raw = i.value.trim(), n = Number(raw), lo = Number(i.min) || 1, hi = Number(i.max) || 999;
+  if (raw && (!Number.isFinite(n) || n < lo || n > hi)) { toast(`A roll of ${i.closest("label").querySelector("span").firstChild.textContent.replace(" rolled", "")} is between ${lo} and ${hi}.`, "bad"); i.value = ""; return; }
+  charChange(i.dataset.id, x => { const m = Object.assign({}, x.mrolls); if (raw) m[i.dataset.k] = Math.round(n); else delete m[i.dataset.k]; x.mrolls = m; }); });
 // The dice in a formula, for rolling them: [{ key, n, s, rolled }].
 function mechDice(c, x) { const P = mechParse(x.e.f), out = []; if (!P.ok) return out; const rk = mechKey(x), walk = n => { if (!n) return; if (n.dice) out.push({ key: rk + ":" + n.di, n: n.dice[0], s: n.dice[1], rolled: (c.mrolls || {})[rk + ":" + n.di] }); ["a", "b"].forEach(q => walk(n[q])); (n.args || []).forEach(q => q.pair ? q.pair.forEach(walk) : walk(q)); }; walk(P.tree); return out; }
 const mechMax = (c, t) => mechOf(c, "set").filter(x => x.e.t === t).reduce((s, x) => Math.max(s, mechVal(x.e.f, { c, cls: x.cls }) || 0), 0);
@@ -138,7 +149,7 @@ function mechAcOptions(c) {
 function mechResources(c) {
   const rests = new Map(mechOf(c, "rest").map(x => [String(x.e.n || "").toLowerCase(), x.e.reset]));
   return mechOf(c, "res").filter(x => (x.e.n || "").trim() && (x.e.f || "").trim()).map(x => { const name = x.e.n.trim();
-    return { key: "m:" + featKey(x.f.name) + ":" + featKey(name), name, f: x.e.f, cls: x.cls, reset: rests.get(name.toLowerCase()) || x.e.reset || "long", from: x.f.name }; });
+    return { key: "m:" + featKey(x.f.name) + ":" + featKey(name), name, f: x.e.f, cls: x.cls, reset: rests.get(name.toLowerCase()) || x.e.reset || "long", from: x.f.name, style: x.e.style === "slider" ? "slider" : "box", color: x.e.color || "" }; });
 }
 // Keeps the sheet's resource list in step: a feature's resources are added, kept up to date and taken away with it.
 // (Their colour, look and how much is used stay the player's.)
@@ -148,7 +159,10 @@ function mechSyncRes(c) {
   want.forEach(w => { let r = res.find(x => x.auto === w.key);
     // One the player already tracks by hand under the same name becomes the feature's (keeping how much is used).
     if (!r) { r = res.find(x => !x.auto && String(x.name || "").trim().toLowerCase() === w.name.toLowerCase()); if (r) { r.auto = w.key; delete r.count; changed = true; } }
-    if (!r) { r = { auto: w.key, name: w.name, style: "box", reset: w.reset, used: 0 }; res.push(r); changed = true; }
+    if (!r) { r = { auto: w.key, name: w.name, style: w.style, reset: w.reset, used: 0 }; if (w.color) r.color = w.color; r.mlook = w.style + "|" + w.color; res.push(r); changed = true; }
+    // The feature's look (boxes or slider, colour) is the default; once the player picks their own on the sheet, theirs stays.
+    const look = w.style + "|" + w.color; if (r.mlook !== look) { const [os, oc] = String(r.mlook || "box|").split("|");
+      if ((r.style || "box") === os) r.style = w.style; if ((r.color || "") === oc) { if (w.color) r.color = w.color; else delete r.color; } r.mlook = look; changed = true; }
     if (r.name !== w.name || r.mf !== w.f || r.reset !== w.reset || (r.mcls || "") !== w.cls || r.from !== w.from) { Object.assign(r, { name: w.name, mf: w.f, reset: w.reset, mcls: w.cls, from: w.from }); delete r.amt; delete r.max; changed = true; } });
   if (changed) c.resources = res; return changed;
 }
@@ -158,7 +172,7 @@ function mechRowHtml(e) {
   e = e || { k: "bonus" }; const k = e.k, sel = (list, v, cls) => `<select class="${cls}">${list.map(([a, b]) => `<option value="${a}"${a === v ? " selected" : ""}>${esc(b)}</option>`).join("")}</select>`;
   const fx = (ph) => `<input type="text" class="mx-f" value="${esc(e.f || "")}" placeholder="${ph}" spellcheck="false"><span class="mx-out muted small"></span>`;
   const body = k === "ac" ? `${fx("10 + DEX + CON")}<label class="check small"><input type="checkbox" class="mx-shield"${e.shield === false ? "" : " checked"}> Shield allowed</label>`
-    : k === "res" ? `<input type="text" class="mx-n" value="${esc(e.n || "")}" placeholder="Name, e.g. Ki">${fx("monk level")}${sel(RES_RESETS.filter(r => !/empty/.test(r[0])), e.reset || "long", "mx-reset")}`
+    : k === "res" ? `<input type="text" class="mx-n" value="${esc(e.n || "")}" placeholder="Name, e.g. Ki">${fx("monk level")}${sel(RES_RESETS.filter(r => !/empty/.test(r[0])), e.reset || "long", "mx-reset")}${sel([["box", "Boxes"], ["slider", "Slider"]], e.style === "slider" ? "slider" : "box", "mx-style")}<input type="color" class="mx-color" value="${esc(resColor(e.color))}" title="Colour" aria-label="Colour">`
     : k === "bonus" ? `${sel(MECH_TARGETS, e.t || "speed", "mx-t")}<input type="text" class="mx-n mx-resname" value="${esc(e.n || "")}" placeholder="Resource name"${e.t === "res" ? "" : " hidden"}>${fx("10")}`
     : k === "set" ? `${sel(MECH_SETS, e.t || "darkvision", "mx-t")}${fx("60")}`
     : k === "prof" ? `${sel(MECH_PROFS, e.c || "skill", "mx-c")}<input type="text" class="mx-v" value="${esc(e.v || "")}" placeholder="e.g. Insight" list="mx-names">`
@@ -176,7 +190,7 @@ function readMechEditor(box) {
   if (!box) return undefined; const rows = [...box.querySelectorAll(":scope .mxrows > .mxrow")]; const v = (r, s) => { const el = r.querySelector(s); return el ? (el.type === "checkbox" ? el.checked : el.value.trim()) : ""; };
   const out = rows.map(r => { const k = r.dataset.k, e = { k };
     if (k === "ac") Object.assign(e, { f: v(r, ".mx-f"), shield: v(r, ".mx-shield") });
-    else if (k === "res") Object.assign(e, { n: v(r, ".mx-n"), f: v(r, ".mx-f"), reset: v(r, ".mx-reset") });
+    else if (k === "res") { Object.assign(e, { n: v(r, ".mx-n"), f: v(r, ".mx-f"), reset: v(r, ".mx-reset") }); if (v(r, ".mx-style") === "slider") e.style = "slider"; const col = v(r, ".mx-color"); if (col && col.toLowerCase() !== resColor().toLowerCase()) e.color = col; }
     else if (k === "bonus" || k === "set") { Object.assign(e, { t: v(r, ".mx-t"), f: v(r, ".mx-f") }); if (k === "bonus" && e.t === "res") e.n = v(r, ".mx-n"); }
     else if (k === "prof") Object.assign(e, { c: v(r, ".mx-c"), v: v(r, ".mx-v") });
     else if (k === "ability") Object.assign(e, { a: v(r, ".mx-a"), f: v(r, ".mx-f"), max: Number(v(r, ".mx-max")) || undefined });

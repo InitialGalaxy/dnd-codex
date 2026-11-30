@@ -123,7 +123,7 @@ function resourcesSectionHtml(c, id, E, P) {
     if (r.auto) return `<div class="resrow"><div class="frow tight"><div class="grow"><strong>${esc(r.name)}</strong><div class="muted small">From ${esc(r.from || "a feature")} · ${resMax(r, c)} (${esc(r.mf)}) · ${esc(sheetResetText(r))}</div></div>
         <label><span>Shown as</span><select class="cf" data-cf="resources.${k}.style">${RES_STYLES.filter(([v]) => v !== "counter").map(([v, l]) => `<option value="${v}"${(r.style || "box") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
         <label><span>Colour</span><input type="color" class="cf" data-cf="resources.${k}.color" value="${esc(resColor(r.color))}"></label>
-        ${r.style !== "slider" ? `<label class="check small"><input type="checkbox" class="cf" data-cf="resources.${k}.bubble"${r.bubble ? " checked" : ""}> Bubbles on the token</label>` : ""}</div></div>`;
+        ${r.style !== "slider" ? `<label class="check small"><input type="checkbox" class="cf" data-cf="resources.${k}.bubble"${r.bubble ? " checked" : ""}> Bubbles on the token</label>` : ""}</div>${typeof resDiceEditHtml === "function" ? resDiceEditHtml(c, id, r) : ""}</div>`;
     return `<div class="resrow">
       <div class="frow tight"><label class="grow"><span>Name</span>${cField(`resources.${k}.name`, r.name)}</label>
         ${ctr ? "" : `<label><span>Amount</span><span class="ir-amt"><select class="cf" data-cf="resources.${k}.amt" aria-label="Amount is"><option value=""${pb ? "" : " selected"}>Number</option><option value="pb"${pb ? " selected" : ""}>Prof. bonus</option></select>${pb ? `<span class="muted small pbnow">${cPB(c)}</span>` : cField(`resources.${k}.max`, r.max, { num: 1, cls: "mini", label: "How many" })}</span></label>`}

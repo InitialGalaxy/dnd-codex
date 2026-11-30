@@ -112,7 +112,7 @@ function multiCaster(c, kind) {
   const ks = c.classList.map(x => ({ x, kd: ((classFeats(x.name) || {}).basics || {}).caster || "" })), cast = ks.filter(q => q.kd && q.kd !== "pact");
   if (cast.length >= 2) { const cl = cast.reduce((a, q) => a + (q.kd === "full" ? q.x.level : q.kd === "half" ? Math.floor(q.x.level / 2) : q.kd === "halfup" ? Math.ceil(q.x.level / 2) : q.kd === "third" ? Math.floor(q.x.level / 3) : 0), 0);
     return { cl: Math.min(20, cl), maxLvl: maxSpellLevel("full", Math.min(20, cl)), kind: "full" }; }
-  const one = cast[0] || ks.find(q => q.kd === "pact") || ks[0], lvl = one.x.level, k = kind || one.kd || "full";
+  const one = (kind === "pact" && ks.find(q => q.kd === "pact")) || cast[0] || ks.find(q => q.kd === "pact") || ks[0], lvl = one.x.level, k = kind || one.kd || "full";
   return { cl: Math.min(20, k === "half" ? Math.floor(lvl / 2) : k === "halfup" ? Math.ceil(lvl / 2) : k === "third" ? Math.floor(lvl / 3) : lvl), maxLvl: maxSpellLevel(k, lvl), kind: k };
 }
 // The SRD's choices for a class's feature (Fighting Style, Metamagic…), for one that has none of its own.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DnD Codex</title>
-<script id="codex-local">window.__CODEX_LOCAL = true;</script>
+<script id="codex-local">window.__CODEX_GH = true;</script><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#12151b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Codex"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Alegreya:ital,wght@0,400;0,600;1,400&family=Alegreya+Sans:wght@400;500;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Reenie+Beanie&display=swap" rel="stylesheet">
@@ -2116,7 +2116,7 @@ button.vtname.vtsel:hover { color: var(--brass); }
 
 .vtt { position: relative; }
 .mxbox { margin: 6px 0; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; } .mxbox > summary { cursor: pointer; font: 600 .85rem var(--ui); padding: 4px 0; }
-.mxrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); } .mxrow input[type=text] { flex: 1 1 140px; min-width: 100px; } .mxrow select { max-width: 220px; }
+.mxrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); } .mxrow input[type=text] { flex: 1 1 140px; min-width: 100px; } .mxrow select { max-width: 220px; } .mxrow input[type=color] { width: 34px; height: 28px; padding: 1px; } .mxdicerow { margin-top: 4px; } .mxdice { display: flex; gap: 6px; align-items: center; } .mxdice input { width: 64px; }
 .mx-kind { font: 600 .78rem var(--ui); color: var(--muted); min-width: 90px; } .mx-out { flex-basis: 100%; } .mx-out.bad { color: #e07a6a; } .mx-f { font-family: ui-monospace, Menlo, Consolas, monospace; }
 .mxadd { display: flex; gap: 10px; align-items: center; padding: 6px 0; } .mxadd .linkbtn { white-space: nowrap; } .mxadd select { flex: 1; } table.mxhelp { width: 100%; border-collapse: collapse; margin-bottom: 10px; } table.mxhelp td { padding: 4px 8px; border-top: 1px solid var(--line); vertical-align: top; } table.mxhelp td:first-child { white-space: nowrap; }
 .mxhelpov { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -3857,12 +3857,13 @@ async function charAction(a, el, ev) {
   if (a === "cskill") { const k = el.dataset.v; charChange(id, x => { x.skills = x.skills || {}; x.skills[k] = ((Number(x.skills[k]) || 0) + 1) % 3; if (!x.skills[k]) delete x.skills[k]; }); return true; }
   if (a === "crest") {
     const long = el.dataset.v === "long";
-    if (!(await confirmBox(long ? `Long rest for ${c.name}? Hit points go back to full, every resource and rechargeable item refills (item resource lines follow their own rest rule)${casterOf(c) ? ", spell points refill" : ""}, and half their hit dice come back.` : `Short rest for ${c.name}? Resources and items that recharge on a short rest refill. Spend hit dice by tapping them.`, long ? "Take a long rest" : "Take a short rest"))) return true;
+    if (!(await confirmBox(long ? `Long rest for ${c.name}? Hit points go back to full, every resource and rechargeable item refills (item resource lines follow their own rest rule)${casterOf(c) ? ", spell points refill" : ""}, and half their hit dice come back.` : `Short rest for ${c.name}? Resources and items that recharge on a short rest refill. ${(casterOf(c) || {}).pact ? " Pact magic spell points refill." : ""} Spend hit dice by tapping them.`, long ? "Take a long rest" : "Take a short rest"))) return true;
     charChange(id, x => {
       charResRest(x, long);
       rechargeItems(x, long); itemResRest(x, long);
       if (Array.isArray(x.summons)) x.summons = x.summons.map(sm => smRest(JSON.parse(JSON.stringify(sm)), long));
       if (long && x.caster) { x.caster.used = 0; x.caster.high = {}; }
+      else if (x.caster && (casterOf(x) || {}).pact) x.caster.used = 0; // a warlock's pact slots come back on a short rest
       if (long) { x.hp.cur = Number(x.hp.max) || 0; x.hp.temp = 0; x.death = { s: 0, f: 0 }; const t = Number(x.hd.total) || 0; x.hd.used = Math.max(0, (Number(x.hd.used) || 0) - Math.max(1, Math.floor(t / 2))); }
     });
     toast(long ? "Long rest taken" : "Short rest taken");
@@ -4687,7 +4688,7 @@ function resourcesSectionHtml(c, id, E, P) {
     if (r.auto) return `<div class="resrow"><div class="frow tight"><div class="grow"><strong>${esc(r.name)}</strong><div class="muted small">From ${esc(r.from || "a feature")} · ${resMax(r, c)} (${esc(r.mf)}) · ${esc(sheetResetText(r))}</div></div>
         <label><span>Shown as</span><select class="cf" data-cf="resources.${k}.style">${RES_STYLES.filter(([v]) => v !== "counter").map(([v, l]) => `<option value="${v}"${(r.style || "box") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
         <label><span>Colour</span><input type="color" class="cf" data-cf="resources.${k}.color" value="${esc(resColor(r.color))}"></label>
-        ${r.style !== "slider" ? `<label class="check small"><input type="checkbox" class="cf" data-cf="resources.${k}.bubble"${r.bubble ? " checked" : ""}> Bubbles on the token</label>` : ""}</div></div>`;
+        ${r.style !== "slider" ? `<label class="check small"><input type="checkbox" class="cf" data-cf="resources.${k}.bubble"${r.bubble ? " checked" : ""}> Bubbles on the token</label>` : ""}</div>${typeof resDiceEditHtml === "function" ? resDiceEditHtml(c, id, r) : ""}</div>`;
     return `<div class="resrow">
       <div class="frow tight"><label class="grow"><span>Name</span>${cField(`resources.${k}.name`, r.name)}</label>
         ${ctr ? "" : `<label><span>Amount</span><span class="ir-amt"><select class="cf" data-cf="resources.${k}.amt" aria-label="Amount is"><option value=""${pb ? "" : " selected"}>Number</option><option value="pb"${pb ? " selected" : ""}>Prof. bonus</option></select>${pb ? `<span class="muted small pbnow">${cPB(c)}</span>` : cField(`resources.${k}.max`, r.max, { num: 1, cls: "mini", label: "How many" })}</span></label>`}
@@ -5524,7 +5525,7 @@ document.addEventListener("change", ev => {
 // c.spells = [{ name, level (0 = cantrip), notes, desc }]
 const SP_COST = [0, 2, 3, 5, 6, 7, 9, 10, 11, 13];
 const SP_TABLE = [0, 4, 6, 14, 17, 27, 32, 38, 44, 57, 64, 73, 73, 83, 83, 94, 94, 107, 114, 123, 133];
-const CASTER_KINDS = [["full", "Full caster (bard, cleric, druid, sorcerer, wizard)"], ["half", "Half caster (paladin, ranger): half level, round down"], ["halfup", "Artificer: half level, round up"], ["third", "Third caster (eldritch knight, arcane trickster)"], ["pact", "Warlock: pact magic, spells up to 5th level"]];
+const CASTER_KINDS = [["full", "Full caster (bard, cleric, druid, sorcerer, wizard)"], ["half", "Half caster (paladin, ranger): half level, round down"], ["halfup", "Artificer: half level, round up"], ["third", "Third caster (eldritch knight, arcane trickster)"], ["pact", "Warlock: pact magic (pact slots as points, back on a short rest)"]];
 const LEVEL_NAME = ["Cantrips", "1st level", "2nd level", "3rd level", "4th level", "5th level", "6th level", "7th level", "8th level", "9th level"];
 const ordinal = n => ["Cantrip", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"][n] || n + "th";
 // Highest spell level follows the normal 5e class tables (half and third casters keep their usual limits).
@@ -5532,21 +5533,33 @@ function maxSpellLevel(kind, lvl) {
   const steps = kind === "half" ? [2, 5, 9, 13, 17] : kind === "halfup" ? [1, 5, 9, 13, 17] : kind === "third" ? [3, 7, 13, 19] : kind === "pact" ? [1, 3, 5, 7, 9] : [1, 3, 5, 7, 9, 11, 13, 15, 17];
   return steps.filter(s => lvl >= s).length;
 }
+// Warlocks (pact magic): their pact slots as spell points (slots × that slot level's cost), back on a short rest, cast at
+// up to the slot level. Mystic Arcanum (6th at 11th level, 7th at 13th, 8th at 15th, 9th at 17th): once each per long
+// rest, costing no points.
+function pactOf(lvl) {
+  const L = Math.max(1, Math.min(20, lvl || 1)), slots = L >= 17 ? 4 : L >= 11 ? 3 : L >= 2 ? 2 : 1, slotLvl = Math.min(5, Math.ceil(L / 2));
+  return { slots, slotLvl, points: slots * SP_COST[slotLvl], arcanum: [11, 13, 15, 17].filter(x => L >= x).length };
+}
 function casterOf(c) {
   const k = c.caster || {}; if (!k.on) return null;
   const mc = typeof multiCaster === "function" ? multiCaster(c, k.kind) : null; // (a multiclassed character: its casting classes' levels)
   const lvl = Math.max(0, Number(c.level) || 0), kind = mc ? mc.kind : k.kind || "full";
   const cl = mc ? mc.cl : Math.min(20, kind === "half" ? Math.floor(lvl / 2) : kind === "halfup" ? Math.ceil(lvl / 2) : kind === "third" ? Math.floor(lvl / 3) : lvl);
   const ab = k.ability || "int", mod = cMod(c, ab), pb = cPB(c);
-  const max = String(k.spOverride || "").trim() ? Number(k.spOverride) || 0 : SP_TABLE[cl] || 0;
-  const maxLvl = String(k.maxOverride || "").trim() ? Number(k.maxOverride) || 0 : mc ? mc.maxLvl : maxSpellLevel(kind, lvl);
+  const pact = kind === "pact" ? pactOf(cl) : null;
+  const max = String(k.spOverride || "").trim() ? Number(k.spOverride) || 0 : pact ? pact.points : SP_TABLE[cl] || 0;
+  const maxLvl = String(k.maxOverride || "").trim() ? Number(k.maxOverride) || 0 : pact ? pact.slotLvl + pact.arcanum : mc ? mc.maxLvl : maxSpellLevel(kind, lvl);
   const used = Math.min(max, Math.max(0, Number(k.used) || 0));
-  return { kind, casterLevel: cl, ability: ab, mod, dc: 8 + pb + mod + mechSum(c, "spelldc"), atk: pb + mod + mechSum(c, "spellattack"), max, left: max - used, maxLvl, high: k.high || {} };
+  return { kind, casterLevel: cl, ability: ab, mod, dc: 8 + pb + mod + mechSum(c, "spelldc"), atk: pb + mod + mechSum(c, "spellattack"), max, left: max - used, maxLvl, high: k.high || {}, pact };
 }
+// What a spell costs at a level: a warlock's Mystic Arcanum (6th and up) costs no points.
+const spCost = (k, L) => k && k.pact && L >= 6 ? 0 : SP_COST[L] || 0;
+// The levels a spell can be cast at: up to the highest; a warlock's pact spells only up to the slot level, an arcanum only at its own.
+const spUps = (k, L) => !L ? [] : k.pact ? (L >= 6 ? (L <= k.maxLvl ? [L] : []) : Array.from({ length: Math.max(0, Math.min(k.maxLvl, k.pact.slotLvl) - L + 1) }, (_, j) => L + j)) : Array.from({ length: Math.max(0, k.maxLvl - L + 1) }, (_, j) => L + j);
 function spBarHtml(c, id, big) {
   const k = casterOf(c); if (!k) return "";
   const pct = k.max ? (k.left / k.max) * 100 : 0, P = canPlay();
-  return `<div class="spbox${big ? " big" : ""}"><div class="spnums"><span class="vl">Spell points</span><strong>${k.left}<small> / ${k.max}</small></strong>
+  return `<div class="spbox${big ? " big" : ""}"><div class="spnums"><span class="vl">Spell points${k.pact ? ` <small class="muted">pact magic: ${k.pact.slots} × ${ordinal(k.pact.slotLvl)} level, back on a short rest</small>` : ""}</span><strong>${k.left}<small> / ${k.max}</small></strong>
       ${P ? `<span class="spadj"><button class="iconbtn" data-act="spadj" data-v="-1" data-id="${esc(id)}" aria-label="Spend a spell point">−</button><button class="iconbtn" data-act="spadj" data-v="1" data-id="${esc(id)}" aria-label="Regain a spell point">+</button></span>` : ""}</div>
     <div class="spbar" role="img" aria-label="${k.left} of ${k.max} spell points"><i style="width:${pct}%"></i></div></div>`;
 }
@@ -5570,11 +5583,11 @@ function spellsSectionHtml(c, id, E, P) {
   } else if (!list.length) body = `<p class="muted small">No spells yet. Add them in Edit sheet.</p>`;
   else {
     const levels = [...new Set(list.map(([s]) => Number(s.level) || 0))].sort((a, b) => a - b);
-    body = levels.map(L => `<h3 class="fgh splh">${LEVEL_NAME[L]}${L ? ` <span>${SP_COST[L]} SP</span>` : ""}${L >= 6 ? ` <span class="muted">· once per long rest${k.high[L] ? ", used" : ""}</span>` : ""}</h3>
+    body = levels.map(L => `<h3 class="fgh splh">${LEVEL_NAME[L]}${L ? ` <span>${k.pact && L >= 6 ? "Mystic Arcanum" : spCost(k, L) + " SP"}</span>` : ""}${L >= 6 ? ` <span class="muted">· once per long rest${k.high[L] ? ", used" : ""}</span>` : ""}</h3>
       <div class="splist">${list.filter(([s]) => (Number(s.level) || 0) === L).sort((a, b) => byName(a[0].name, b[0].name)).map(([s, i]) => {
-        const over = L > k.maxLvl, ups = L ? Array.from({ length: Math.max(0, k.maxLvl - L + 1) }, (_, j) => L + j) : [];
+        const over = L > k.maxLvl, ups = spUps(k, L);
         const castBtn = !P || !L ? "" : over ? `<span class="muted small">Above your highest level</span>`
-          : `<span class="spcast">${ups.length > 1 ? `<select id="spl-${i}" aria-label="Cast ${esc(s.name)} at level">${ups.map(u => `<option value="${u}">${ordinal(u)} · ${SP_COST[u]} SP</option>`).join("")}</select>` : ""}<button class="btn small" data-act="spcast" data-k="${i}" data-id="${esc(id)}"${k.left < SP_COST[L] || (L >= 6 && k.high[L]) ? " disabled" : ""}>Cast${ups.length > 1 ? "" : ` · ${SP_COST[L]} SP`}</button></span>`;
+          : `<span class="spcast">${ups.length > 1 ? `<select id="spl-${i}" aria-label="Cast ${esc(s.name)} at level">${ups.map(u => `<option value="${u}">${ordinal(u)} · ${spCost(k, u)} SP</option>`).join("")}</select>` : ""}<button class="btn small" data-act="spcast" data-k="${i}" data-id="${esc(id)}"${k.left < spCost(k, L) || (L >= 6 && k.high[L]) ? " disabled" : ""}>Cast${ups.length > 1 ? "" : spCost(k, L) ? ` · ${spCost(k, L)} SP` : ""}</button></span>`;
         const sp = findSpell(s.ref, s.name);
         const inner = `${sp ? spellShapeSvg(sp, "mini") : ""}<strong>${sp ? `<a href="${spellHref(sp)}">${esc(s.name || sp.name)}</a>` : esc(s.name || "Unnamed spell")}</strong>${s.notes ? ` <span class="muted">${esc(s.notes)}</span>` : sp ? ` <span class="muted">${esc(rangeShort(sp))}${sp.conc ? " · concentration" : ""}</span>` : ""}`;
         return `<div class="sprow">${s.desc ? `<details class="fitem"><summary>${inner}</summary><div class="prose">${md(s.desc, { base: 3 })}</div></details>` : `<div class="fitem plain">${inner}</div>`}${castBtn}</div>`;
@@ -5589,7 +5602,7 @@ function casterEditHtml(c) {
       <label><span>Spellcasting ability</span><select class="cf" data-cf="caster.ability">${[["int", "Intelligence"], ["wis", "Wisdom"], ["cha", "Charisma"]].map(([v, l]) => `<option value="${v}"${(k.ability || "int") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
       <label><span>Max spell points</span>${cField("caster.spOverride", k.spOverride, { cls: "mini", ph: String((casterOf(c) || {}).max != null && !String(k.spOverride || "").trim() ? casterOf(c).max : "auto") })}</label>
       <label><span>Highest level</span>${cField("caster.maxOverride", k.maxOverride, { cls: "mini", ph: String(!String(k.maxOverride || "").trim() && casterOf(c) ? casterOf(c).maxLvl : "auto") })}</label>` : ""}</div>
-    ${k.on ? `<p class="muted small">Spell points come from the Codex of Energies table using ${(casterOf(c) || {}).casterLevel || 0} caster levels; highest spell level follows the normal 5e table for the class. Type in the boxes to override them.</p>` : ""}`;
+    ${k.on ? `<p class="muted small">${(casterOf(c) || {}).pact ? (q => `Pact magic at warlock level ${casterOf(c).casterLevel}: ${q.slots} pact slot${q.slots > 1 ? "s" : ""} of ${ordinal(q.slotLvl)} level, as ${q.points} spell points (${q.slots} × ${SP_COST[q.slotLvl]}), all back on a short rest. Pact spells can be cast at up to ${ordinal(q.slotLvl)} level${q.arcanum ? `; Mystic Arcanum gives ${["6th", "6th and 7th", "6th to 8th", "6th to 9th"][q.arcanum - 1]} level spells once each per long rest, costing no points` : ""}.`)(casterOf(c).pact) : `Spell points come from the Codex of Energies table using ${(casterOf(c) || {}).casterLevel || 0} caster levels; highest spell level follows the normal 5e table for the class.`} Type in the boxes to override them.</p>` : ""}`;
 }
 function spellAction(a, el, id, c) {
   if (a === "spadd") {
@@ -5602,7 +5615,7 @@ function spellAction(a, el, id, c) {
   if (a === "spadj") { const d = Number(el.dataset.v); charChange(id, x => { const k = x.caster = x.caster || {}; const info = casterOf(x); k.used = Math.min(info.max, Math.max(0, (Number(k.used) || 0) - d)); }); return true; }
   if (a === "spcast") {
     const i = Number(el.dataset.k), s = (c.spells || [])[i]; if (!s) return true;
-    const sel = document.getElementById("spl-" + i), L = sel ? Number(sel.value) : Number(s.level) || 0, cost = SP_COST[L] || 0, info = casterOf(c);
+    const sel = document.getElementById("spl-" + i), L = sel ? Number(sel.value) : Number(s.level) || 0, info = casterOf(c), cost = spCost(info, L);
     if (info.left < cost) { toast(`Not enough spell points: ${s.name} at ${ordinal(L)} level costs ${cost}.`, "bad"); return true; }
     if (L >= 6 && info.high[L]) { toast(`A ${ordinal(L)}-level spell has already been cast since the last long rest.`, "bad"); return true; }
     charChange(id, x => { const k = x.caster; k.used = (Number(k.used) || 0) + cost; if (L >= 6) { k.high = Object.assign({}, k.high, { [L]: true }); } });
@@ -5821,7 +5834,7 @@ function multiCaster(c, kind) {
   const ks = c.classList.map(x => ({ x, kd: ((classFeats(x.name) || {}).basics || {}).caster || "" })), cast = ks.filter(q => q.kd && q.kd !== "pact");
   if (cast.length >= 2) { const cl = cast.reduce((a, q) => a + (q.kd === "full" ? q.x.level : q.kd === "half" ? Math.floor(q.x.level / 2) : q.kd === "halfup" ? Math.ceil(q.x.level / 2) : q.kd === "third" ? Math.floor(q.x.level / 3) : 0), 0);
     return { cl: Math.min(20, cl), maxLvl: maxSpellLevel("full", Math.min(20, cl)), kind: "full" }; }
-  const one = cast[0] || ks.find(q => q.kd === "pact") || ks[0], lvl = one.x.level, k = kind || one.kd || "full";
+  const one = (kind === "pact" && ks.find(q => q.kd === "pact")) || cast[0] || ks.find(q => q.kd === "pact") || ks[0], lvl = one.x.level, k = kind || one.kd || "full";
   return { cl: Math.min(20, k === "half" ? Math.floor(lvl / 2) : k === "halfup" ? Math.ceil(lvl / 2) : k === "third" ? Math.floor(lvl / 3) : lvl), maxLvl: maxSpellLevel(k, lvl), kind: k };
 }
 // The SRD's choices for a class's feature (Fighting Style, Metamagic…), for one that has none of its own.
@@ -5995,6 +6008,17 @@ function resDiceHtml(c, id, r) {
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=mxroll]"); if (!b) return;
   const n = Number(b.dataset.n) || 1, sd = Number(b.dataset.s) || 4, rolls = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * sd)), t = rolls.reduce((a, v) => a + v, 0);
   charChange(b.dataset.id, x => { x.mrolls = Object.assign({}, x.mrolls, { [b.dataset.k]: t }); }); toast(`Rolled ${n}d${sd}: ${rolls.join(" + ")}${n > 1 ? " = " + t : ""}`); });
+// In Edit sheet: the dice a resource's bonuses use, to type in what was rolled at the table (blank = the average).
+function resDiceEditHtml(c, id, r) {
+  if (!r || !r.name || typeof mechResBonuses !== "function") return ""; const out = [];
+  mechResBonuses(c, r.name).forEach(x => mechDice(c, x).forEach(d => { const avg = Math.floor(d.n * (d.s + 1) / 2);
+    out.push(`<label class="mxdice"><span>${d.n}d${d.s} rolled <small class="muted">(${esc(x.f.name)})</small></span><input type="number" class="mini mxroll-in" min="${d.n}" max="${d.n * d.s}" data-id="${esc(id)}" data-k="${esc(d.key)}" value="${d.rolled == null ? "" : esc(d.rolled)}" placeholder="${avg}" title="What was rolled. Leave blank to use the average, ${avg}."></label>`); }));
+  return out.length ? `<div class="frow tight mxdicerow">${out.join("")}</div>` : "";
+}
+document.addEventListener("change", ev => { const i = ev.target.closest && ev.target.closest(".mxroll-in"); if (!i) return;
+  const raw = i.value.trim(), n = Number(raw), lo = Number(i.min) || 1, hi = Number(i.max) || 999;
+  if (raw && (!Number.isFinite(n) || n < lo || n > hi)) { toast(`A roll of ${i.closest("label").querySelector("span").firstChild.textContent.replace(" rolled", "")} is between ${lo} and ${hi}.`, "bad"); i.value = ""; return; }
+  charChange(i.dataset.id, x => { const m = Object.assign({}, x.mrolls); if (raw) m[i.dataset.k] = Math.round(n); else delete m[i.dataset.k]; x.mrolls = m; }); });
 // The dice in a formula, for rolling them: [{ key, n, s, rolled }].
 function mechDice(c, x) { const P = mechParse(x.e.f), out = []; if (!P.ok) return out; const rk = mechKey(x), walk = n => { if (!n) return; if (n.dice) out.push({ key: rk + ":" + n.di, n: n.dice[0], s: n.dice[1], rolled: (c.mrolls || {})[rk + ":" + n.di] }); ["a", "b"].forEach(q => walk(n[q])); (n.args || []).forEach(q => q.pair ? q.pair.forEach(walk) : walk(q)); }; walk(P.tree); return out; }
 const mechMax = (c, t) => mechOf(c, "set").filter(x => x.e.t === t).reduce((s, x) => Math.max(s, mechVal(x.e.f, { c, cls: x.cls }) || 0), 0);
@@ -6022,7 +6046,7 @@ function mechAcOptions(c) {
 function mechResources(c) {
   const rests = new Map(mechOf(c, "rest").map(x => [String(x.e.n || "").toLowerCase(), x.e.reset]));
   return mechOf(c, "res").filter(x => (x.e.n || "").trim() && (x.e.f || "").trim()).map(x => { const name = x.e.n.trim();
-    return { key: "m:" + featKey(x.f.name) + ":" + featKey(name), name, f: x.e.f, cls: x.cls, reset: rests.get(name.toLowerCase()) || x.e.reset || "long", from: x.f.name }; });
+    return { key: "m:" + featKey(x.f.name) + ":" + featKey(name), name, f: x.e.f, cls: x.cls, reset: rests.get(name.toLowerCase()) || x.e.reset || "long", from: x.f.name, style: x.e.style === "slider" ? "slider" : "box", color: x.e.color || "" }; });
 }
 // Keeps the sheet's resource list in step: a feature's resources are added, kept up to date and taken away with it.
 // (Their colour, look and how much is used stay the player's.)
@@ -6032,7 +6056,10 @@ function mechSyncRes(c) {
   want.forEach(w => { let r = res.find(x => x.auto === w.key);
     // One the player already tracks by hand under the same name becomes the feature's (keeping how much is used).
     if (!r) { r = res.find(x => !x.auto && String(x.name || "").trim().toLowerCase() === w.name.toLowerCase()); if (r) { r.auto = w.key; delete r.count; changed = true; } }
-    if (!r) { r = { auto: w.key, name: w.name, style: "box", reset: w.reset, used: 0 }; res.push(r); changed = true; }
+    if (!r) { r = { auto: w.key, name: w.name, style: w.style, reset: w.reset, used: 0 }; if (w.color) r.color = w.color; r.mlook = w.style + "|" + w.color; res.push(r); changed = true; }
+    // The feature's look (boxes or slider, colour) is the default; once the player picks their own on the sheet, theirs stays.
+    const look = w.style + "|" + w.color; if (r.mlook !== look) { const [os, oc] = String(r.mlook || "box|").split("|");
+      if ((r.style || "box") === os) r.style = w.style; if ((r.color || "") === oc) { if (w.color) r.color = w.color; else delete r.color; } r.mlook = look; changed = true; }
     if (r.name !== w.name || r.mf !== w.f || r.reset !== w.reset || (r.mcls || "") !== w.cls || r.from !== w.from) { Object.assign(r, { name: w.name, mf: w.f, reset: w.reset, mcls: w.cls, from: w.from }); delete r.amt; delete r.max; changed = true; } });
   if (changed) c.resources = res; return changed;
 }
@@ -6042,7 +6069,7 @@ function mechRowHtml(e) {
   e = e || { k: "bonus" }; const k = e.k, sel = (list, v, cls) => `<select class="${cls}">${list.map(([a, b]) => `<option value="${a}"${a === v ? " selected" : ""}>${esc(b)}</option>`).join("")}</select>`;
   const fx = (ph) => `<input type="text" class="mx-f" value="${esc(e.f || "")}" placeholder="${ph}" spellcheck="false"><span class="mx-out muted small"></span>`;
   const body = k === "ac" ? `${fx("10 + DEX + CON")}<label class="check small"><input type="checkbox" class="mx-shield"${e.shield === false ? "" : " checked"}> Shield allowed</label>`
-    : k === "res" ? `<input type="text" class="mx-n" value="${esc(e.n || "")}" placeholder="Name, e.g. Ki">${fx("monk level")}${sel(RES_RESETS.filter(r => !/empty/.test(r[0])), e.reset || "long", "mx-reset")}`
+    : k === "res" ? `<input type="text" class="mx-n" value="${esc(e.n || "")}" placeholder="Name, e.g. Ki">${fx("monk level")}${sel(RES_RESETS.filter(r => !/empty/.test(r[0])), e.reset || "long", "mx-reset")}${sel([["box", "Boxes"], ["slider", "Slider"]], e.style === "slider" ? "slider" : "box", "mx-style")}<input type="color" class="mx-color" value="${esc(resColor(e.color))}" title="Colour" aria-label="Colour">`
     : k === "bonus" ? `${sel(MECH_TARGETS, e.t || "speed", "mx-t")}<input type="text" class="mx-n mx-resname" value="${esc(e.n || "")}" placeholder="Resource name"${e.t === "res" ? "" : " hidden"}>${fx("10")}`
     : k === "set" ? `${sel(MECH_SETS, e.t || "darkvision", "mx-t")}${fx("60")}`
     : k === "prof" ? `${sel(MECH_PROFS, e.c || "skill", "mx-c")}<input type="text" class="mx-v" value="${esc(e.v || "")}" placeholder="e.g. Insight" list="mx-names">`
@@ -6060,7 +6087,7 @@ function readMechEditor(box) {
   if (!box) return undefined; const rows = [...box.querySelectorAll(":scope .mxrows > .mxrow")]; const v = (r, s) => { const el = r.querySelector(s); return el ? (el.type === "checkbox" ? el.checked : el.value.trim()) : ""; };
   const out = rows.map(r => { const k = r.dataset.k, e = { k };
     if (k === "ac") Object.assign(e, { f: v(r, ".mx-f"), shield: v(r, ".mx-shield") });
-    else if (k === "res") Object.assign(e, { n: v(r, ".mx-n"), f: v(r, ".mx-f"), reset: v(r, ".mx-reset") });
+    else if (k === "res") { Object.assign(e, { n: v(r, ".mx-n"), f: v(r, ".mx-f"), reset: v(r, ".mx-reset") }); if (v(r, ".mx-style") === "slider") e.style = "slider"; const col = v(r, ".mx-color"); if (col && col.toLowerCase() !== resColor().toLowerCase()) e.color = col; }
     else if (k === "bonus" || k === "set") { Object.assign(e, { t: v(r, ".mx-t"), f: v(r, ".mx-f") }); if (k === "bonus" && e.t === "res") e.n = v(r, ".mx-n"); }
     else if (k === "prof") Object.assign(e, { c: v(r, ".mx-c"), v: v(r, ".mx-v") });
     else if (k === "ability") Object.assign(e, { a: v(r, ".mx-a"), f: v(r, ".mx-f"), max: Number(v(r, ".mx-max")) || undefined });
@@ -7238,7 +7265,7 @@ function srdClassDoc(name, now) {
       features: d.f.filter(f => !f.sub && !/^Ability Score Improvement/.test(f.n)).map(f => ({ n: f.n, lv: f.lv, d: f.d || "" })) } };
 }
 
-const casterLabel = k => ({ full: "Full caster", half: "Half caster (half your level, rounded down)", halfup: "Half caster (half your level, rounded up)", third: "Third caster", pact: "Pact magic (spells up to 5th level)" })[k] || "";
+const casterLabel = k => ({ full: "Full caster", half: "Half caster (half your level, rounded down)", halfup: "Half caster (half your level, rounded up)", third: "Third caster", pact: "Pact magic (pact slots as spell points, back on a short rest; Mystic Arcanum from 11th level)" })[k] || "";
 function classHtml(id, e, noTitle) {
   const c = e.cls || {}, lvOrd2 = n => lvOrd(n);
   const feats = (c.features || []).filter(f => (f.n || "").trim()).slice().sort((a, b) => (Number(a.lv) || 1) - (Number(b.lv) || 1));

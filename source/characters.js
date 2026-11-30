@@ -249,12 +249,13 @@ async function charAction(a, el, ev) {
   if (a === "cskill") { const k = el.dataset.v; charChange(id, x => { x.skills = x.skills || {}; x.skills[k] = ((Number(x.skills[k]) || 0) + 1) % 3; if (!x.skills[k]) delete x.skills[k]; }); return true; }
   if (a === "crest") {
     const long = el.dataset.v === "long";
-    if (!(await confirmBox(long ? `Long rest for ${c.name}? Hit points go back to full, every resource and rechargeable item refills (item resource lines follow their own rest rule)${casterOf(c) ? ", spell points refill" : ""}, and half their hit dice come back.` : `Short rest for ${c.name}? Resources and items that recharge on a short rest refill. Spend hit dice by tapping them.`, long ? "Take a long rest" : "Take a short rest"))) return true;
+    if (!(await confirmBox(long ? `Long rest for ${c.name}? Hit points go back to full, every resource and rechargeable item refills (item resource lines follow their own rest rule)${casterOf(c) ? ", spell points refill" : ""}, and half their hit dice come back.` : `Short rest for ${c.name}? Resources and items that recharge on a short rest refill. ${(casterOf(c) || {}).pact ? " Pact magic spell points refill." : ""} Spend hit dice by tapping them.`, long ? "Take a long rest" : "Take a short rest"))) return true;
     charChange(id, x => {
       charResRest(x, long);
       rechargeItems(x, long); itemResRest(x, long);
       if (Array.isArray(x.summons)) x.summons = x.summons.map(sm => smRest(JSON.parse(JSON.stringify(sm)), long));
       if (long && x.caster) { x.caster.used = 0; x.caster.high = {}; }
+      else if (x.caster && (casterOf(x) || {}).pact) x.caster.used = 0; // a warlock's pact slots come back on a short rest
       if (long) { x.hp.cur = Number(x.hp.max) || 0; x.hp.temp = 0; x.death = { s: 0, f: 0 }; const t = Number(x.hd.total) || 0; x.hd.used = Math.max(0, (Number(x.hd.used) || 0) - Math.max(1, Math.floor(t / 2))); }
     });
     toast(long ? "Long rest taken" : "Short rest taken");

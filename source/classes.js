@@ -36,7 +36,7 @@ function srdClassDoc(name, now) {
       features: d.f.filter(f => !f.sub && !/^Ability Score Improvement/.test(f.n)).map(f => ({ n: f.n, lv: f.lv, d: f.d || "" })) } };
 }
 
-const casterLabel = k => ({ full: "Full caster", half: "Half caster (half your level, rounded down)", halfup: "Half caster (half your level, rounded up)", third: "Third caster", pact: "Pact magic (spells up to 5th level)" })[k] || "";
+const casterLabel = k => ({ full: "Full caster", half: "Half caster (half your level, rounded down)", halfup: "Half caster (half your level, rounded up)", third: "Third caster", pact: "Pact magic (pact slots as spell points, back on a short rest; Mystic Arcanum from 11th level)" })[k] || "";
 function classHtml(id, e, noTitle) {
   const c = e.cls || {}, lvOrd2 = n => lvOrd(n);
   const feats = (c.features || []).filter(f => (f.n || "").trim()).slice().sort((a, b) => (Number(a.lv) || 1) - (Number(b.lv) || 1));
