@@ -43,7 +43,6 @@ function vObjSrc(o, p) {
     u = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })); e.url.set(o.rc, u); return u; }
   return "";
 }
-const vIsLive = p => !!(p && (p.objs || []).some(o => o.rc));
 // A generated building as it's kept on a live map: its plan written out (so players can be given it without its secrets,
 // and so it's the same however the generator changes later), from whatever the generator made.
 function liveGen(o) {

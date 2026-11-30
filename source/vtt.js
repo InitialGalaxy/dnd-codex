@@ -363,16 +363,6 @@ async function vUndoRun(redo) {
 }
 function vUndoBtns() { document.querySelectorAll("[data-act=vttundo]").forEach(b => { b.disabled = !VTT.undo.length; b.title = VTT.undo.length ? `Undo ${vUndoLabel(VTT.undo[VTT.undo.length - 1])} (Ctrl+Z)` : "Nothing to undo"; }); document.querySelectorAll("[data-act=vttredo]").forEach(b => { b.disabled = !VTT.redo.length; b.title = VTT.redo.length ? `Redo ${vUndoLabel(VTT.redo[VTT.redo.length - 1])} (Ctrl+Shift+Z)` : "Nothing to redo"; }); }
 
-// ----- The campaign list -----
-function viewVtt() {
-  const camps = [...(S.vttCamps || new Map())].filter(([, c]) => !c.workshop).sort((a, b) => String(a[1].name).localeCompare(b[1].name));
-  return `<section class="page"><div class="phead"><h1>Tabletop</h1>${vCanEdit() ? `<button class="btn" data-act="vttnewcamp">+ New campaign</button>` : ""}</div>
-    <p class="muted">${vCanEdit() ? "Each campaign holds its maps (pages). Open one to build boards, place tokens from the bestiary and draw walls for line of sight." : "Pick your campaign to join the table. You'll see the page the GM has sent the players to."}</p>
-    ${camps.length ? `<div class="vcamps">${camps.map(([id, c]) => { const pages = vPages(id); return `<article class="vcamp"><a href="#vtt-${esc(id)}"><h2>${esc(c.name || "Campaign")}</h2>
-      <p class="muted small">${pages.length} page${pages.length === 1 ? "" : "s"}${c.playerPage && S.vttPages && S.vttPages.get(c.playerPage) ? ` · players on <strong>${esc(S.vttPages.get(c.playerPage).name)}</strong>` : ""}</p></a>
-      ${vCanEdit() ? `<div class="vcampacts"><button class="btn ghost small" data-act="vttrencamp" data-id="${esc(id)}">Rename</button><button class="btn ghost small danger" data-act="vttdelcamp" data-id="${esc(id)}">Delete</button></div>` : ""}</article>`; }).join("")}</div>`
-      : `<div class="empty">${vCanEdit() ? "No campaigns yet. Make one to start building maps." : "The GM hasn't set up a campaign yet."}</div>`}</section>`;
-}
 // ----- Kinds of map -----
 // page.kind: "battle" (a picture with a square grid), "travel" (a region: hexes or a travel scale, the 🧭 journey tools),
 // "base" (a building the players may change: a home, the inside of a bag of holding) or "live" (made by the generators).
@@ -474,10 +464,10 @@ function viewVttCamp(camp) {
     : avail.length > 1 ? `<label class="vpsel"><span class="sr">Map</span><select id="vpsel">${avail.map(([id, pg]) => `<option value="${esc(id)}"${id === pid ? " selected" : ""}>${c.playerPage === id ? "★ " : ""}${vKindIcon(pg)} ${esc(vFolderPath(c, pg.folder) + (pg.name || "Map"))}</option>`).join("")}</select></label>${pid !== c.playerPage && c.playerPage ? `<button class="btn ghost small" data-act="vttgoparty">★ Back to the party</button>` : ""}`
     : p ? `<span class="vcurpage"><strong>${esc(p.name || "Map")}</strong></span>` : "";
   return `<section class="vtt" data-camp="${esc(camp)}">
-    <div class="vttbar"><a href="#camp-${esc(camp)}" class="vback" title="This campaign's page">← ${esc(c.name || "Campaign")}</a><h1>${esc(c.name)}</h1>${p && gm ? `<button class="btn small vtoolsbtn${VTT.toolsOpen ? " on" : ""}" data-act="vtttoolsopen" aria-expanded="${!!VTT.toolsOpen}">🛠 Tools</button>` : ""}${tabs}
+    <div class="vttbar"><a href="#camp-${esc(camp)}" class="vback" title="Campaign overview">← ${esc(c.name || "Campaign")}</a><h1>${esc(c.name)}</h1>${p && gm ? `<button class="btn small vtoolsbtn${VTT.toolsOpen ? " on" : ""}" data-act="vtttoolsopen" aria-expanded="${!!VTT.toolsOpen}">🛠 Tools</button>` : ""}${tabs}
       ${p && gm && !c.workshop ? `<button class="btn ghost small${VTT.initOpen ? " on" : ""}" data-act="vttinitopen" aria-expanded="${!!VTT.initOpen}">⚔ Turn order</button>` : ""}${gm && p && !c.workshop ? `<button class="btn ghost small" data-act="vttcondlib">✦ Conditions</button><button class="btn ghost small${VTT.questOpen ? " on" : ""}" data-act="vttqopen" aria-expanded="${!!VTT.questOpen}">📜 Quests</button>` : ""}
       ${p && p.gen && p.gen.type && (gm || p.playerEdit) && !c.workshop ? `<a class="btn ghost small" href="#mapedit-${esc(pid)}" title="Change the building in the building maker: rooms, doors, stairs, floors">✏️ Edit map</a>` : ""}
-      ${gm && p ? `<div class="vbaracts">${c.workshop ? `<span class="vpill">⛵ Vehicle workshop</span>` : c.playerPage === pid ? `<span class="vpill">★ Players are here</span>` : `<button class="btn small" data-act="vttsend">Send players here</button>`}<button class="btn ghost small" data-act="vttsettings">Page settings</button></div>` : ""}</div>
+      ${gm && p ? `<div class="vbaracts">${c.workshop ? `<span class="vpill">⛵ Vehicle workshop</span>` : c.playerPage === pid ? `<span class="vpill">★ Players are here</span>` : `<button class="btn small" data-act="vttsend">Send players here</button>`}<button class="btn ghost small" data-act="vttsettings">Map settings</button></div>` : ""}</div>
     ${gm && VTT.mapsOpen ? `<div class="vmaps" id="vmaps">${vMapsHtml(camp)}</div>` : ""}
     ${p ? `<div class="vttwrap${VTT.toolsOpen ? " toolsopen" : ""}" style="--vtw:${vToolsW()}px">${gm ? `<div class="vtools" id="vtools">${vToolsHtml()}</div><div class="vtresize" title="Drag to make the toolbar wider or narrower (double-click: back to normal)" aria-hidden="true"></div>` : ""}
       <div class="vview" id="vview" tabindex="0" aria-label="Board"><div class="vstage" id="vstage"></div>
@@ -488,7 +478,7 @@ function viewVttCamp(camp) {
         <div class="vquests" id="vquests"></div>
         <div class="vhint" id="vhint"></div><div class="vfloors" id="vfloors" role="group" aria-label="Which floor to show"></div></div>
       <aside class="vside" id="vside"></aside></div>`
-      : `<div class="empty">${gm ? "This campaign has no pages yet." : "The GM hasn't opened a page for the players yet."}</div>`}
+      : `<div class="empty">${gm ? "This campaign has no maps yet." : "The GM hasn't shared a map yet."}</div>`}
   </section>`;
 }
 function vToolsHtml() {
@@ -527,6 +517,7 @@ function vMount() {
   const view = document.getElementById("vview"); if (!view || !pid) return;
   VTT.mountedKey = root.dataset.camp + "|" + pid;
   if (!view.dataset.wired) vWire(view);
+  VTT.lvlSig = ""; // (the toolbar was drawn before the map was known: draw it again for this map's kind)
   vDraw();
   if (VTT.fitDone !== pid) { VTT.fitDone = pid; vFit(); }
 }
@@ -564,7 +555,7 @@ function vDraw() {
   vApplyView();
   const objs = (p.objs || []);
   if (VTT.lvlShowPid !== cur.id) { VTT.lvlShowPid = cur.id; VTT.lvlShow = null; }
-  { const sig = cur.id + "|" + vMinLevel(p) + "|" + vMaxLevel(p) + "|" + JSON.stringify(p.levelNames || {}); if (VTT.lvlSig !== sig || !document.querySelector("#vtools .vlvgroup")) { VTT.lvlSig = sig; const tl = document.getElementById("vtools"); if (tl) tl.innerHTML = vToolsHtml(); } }
+  { const sig = cur.id + "|" + vKind(p) + "|" + vMinLevel(p) + "|" + vMaxLevel(p) + "|" + JSON.stringify(p.levelNames || {}); if (VTT.lvlSig !== sig || !document.querySelector("#vtools .vlvgroup")) { VTT.lvlSig = sig; const tl = document.getElementById("vtools"); if (tl) tl.innerHTML = vToolsHtml(); } }
   const lvlCls = l => vLvlHid(l) ? " lvlhid" : gm && !VTT.preview && (l || 0) > VTT.lvl ? " above" : gm && !VTT.preview && (l || 0) < 0 && (l || 0) < VTT.lvl ? " lvlhid" : "";
   const img = o => `<img class="vobj${lvlCls(o.level)}${VTT.sel && VTT.sel.kind === "obj" && VTT.sel.id === o.id ? " sel" : ""}${o.layer === "gm" ? " gmonly" : ""}" data-oid="${esc(o.id)}" data-layer="${o.layer}" data-level="${o.level || 0}"${o.far ? ' data-far="1"' : ""} ${o.far && o.img ? `src="${esc(o.img)}"` : vImgAttr(o)} alt="" draggable="false" style="left:${o.x * VCELL}px;top:${o.y * VCELL}px;width:${o.w * VCELL}px;height:${o.h * VCELL}px${o.rot ? `;transform:rotate(${Number(o.rot) || 0}deg)` : ""}">`;
   const tok = ([id, t]) => { const src = vTokSrc(t), s = vTokSz(t) * VCELL, fly = Math.max(0, Number(t.fly) || 0);
@@ -702,24 +693,7 @@ function vSegs(p, h) {
   const cur = vPageNow(), sw = cur && cur.p === p ? vShipWallsOn(cur.id) : [];
   return (p.walls || []).concat(sw).filter(w => (w[4] || 0) === lvl && !vWallOpen(w)).map(w => w.slice(0, 4)).concat([[0, 0, W, 0], [W, 0, W, H], [W, H, 0, H], [0, H, 0, 0]]);
 }
-// The area visible from (x, y) with walls as blockers: a polygon of points in squares.
-function vVisPoly(x, y, segs) {
-  const angles = [];
-  for (const s of segs) for (const [px, py] of [[s[0], s[1]], [s[2], s[3]]]) { const a = Math.atan2(py - y, px - x); angles.push(a - 1e-5, a, a + 1e-5); }
-  const pts = [];
-  for (const a of angles) {
-    const dx = Math.cos(a), dy = Math.sin(a); let best = Infinity;
-    for (const s of segs) {
-      const sx = s[2] - s[0], sy = s[3] - s[1], den = dx * sy - dy * sx; if (Math.abs(den) < 1e-12) continue;
-      const t = ((s[0] - x) * sy - (s[1] - y) * sx) / den, u = ((s[0] - x) * dy - (s[1] - y) * dx) / den;
-      if (t > 1e-9 && u >= -1e-9 && u <= 1 + 1e-9 && t < best) best = t;
-    }
-    if (best < Infinity) pts.push([x + dx * best, y + dy * best, a]);
-  }
-  pts.sort((p1, p2) => p1[2] - p2[2]);
-  return pts.map(q => [q[0], q[1]]);
-}
-// The same, fast enough for a town of thousands of walls: the walls are sorted into a grid of 4-square cells once (and again
+// The area visible from (x, y) with walls as blockers (a polygon of points in squares), fast enough for a town of thousands of walls: the walls are sorted into a grid of 4-square cells once (and again
 // only when a wall or door changes), each ray steps through the cells along its path and stops at the first wall it meets,
 // and sight reaches at most R squares (80, 400 ft). Corners walls share are cast at once, and a spot's result is kept
 // until the walls change.
@@ -764,7 +738,7 @@ async function vFogAll(cur) {
   if (p.fogMem === false) await vPatch("vttpages/" + cur.id, { fogMem: true });
   VTT.fogKey = cur.id + "|" + gw + "x" + gh; VTT.fogBits = bits; clearTimeout(VTT.fogTimer);
   await S.db.doc("vttfog/" + cur.id).set({ w: p.w, h: p.h, res: VFOG_RES, bits: vB64(bits), at: new Date().toISOString() }).catch(() => {});
-  toast("The whole map is explored: players see it all dimmed, and what's out of their sight stays hidden."); vDraw(); }
+  toast("Whole map explored. Players see it dimmed outside their sight."); vDraw(); }
 function vFogLoad(pid, p) {
   const gw = p.w * VFOG_RES, gh = p.h * VFOG_RES, n = Math.ceil(gw * gh / 8), key = pid + "|" + gw + "x" + gh;
   const f = (S.vttFog || new Map()).get(pid);
@@ -895,9 +869,7 @@ function vSideHelp(p) {
   return vPageSideHtml(p);
 }
 function vSideTips(p) {
-  const n = vTokens(VTT.page).length;
-  return `<h2>${esc(p.name || "Page")}</h2><p class="muted small">${p.w} × ${p.h} squares · ${n} token${n === 1 ? "" : "s"} · ${(p.walls || []).length} wall${(p.walls || []).length === 1 ? "" : "s"}${p.light ? " · dynamic lighting on" : ""}</p>
-    <ul class="vtips small muted"><li>Pick a <strong>layer</strong>, then click things on it to select and drag them.</li><li>Drag empty space to pan; scroll or pinch to zoom.</li><li><strong>Delete</strong> removes what's selected.</li><li>Tokens snap to the grid; hold <strong>Alt</strong> while dropping to place freely.</li><li>Give a token a <strong>controller</strong> so its player can move it and see through it.</li></ul>`;
+  return `<ul class="vtips small muted"><li>Choose a <strong>layer</strong>, then select and drag what's on it.</li><li>Drag empty space to pan. Scroll or pinch to zoom.</li><li>Press <strong>Delete</strong> to remove the selection.</li><li>Hold <strong>Alt</strong> while dragging to place off the grid.</li><li>Set a token's <strong>Controlled by</strong> so its player can move it and see through it.</li><li>Hold still on the map to ping a spot. Add <strong>Shift</strong> to move everyone's view there.</li></ul>`;
 }
 
 // ----- Pointer handling -----
@@ -1338,7 +1310,7 @@ async function vRegridPage(pid, k, dx, dy, fit) {
   }
   W = Math.max(1, Math.min(200, W)); H = Math.max(1, Math.min(200, H));
   await vTransformPage(pid, k, dx, dy, W, H);
-  toast(`Grid moved: squares are ${Math.round(k * 1000) / 10}% of what they were in the picture. The page is ${W} × ${H}. Undo puts it back.`);
+  toast(`Grid moved: squares are ${Math.round(k * 1000) / 10}% of what they were in the picture. The map is ${W} × ${H} squares.`);
 }
 // The ⊞ tool: a line dragged across something on the map, and how many squares it should be. Everything on the page (every
 // level and layer) is scaled about the line's start, then nudged so the start sits on a grid line along the way the line runs.
@@ -1350,7 +1322,7 @@ function vAlignAsk() {
       <p class="muted small">That line is <strong>${L.toFixed(2)}</strong> squares now.</p>
       <label><span>How many squares should it be?</span><input id="al-n" type="number" min="0.25" step="0.25" value="${Math.max(1, Math.round(L))}"></label>
       <label class="check"><input id="al-snap" type="checkbox" checked> Put where the line starts on a grid line</label>
-      <label class="check"><input id="al-fit" type="checkbox"${p.vehicle ? " checked" : ""}> Fit the page to the pictures <small class="muted">${p.vehicle ? "the vehicle's footprint is the page, so trim it to the deck pictures" : "trim or grow the page around the pictures"}</small></label>
+      <label class="check"><input id="al-fit" type="checkbox"${p.vehicle ? " checked" : ""}> Fit the map to the pictures <small class="muted">${p.vehicle ? "the vehicle's footprint is the map, so trim it to the deck pictures" : "trim or grow the map around the pictures"}</small></label>
       <p class="muted small">Every level's pictures move together, and so do walls, doors, raised squares, stairs, lights${p.vehicle ? ", the helm and centre of mass" : ""} and tokens. Undo puts it back.</p>
       <div class="acts"><button class="btn" type="submit">Line up</button><button class="btn ghost" type="button" id="al-no">Cancel</button></div></form>`, md => {
     md.querySelector("#al-no").onclick = () => { closeModal(); done(); };
@@ -1375,7 +1347,7 @@ async function vAlignPage(pid, A, B, n, snap, fit) {
     const sx = Math.floor(x0 + 0.02), sy = Math.floor(y0 + 0.02); dx -= sx; dy -= sy; W = Math.max(1, Math.ceil(x1 - sx - 0.02)); H = Math.max(1, Math.ceil(y1 - sy - 0.02));
   } else if (!fit) { W = Math.max(p.w, W); H = Math.max(p.h, H); }
   await vTransformPage(pid, k, dx, dy, Math.min(200, W), Math.min(200, H));
-  toast(`Lined up: ${n} square${n === 1 ? "" : "s"} across (${Math.round(k * 100)}%). The page is ${Math.min(200, W)} × ${Math.min(200, H)}. Undo puts it back.`);
+  toast(`Lined up: ${n} square${n === 1 ? "" : "s"} across (${Math.round(k * 100)}%). The map is ${Math.min(200, W)} × ${Math.min(200, H)} squares.`);
 }
 // ----- Actions -----
 async function vttAction(a, el, ev) {
@@ -1482,8 +1454,8 @@ async function vttAction(a, el, ev) {
   if (a === "vttunique") { vUniqueDialog(el.dataset.id); return; }
   if (a === "vttdeltok") { closeModal(); VTT.sel = { kind: "tok", id: el.dataset.id }; vDeleteSel(); return; }
   if (a === "vttpage") { VTT.page = el.dataset.id; VTT.sel = null; VTT.draft = null; render(); }
-  else if (a === "vttaddpage") { const name = await vAsk("New page", "Name", "Page " + (vPages(camp).length + 1), "Add page"); if (!name) return; VTT.page = await vNewPage(camp, name, vPages(camp).length); render(); }
-  else if (a === "vttsend") { await vPatch("vttcamps/" + camp, { playerPage: VTT.page }); toast("Players are now on this page"); }
+  else if (a === "vttaddpage") { const name = await vAsk("New map", "Name", "Map " + (vPages(camp).length + 1), "Create"); if (!name) return; VTT.page = await vNewPage(camp, name, vPages(camp).length); render(); }
+  else if (a === "vttsend") { await vPatch("vttcamps/" + camp, { playerPage: VTT.page }); toast("The party is on this map"); }
   else if (a === "vttsettings") { VTT.sel = null; VTT.multi.clear(); vRefresh(); const sd = document.getElementById("vside"); if (sd) { sd.scrollTop = 0; const f = sd.querySelector("#ps-name"); if (f) f.focus(); } }
   else if (a === "vttlayer") { vToolsAutoClose(); VTT.layer = el.dataset.v; VTT.sel = null; if (VTT.tool === "wall" && VTT.layer !== "walls") VTT.tool = "select"; document.getElementById("vtools").innerHTML = vToolsHtml(); vRefresh(); }
   else if (a === "vtttool") { vSetTool(el.dataset.v); vToolsAutoClose(); }
@@ -2594,7 +2566,7 @@ async function vDoorClick(id) {
   const cur = vPageNow(); if (!cur) return;
   const i = (cur.p.walls || []).findIndex(w => w[5] && w[5].id === id), w = i >= 0 && cur.p.walls[i]; if (!w) return;
   const m = w[5], gm = vCanEdit();
-  if (m.k === "window") { toast("🪟 A window: you can see through it, and climb through if you want."); return; }
+  if (m.k === "window") { toast("🪟 Window: you can see through it and climb through."); return; }
   if (m.locked && !gm) { toast("🔒 This door is locked."); return; }
   const walls = cur.p.walls.map(x => x[5] && x[5].id === id ? x.slice(0, 5).concat([Object.assign({}, x[5], { open: !x[5].open }, gm && x[5].secret ? { secret: false } : {})]) : x);
   cur.p.walls = walls; vDraw();
@@ -2648,22 +2620,6 @@ function vAreaPaint(d) {
   else if (cells.length) { const a = { id: vid("a"), level: L, cells }; next = next.concat([a]); VTT.sel = { kind: "area", id: a.id }; }
   const fields = { areas: next }; if (L > (cur.p.maxLevel || 0)) fields.maxLevel = L;
   vPatch("vttpages/" + cur.id, fields);
-}
-function vAreaSvg(p, a, sel) {
-  const C = VCELL, cls = `varea${sel ? " sel" : ""}${a.level === VTT.lvl ? " cur" : ""}${vLvlHid(a.level) ? " lvlhid" : ""}`;
-  if (!Array.isArray(a.cells)) return a.pts ? `<g class="${cls}"><polygon points="${a.pts.map(q => q[0] * C + "," + q[1] * C).join(" ")}"/><text x="${a.pts[0][0] * C + 6}" y="${a.pts[0][1] * C + 18}">${esc(vLevelName(p, a.level))}</text></g>` : "";
-  if (!a.cells.length) return "";
-  const has = new Set(a.cells.map(c => c[0] + "," + c[1])), on = (x, y) => has.has(x + "," + y);
-  let fill = "", edge = "";
-  a.cells.forEach(([x, y]) => {
-    fill += `M${x * C} ${y * C}h${C}v${C}h${-C}z`;
-    if (!on(x, y - 1)) edge += `M${x * C} ${y * C}h${C}`;
-    if (!on(x, y + 1)) edge += `M${x * C} ${(y + 1) * C}h${C}`;
-    if (!on(x - 1, y)) edge += `M${x * C} ${y * C}v${C}`;
-    if (!on(x + 1, y)) edge += `M${(x + 1) * C} ${y * C}v${C}`;
-  });
-  const f = a.cells[0];
-  return `<g class="${cls} cells"><path class="afill" d="${fill}"/><path class="aedge" d="${edge}"/><text x="${f[0] * C + 6}" y="${f[1] * C + 18}">${esc(vLevelName(p, a.level))}</text></g>`;
 }
 function vLinkDraft(d) {
   const svg = document.getElementById("vmeas"); if (!svg) return;
@@ -2940,23 +2896,23 @@ function vWallHits(p, h, a, b) {
 }
 
 
-// ===== Page settings, in the side panel when nothing is selected =====
+// ===== Map settings, in the side panel when nothing is selected =====
 function vPageSideHtml(p) {
   const cur = vPageNow(), camp = S.vttCamps.get(p.camp), n = vTokens(VTT.page).length, kd = vKind(p), plan = kd === "live" || kd === "base", hex = vHexOf(p);
   const hasMap = (p.objs || []).some(o => o.layer === "map" && !o.level), sec = t => `<h3 class="vpsec">${t}</h3>`;
   // What each kind of map needs: a live map's size, walls and levels come from its plan; only a travel map has distances.
-  return `<h2>${esc(p.name || "Page")}</h2><p class="muted small">${p.w} × ${p.h} squares · ${n} token${n === 1 ? "" : "s"} · ${(p.walls || []).length} wall${(p.walls || []).length === 1 ? "" : "s"}</p>
+  return `<h2>${esc(p.name || "Map")}</h2><p class="muted small">${p.w} × ${p.h} squares · ${n} token${n === 1 ? "" : "s"} · ${(p.walls || []).length} wall${(p.walls || []).length === 1 ? "" : "s"}</p>
     <div class="vform vpset" data-page="${esc(cur ? cur.id : "")}">
       <label><span>Name</span><input id="ps-name" type="text" data-ps="name" value="${esc(p.name || "")}"></label>
       <label><span>Kind of map <small class="muted">${esc(VKINDS[kd].tip)}</small></span><select data-ps="kind">${Object.entries(VKINDS).filter(([k]) => p.gen && p.gen.type ? true : k === "battle" || k === "travel").map(([k, d]) => `<option value="${k}"${kd === k ? " selected" : ""}>${d.icon} ${d.name}${k === "base" ? " (players can edit it)" : ""}</option>`).join("")}</select></label>
       <label><span>Folder</span><select data-ps="folder"><option value="">(top level)</option>${vFolders(camp).map(f => `<option value="${esc(f.id)}"${p.folder === f.id ? " selected" : ""}>${esc(vFolderPath(camp, f.parent) + f.name)}</option>`).join("")}</select></label>
       <label class="check"><input type="checkbox" data-ps="open"${p.open ? " checked" : ""}> Players can switch to this map themselves</label>
-      ${plan ? `<p class="muted small">Its size, walls, doors and levels come from its plan: change them with <strong>✏️ Edit map</strong>.</p>` : `${sec("The map")}
+      ${plan ? `<p class="muted small">Size, walls, doors and levels come from the map's plan. Use <strong>✏️ Edit map</strong> to change them.</p>` : `${sec("The map")}
       <div><div class="acts wrap"><button class="btn small" data-act="vttmapimg">🖼 ${hasMap ? "Add another map image" : "Add a map image"}</button></div>
         <p class="muted small">Goes on the Map layer, under the grid. Name the file like <em>tavern 30x40.jpg</em> or <em>cave 140dpi.png</em> and the grid is read from it.</p></div>
       <div class="frow tight"><label><span>Width</span><input type="number" min="1" max="200" data-ps="w" value="${p.w}"></label><label><span>Height</span><input type="number" min="1" max="200" data-ps="h" value="${p.h}"></label><label><span>Background</span><input type="color" data-ps="bg" value="${esc(p.bg || "#1b1f27")}"></label></div>
       <div class="vscale"><label><span>Scale everything</span><span class="vscalein"><input type="number" min="10" max="400" step="5" value="100" id="ps-k" aria-label="Scale, percent"> %</span></label><button class="btn ghost small" type="button" data-act="vttpsscale">Scale</button><span class="muted small" id="ps-kout">${p.w} × ${p.h} squares</span>
-        <small class="muted">Shrinks or grows the whole map: pictures, walls, doors, raised squares, stairs, lights${p.vehicle ? ", the helm and centre of mass" : ""} and where tokens stand. Tokens keep their own size. Undo puts it back.</small></div>`}
+        <small class="muted">Shrinks or grows the whole map: pictures, walls, doors, raised squares, stairs, lights${p.vehicle ? ", the helm and centre of mass" : ""} and where tokens stand. Tokens keep their own size. Ctrl+Z undoes it.</small></div>`}
       ${kd === "travel" ? `${sec("Distances")}
       <label><span>Grid</span><select data-ps="gridType"><option value="hexflat"${p.gridType === "hexflat" ? " selected" : ""}>Hexes, flat-topped</option><option value="hexpointy"${p.gridType === "hexpointy" ? " selected" : ""}>Hexes, pointy-topped</option><option value=""${hex ? "" : " selected"}>Squares, with a travel scale</option></select></label>
       ${hex ? `<label><span>Each hex is <small class="muted">miles across</small></span><input type="number" min="0.1" step="0.5" data-ps="hexMi" value="${esc(p.hexMi || "")}" placeholder="6" style="width:110px"></label>
@@ -2967,7 +2923,7 @@ function vPageSideHtml(p) {
       <label class="check"><input type="checkbox" data-ps="light"${p.light ? " checked" : ""}> Walls block what players see</label>
       <label class="check"><input type="checkbox" data-ps="fogMem"${p.fogMem !== false ? " checked" : ""}> Remember explored areas</label>
       <div class="acts wrap"><button class="btn ghost small" data-act="vttpsfog">Reset explored areas</button><button class="btn ghost small" data-act="vttpsfogall">Explore whole map</button></div>
-      <p class="muted small">Atmosphere and lights are in the toolbar: Night and Darkness hide what isn't lit.</p>
+      <p class="muted small">Atmosphere and lights are in the toolbar. Night and Darkness hide anything unlit.</p>
       <div class="acts wrap vpsdanger">${plan || kd === "travel" ? "" : `<button class="btn ghost small" data-act="vttpswalls">Remove all walls</button>`}<button class="btn ghost small danger" data-act="vttpsdel">Delete map</button></div>
     </div>
     <details class="vtipsd"><summary>Tips</summary>${vSideTips(p)}</details>`;
@@ -2977,7 +2933,7 @@ document.addEventListener("change", ev => {
   const pid = f.closest(".vpset").dataset.page; if (!pid) return;
   const k = f.dataset.ps; let v = f.type === "checkbox" ? f.checked : f.value;
   if (k === "w" || k === "h") v = Math.max(1, Math.min(200, Math.round(Number(v) || 15)));
-  if (k === "name") v = String(v).trim() || "Page";
+  if (k === "name") v = String(v).trim() || "Map";
   if (k === "hexMi") v = Math.max(0.1, Math.min(1000, Number(v) || 6));
   if (k === "roadBonus") v = Math.max(0, Math.min(400, Math.round(Number(v)) || 0));
   if (k === "kind") { const pg = S.vttPages.get(pid) || {}, f2 = vKindPatch(pg, v); vPatch("vttpages/" + pid, f2);
@@ -2996,15 +2952,15 @@ document.addEventListener("input", ev => {
 document.addEventListener("click", async ev => {
   const sb = ev.target.closest && ev.target.closest("[data-act=vttpsscale]"); if (!sb || !vCanEdit()) return;
   const cur = vPageNow(), k = vScaleK(); if (!cur || Math.abs(k - 1) < 1e-6) return;
-  await vUndoStep(() => vScalePage(cur.id, k), "scaling the map"); VTT.fitDone = ""; toast(`Scaled to ${Math.round(k * 100)}%. Undo puts it back.`);
+  await vUndoStep(() => vScalePage(cur.id, k), "scaling the map"); VTT.fitDone = ""; toast(`Scaled to ${Math.round(k * 100)}%.`);
 });
 document.addEventListener("click", async ev => {
   const b = ev.target.closest && ev.target.closest("[data-act=vttpsfog],[data-act=vttpsfogall],[data-act=vttpswalls],[data-act=vttpsdel]"); if (!b || !vCanEdit()) return;
   const cur = vPageNow(); if (!cur) return; const p = cur.p, a = b.dataset.act;
   if (a === "vttpsfogall") { await vFogAll(cur); return; }
-  if (a === "vttpsfog") { if (await confirmBox("Forget everything the players' tokens have explored on this page?", "Reset")) { VTT.fogBits = null; VTT.fogKey = ""; await vDel("vttfog/" + cur.id).catch(() => {}); vDraw(); } }
-  else if (a === "vttpswalls") { if (await confirmBox(`Remove all ${(p.walls || []).length} walls from this page?`, "Remove walls")) vPatch("vttpages/" + cur.id, { walls: [] }); }
-  else if (a === "vttpsdel") { if (!(await confirmBox(`Delete the page “${p.name}” and its tokens?`, "Delete page"))) return; for (const [tid] of vTokens(cur.id)) await vDel("vtttokens/" + tid); await vDel("vttfog/" + cur.id).catch(() => {}); await vDel("vttpages/" + cur.id); VTT.page = null; render(); }
+  if (a === "vttpsfog") { if (await confirmBox("Reset everything the players have explored on this map?", "Reset")) { VTT.fogBits = null; VTT.fogKey = ""; await vDel("vttfog/" + cur.id).catch(() => {}); vDraw(); } }
+  else if (a === "vttpswalls") { if (await confirmBox(`Remove all ${(p.walls || []).length} walls from this map?`, "Remove walls")) vPatch("vttpages/" + cur.id, { walls: [] }); }
+  else if (a === "vttpsdel") { if (!(await confirmBox(`Delete “${p.name}” and its tokens?`, "Delete page"))) return; for (const [tid] of vTokens(cur.id)) await vDel("vtttokens/" + tid); await vDel("vttfog/" + cur.id).catch(() => {}); await vDel("vttpages/" + cur.id); VTT.page = null; render(); }
 });
 
 // ===== A new map straight from an image =====
@@ -3147,7 +3103,7 @@ function vTravelLabel(pts, pace, by) {
   let steps = 0, hours = 0, miles = 0;
   if (hex) {
     const mi = Number(p.hexMi) || 0; for (let i = 1; i < pts.length; i++) steps += vHexDist(vHexNear(p, pts[i - 1][0], pts[i - 1][1]), vHexNear(p, pts[i][0], pts[i][1]));
-    if (!mi) return `${steps} hex${steps === 1 ? "" : "es"} · set the miles a hex in the page settings`;
+    if (!mi) return `${steps} hex${steps === 1 ? "" : "es"} · set the miles per hex in Map settings`;
     miles = steps * mi; hours = miles / (veh ? veh.mph : foot);
   } else {
     const sc = p && p.scale; if (!sc || !sc.len) return "No travel scale on this map yet";
@@ -3172,7 +3128,7 @@ function vTravelToolsHtml(gm) {
   const paces = Object.entries(VPACE).map(([k, [, l]]) => `<button class="${(VTT.pace || "normal") === k ? "on" : ""}" data-act="vtttpace" data-v="${k}" aria-pressed="${(VTT.pace || "normal") === k}">${l}</button>`).join("");
   const opts = vTravelVehOpts(), by = VTT.travelBy || "";
   const bySel = opts.length ? `<label class="vtravelbyw"><span class="small muted">Travelling by</span><select class="vtravelby" aria-label="Travelling by"><option value="">On foot</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${v === by ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : "";
-  return `${bySel}<div class="seg vpace${by ? " off" : ""}" role="group" aria-label="Travel pace">${paces}</div>${VTT.meas && VTT.meas.shape === "travel" ? `<button class="vbtn" data-act="vtttclear">✕ Clear route</button>` : ""}${gm ? `<p class="muted small vlhint">Click to add stops; double-click or Enter to finish. ${vHexOf(cur && cur.p) ? (Number(cur.p.hexMi) > 0 ? `Each hex is ${cur.p.hexMi} miles.` : "Set the miles a hex in the page settings.") : sc && sc.len ? esc(vScaleText(sc)) + "." : "Set a scale first with 📐."}</p>` : ""}`;
+  return `${bySel}<div class="seg vpace${by ? " off" : ""}" role="group" aria-label="Travel pace">${paces}</div>${VTT.meas && VTT.meas.shape === "travel" ? `<button class="vbtn" data-act="vtttclear">✕ Clear route</button>` : ""}${gm ? `<p class="muted small vlhint">Click to add stops; double-click or Enter to finish. ${vHexOf(cur && cur.p) ? (Number(cur.p.hexMi) > 0 ? `Each hex is ${cur.p.hexMi} miles.` : "Set the miles per hex in Map settings.") : sc && sc.len ? esc(vScaleText(sc)) + "." : "Set a scale first with 📐."}</p>` : ""}`;
 }
 function vTravelClick(x, y, ev) {
   const now = Date.now(), m = VTT.meas, lc = VTT.lastTravelClick;

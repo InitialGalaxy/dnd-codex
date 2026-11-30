@@ -35,7 +35,6 @@ function charChange(id, mutate, rerender) {
   CS.timers[id] = setTimeout(async () => { await safeWrite(() => S.db.doc("characters/" + id).set(S.chars.get(id))); delete CS.timers[id]; }, 600);
 }
 function setPath(obj, path, val) { const ks = path.split("."); let o = obj; for (let i = 0; i < ks.length - 1; i++) { if (o[ks[i]] == null) o[ks[i]] = /^\d+$/.test(ks[i + 1]) ? [] : {}; o = o[ks[i]]; } o[ks[ks.length - 1]] = val; }
-function getPath(obj, path) { return path.split(".").reduce((o, k) => (o == null ? o : o[k]), obj); }
 
 // ---- party list ----
 function hpBar(c) {
@@ -203,11 +202,6 @@ function entryByFuzzyTitle(name) {
   let best = null, bd = 9;
   for (const [id, e] of S.entries) { if (e.type !== "item") continue; const t = String(e.title || "").toLowerCase().replace(/[^a-z0-9]/g, ""); const d = t === n ? 0 : n.length >= 6 ? lev(t, n) : 9; if (d < bd) { bd = d; best = id; } }
   return bd <= 2 ? best : null;
-}
-function linkItems(html) {
-  return html.split(/(<[^>]+>)/).map(seg => seg.startsWith("<") ? seg : seg.replace(/[A-Za-z][A-Za-z' -]{3,40}/g, m => {
-    const id = entryByFuzzyTitle(m.trim()); return id && m.trim().length >= 6 ? m.replace(m.trim(), `<a href="#entry-${esc(id)}">${m.trim()}</a>`) : m;
-  })).join("");
 }
 
 // ---- actions ----

@@ -38,12 +38,6 @@ function vehSpec(v, cat) {
 const vehOf = e => isVehicle(e) ? vehSpec(e.item.vehicle, e.item.category) : null;
 const vehModeOf = cat => /sea/i.test(cat || "") ? "Sea" : /air/i.test(cat || "") ? "Air" : "Land";
 function vehSpeedText(v) { return v.speeds.map(s => `${VEH_MODES[s.mode]} ${s.move} ft${s.travel ? ` (${s.travel} mph)` : ""}${s.omni ? ", any direction" : ""}${s.rev ? ", reverses" : ""}`).join(" · "); }
-function vehFuelText(v) {
-  const f = v.fuel, F = VEH_FUELS[f.type];
-  if (!F.uses) return F.name + " (no fuel)";
-  const what = F.res ? f.res.toLowerCase() : "fuel", per = f.use === "inefficient" ? "a round" : "a square or hex";
-  return `${F.name}: ${f.amt} ${what} ${per}${F.tank ? `, ${f.cap} in the tank` : ""}`;
-}
 // On the vehicle's own page: the stats people look for, then the vehicle itself (each deck, with its size), its fuel in
 // words, and how it turns.
 const vehFt = n => `${n} square${n === 1 ? "" : "s"} (${n * 5} ft)`;

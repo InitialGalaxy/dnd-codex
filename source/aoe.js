@@ -11,7 +11,6 @@ const AOE_SIZES = [1, 2, 3, 4, 5];
 const aoeOn = (x0, y0, sz, x, y) => x >= x0 && y >= y0 && x < x0 + sz && y < y0 + sz;
 function aoeDecode(s) { try { const d = JSON.parse(decodeURIComponent(s)); return Object.assign(aoeDefault(), d); } catch (e) { return aoeDefault(); } }
 const aoeToken = d => "{{aoe:" + encodeURIComponent(JSON.stringify({ w: d.w, h: d.h, cx: d.cx, cy: d.cy, cs: d.cs || 1, cells: d.cells, mv: d.mv, en: d.en })) + "}}";
-const aoeHas = (list, x, y, sz) => (list || []).some(p => aoeOn(p[0], p[1], sz || p[2] || 1, x, y));
 // Shapes with rounded outer corners and filleted inner corners. colAt(x, y) gives a cell's colour (or undefined).
 function aoeGeom(w, h, colAt, C) {
   const r = C * .3, H = C / 2, fill = {}, line = [];

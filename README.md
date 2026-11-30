@@ -115,13 +115,25 @@ to make the key. The key stays in `codex-config.json` and only ever goes to GitH
 
 **For making changes** (`source/`)
 
-| Path | What it is |
-|---|---|
-| `source/*.js`, `source/shell.html` | The code, split into parts (`vtt.js` is the tabletop, `vehicles.js` the vehicles, `ships.js` complex vehicles on the tabletop, `app.js` the library and pages, `characters.js` the sheets, and so on). |
-| `source/build.py` | Joins the parts into `DnD Codex.html`: run `python3 build.py` in `source/`. |
-| `source/server/server.js` | The source of `server.js`. |
-| `source/web/` | Turns `DnD Codex.html` into the phone version: `python3 web/make_web.py "DnD Codex.html" web/index.html`, plus its service worker, manifest and icons. |
-| `source/test/` | Browser tests (Playwright). `run27.py` covers the library and pages; the others cover the tabletop, sheets and inventory. |
+The code is plain JavaScript in `source/`, joined into one file by `build.py`. The top-level `server.js` and the
+phone-version files are build output copied from `source/`; change them there.
 
-To release a change: build, then copy `DnD Codex.html`, `server/server.js` and the phone version files to the
-top of the repository.
+| Area | Files |
+|---|---|
+| App shell | `shell.html` (layout and styles), `app.js` (routing, library pages, settings), `widgets.js`, `richtext.js`, `localfs.js` (local folder, web version and GitHub sync) |
+| Library | `classes.js`, `feats.js`, `homebrew.js`, `sbform.js`, `loot.js`, `partset.js`, `importbar.js`, `docmd.js`, `mapparser.js` (Azgaar import) |
+| Books | `bookedit.js`, `bookside.js`, `booklib.js`, `bookmigrate.js`, `handout.js`, `srd_books.js` |
+| Characters | `characters.js`, `quickchar.js`, `multiclass.js`, `levelup.js`, `inventory.js`, `itemres.js`, `proficiency.js`, `summons.js`, `shapeshift.js`, `spells.js`, `spellbook.js`, `aoe.js`, `encounters.js` |
+| Tabletop | `vtt.js` (maps, tokens, walls, lighting, turn order), `travel.js` (travel maps), `vehicles.js`, `ships.js`, `campaigns.js` |
+| Generators | `gen.js` (buildings), `builder.js` (custom buildings and map editing), `furniture.js`, `rooms.js`, `village.js`, `town.js` (towns and cities), `live.js` (drawing live maps) |
+| Rules data | `srd_*.js`, `phb_subclasses.js`, `gen_room_catalog.js` (SRD 5.1 content is CC-BY-4.0) |
+| Server | `server/server.js` → copied to `server.js` |
+| Phone version | `web/make_web.py` (builds `index.html`), `web/sw.js`, `web/manifest.webmanifest`, `web/icon-*.png` → copied to the top level |
+| Tests | `test/` (Playwright browser tests) |
+
+**Releasing a change**
+
+1. In `source/`: `python3 build.py`, then `python3 web/make_web.py`.
+2. Copy `DnD Codex.html` and `web/index.html` (as `index.html`) to the top level, with `server/server.js` as
+   `server.js` and `web/sw.js` as `sw.js`.
+3. Commit and push. **Update Codex** picks it up on the next run.

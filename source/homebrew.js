@@ -7,7 +7,6 @@ function homebrewSubclasses(cls) {
   return [...S.entries.entries()].filter(([, e]) => e.type === "subclass" && e.subclass && (!k || String(e.subclass.cls || "").toLowerCase() === k))
     .sort((a, b) => byName(a[1].title, b[1].title));
 }
-function homebrewRaces() { return [...S.entries.entries()].filter(([, e]) => e.type === "race" && !e.srd).sort((a, b) => byName(a[1].title, b[1].title)); }
 function subclassFeatures(e, level) {
   return ((e.subclass || {}).features || []).filter(f => (f.n || "").trim() && (level == null || (Number(f.lv) || 1) <= level)).slice().sort((a, b) => (Number(a.lv) || 1) - (Number(b.lv) || 1));
 }

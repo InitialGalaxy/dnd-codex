@@ -176,7 +176,7 @@ const vTrShadeBox = p => `<label class="check small"><input type="checkbox" data
 function vTrTerrainToolsHtml() {
   const cur = vPageNow(); if (!cur || !vHexOf(cur.p)) return ""; const p = cur.p, ter = Object.values(p.terrain || {});
   return `<div class="vgroup vtrtools"><span class="vlab">Roads</span><div class="seg">${[["road", "Road"], ["block", "Impassable"], ["clear", "Erase"]].map(([v, l]) => `<button class="${VTT.trBrush === v ? "on" : ""}" data-act="vtrbrush" data-v="${v}" aria-pressed="${VTT.trBrush === v}">${l}</button>`).join("")}</div>
-    <p class="muted small vlhint">Click or drag over hexes. Moving road to road is ${vTrRoadPct(p)}% faster (change it in Page settings); nobody can travel through impassable hexes (cliffs, water). ${ter.filter(v => v === "road").length} road, ${ter.filter(v => v === "block").length} impassable.</p>
+    <p class="muted small vlhint">Click or drag over hexes. Moving road to road is ${vTrRoadPct(p)}% faster (set in Map settings); nobody can travel through impassable hexes (cliffs, water). ${ter.filter(v => v === "road").length} road, ${ter.filter(v => v === "block").length} impassable.</p>
     ${vTrShadeBox(p)}</div>`;
 }
 // ----- Clicking the map with the travel tool: add a stop -----
@@ -200,7 +200,7 @@ function vTrWhoHtml(cur, lock) {
 function vTrPanelRefresh() { if (VTT.tool !== "travel") return; const s = document.getElementById("vside"); if (s) s.innerHTML = vSideHtml(); }
 function vTrPanelHtml(cur) {
   const p = cur.p, j = vTrJ(p), gm = vCanEdit() && !VTT.preview;
-  if (!vTrOn(p)) return `<h2>Route planner</h2><p class="muted small">${vHexOf(p) ? "Set how many miles a hex is in the page settings to plan routes here." : "Routes are planned on hex maps."}</p>`;
+  if (!vTrOn(p)) return `<h2>Route planner</h2><p class="muted small">${vHexOf(p) ? "Set the miles per hex in Map settings to plan routes." : "Routes are planned on hex maps."}</p>`;
   const plan = vTrPlan(cur), sum = plan.path.length > 1 ? vTrSum(p, plan) : null, sp = j.started ? null : vTrSpeed(cur), o = vTrOptions(cur), lock = j.started ? " disabled" : "";
   const paint = gm ? `<div class="vtrpaint">${vTrShadeBox(p)}<p class="muted small">Paint roads and impassable hexes with the 🛣 tool on the left.</p></div>` : "";
   if (j.started) {

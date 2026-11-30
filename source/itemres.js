@@ -13,7 +13,6 @@ const resColor = c => /^#[0-9a-f]{3,8}$/i.test(String(c || "")) ? c : RES_DEFAUL
 // The top of a line: a number, or the character's proficiency bonus (amt: "pb").
 const resMax = (r, c) => r && r.amt === "pb" ? (c ? cPB(c) : 0) : Math.max(0, Math.min(999, Number(r && r.max) || 0));
 const resValid = r => !!(r && r.name && (resIsCounter(r) || r.amt === "pb" || Number(r.max) > 0));
-const resAmtText = (r, c) => resIsCounter(r) ? "no cap" : r.amt === "pb" ? (c ? `${resMax(r, c)} (proficiency bonus)` : "= proficiency bonus") : String(resMax(r));
 // A sheet resource: how many are left, and setting it.
 function charResHave(c, r) { return resIsCounter(r) ? Math.max(0, Number(r.count) || 0) : Math.max(0, resMax(r, c) - (Number(r.used) || 0)); }
 function charResSet(x, r, v) { if (resIsCounter(r)) r.count = Math.max(0, Math.round(v)); else { const m = resMax(r, x); r.used = m - Math.max(0, Math.min(m, v)); } }

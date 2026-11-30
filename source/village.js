@@ -537,13 +537,6 @@ function vgTerrainSvg(V, s, vb, opts) {
   const [bx, by, bw, bh] = box;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${bx * s} ${by * s} ${bw * s} ${bh * s}" width="${Math.round(bw * s)}" height="${Math.round(bh * s)}">${(opts && opts.extra) || ""}${out.join("")}${(opts && opts.top) || ""}</svg>`;
 }
-// The preview: the land with every building's roof, turned as placed.
-function vgPreviewSvg(V, s) {
-  const roofs = V.buildings.map((b, bi) => { const svg = genRoofSvg(b.B, b.o.seed).replace(/(id="|url\(#)/g, `$1b${bi}_`), bw = b.B.W, bh = b.B.H, cx = (b.x + b.w / 2) * s, cy = (b.y + b.h / 2) * s;
-    const inner = svg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
-    return `<g transform="translate(${cx} ${cy}) rotate(${b.k * 90}) translate(${-bw * s / 2} ${-bh * s / 2}) scale(${s / GEN_PX})">${inner}</g>`; }).join("");
-  return vgTerrainSvg(V, s, null, { top: roofs });
-}
 
 // ----- On the tabletop: every building, turned and moved into place -----
 function vgTurn(k, W, H) { return (x, y) => k === 1 ? [H - y, x] : k === 2 ? [W - x, H - y] : k === 3 ? [y, W - x] : [x, y]; }
@@ -643,7 +636,7 @@ function vgToolbarHtml() {
     <span class="vgzoom"><button class="btn ghost small" data-act="gvzoom" data-v="-1" aria-label="Zoom out">−</button><button class="btn ghost small" data-act="gvzoom" data-v="0" aria-label="Fit the map">⤢</button><button class="btn ghost small" data-act="gvzoom" data-v="1" aria-label="Zoom in">+</button></span>
     <button class="btn small${VG.edit ? "" : " ghost"}" data-act="gvedit" aria-pressed="${VG.edit}">✏️ ${VG.edit ? "Done editing roads" : "Edit roads"}</button></div>
     ${VG.edit ? `<div class="vgbar vgebar">${VG.add ? `<span class="small">Tap the map to lay the new road's points (start or end on a road to join it). </span><button class="btn small" data-act="gvaddok">Finish road</button><button class="btn ghost small" data-act="gvaddno">Cancel</button>`
-      : `<button class="btn ghost small" data-act="gvadd">➕ New road</button>${sel ? `${sel.pts.length > 2 && VG.sel.p != null ? `<button class="btn ghost small" data-act="gvdelpt">Delete point</button>` : ""}<button class="btn ghost small" data-act="gvloop">${sel.loop ? "Open the loop" : "Close into a loop"}</button><button class="btn ghost small danger" data-act="gvdelroad">Delete road</button>` : ""}<button class="btn ghost small" data-act="gvreset" title="Throw away your road changes">↺ Generated roads</button>
+      : `<button class="btn ghost small" data-act="gvadd">+ New road</button>${sel ? `${sel.pts.length > 2 && VG.sel.p != null ? `<button class="btn ghost small" data-act="gvdelpt">Delete point</button>` : ""}<button class="btn ghost small" data-act="gvloop">${sel.loop ? "Open the loop" : "Close into a loop"}</button><button class="btn ghost small danger" data-act="gvdelroad">Delete road</button>` : ""}<button class="btn ghost small" data-act="gvreset" title="Throw away your road changes">↺ Generated roads</button>
       <span class="muted small">Drag a point to move it · tap a road to add a point · tap a point to pick it · drag an end onto another road or off the map edge.</span>`}</div>` : ""}`;
 }
 function vgRender(keepView) {
@@ -686,7 +679,7 @@ function viewVillageGen(camp) {
   const seg = (k, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button class="${String(o[k]) === String(v) ? "on" : ""}" data-act="gvopt" data-k="${k}" data-v="${v}" aria-pressed="${String(o[k]) === String(v)}">${l}</button>`).join("")}</div>`;
   setTimeout(() => vgRender(false), 0);
   return `<section class="page genpage"><a href="#gen-${esc(camp)}" class="vback">← Generator</a>
-    <h1>🏡 Village</h1><p class="muted">Houses along the roads on their tofts and crofts, the church and manor, the mill on the water, open fields in strips, meadow, woods — and every building one you can walk into, floor by floor.</p>
+    <h1>🏡 Village</h1><p class="muted">Houses along the roads, a church and manor, a mill, strip fields, meadow and woods. Every building has a full interior.</p>
     <div class="genlayout"><div class="genopts">
       <label><span>Size</span>${seg("size", [["hamlet", "Hamlet"], ["village", "Village"], ["large", "Large"]])}</label>
       <label><span>Roads to the edge <small class="muted">1 makes a ring road</small></span>${seg("nroads", [["auto", "Any"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"]])}</label>

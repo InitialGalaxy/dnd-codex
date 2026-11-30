@@ -265,7 +265,7 @@ function genRoomsView(camp, back) {
       <p class="grmdesc">${esc(genRoomInfo(T.id, e)) || `<span class="muted">No description yet.</span>`}</p>
       <p class="small grmpcs">${pcs ? `<b>Furniture:</b> ${esc(pcs)}` : `<span class="muted">Not furnished in this example.</span>`}</p></div></article>`; };
   return `<section class="page"><a href="#gen-${esc(camp)}" class="vback">← Generator</a>
-    <h1>Rooms</h1><p class="muted">Every room the building generator makes, building by building: an example cut out of a real generated building, what it's for and what's in it. 🎲 shows another example; click a picture to see it bigger. Change what goes in a room in <a href="#gen-${esc(camp)}/furniture">Furniture</a>.</p>
+    <h1>Rooms</h1><p class="muted">Every room the generator makes, by building, with an example from a generated building. 🎲 shows another example; click a picture to enlarge it. To change what goes in a room, use <a href="#gen-${esc(camp)}/furniture">Furniture</a>.</p>
     ${GENR_GROUPS.map(([g, label]) => { const ts = types.filter(t => (t.group || "") === g); return ts.length ? `<div class="grmgroup"><span class="muted small">${label}</span><div class="gentags">${ts.map(t => `<button class="chip${t.id === T.id ? " on" : ""}" data-act="grmtype" data-v="${esc(t.id)}">${t.icon || ""} ${esc(t.name)}</button>`).join("")}</div></div>` : ""; }).join("")}
     <div class="gftools"><input type="search" id="grm-q" placeholder="Find a room in the ${esc(T.name.toLowerCase())}…" value="${esc(GENR.q)}" class="grow"></div>
     <p class="grmabout"><strong>${T.icon || ""} ${esc(T.name)}</strong> <span class="muted">${esc(T.blurb || "")}</span></p>

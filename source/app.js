@@ -796,15 +796,6 @@ function entryMatches(e, f, forcedType) {
   }
   return true;
 }
-function tagFilterHtml(f) {
-  const tagTree = slugs => slugs.map(s => {
-    const kids = children(s);
-    return `<li><button class="ttag${f.tags.has(s) ? " on" : ""}" data-act="ftag" data-v="${esc(s)}" aria-pressed="${f.tags.has(s)}">${esc(tagName(s))}<span>${tagCount(s)}</span></button>${kids.length ? `<ul>${tagTree(kids)}</ul>` : ""}</li>`;
-  }).join("");
-  const roots = allTagSlugs().filter(s => !tagParent(s) || !allTagSlugs().includes(tagParent(s)));
-  return `<div class="seg" role="group" aria-label="How tag filters combine"><button class="${f.mode !== "or" ? "on" : ""}" data-act="fmode" data-v="and" aria-pressed="${f.mode !== "or"}">Match all tags</button><button class="${f.mode === "or" ? "on" : ""}" data-act="fmode" data-v="or" aria-pressed="${f.mode === "or"}">Match any tag</button></div>
-      <p class="muted small seghint">${f.mode === "or" ? "Shows entries with at least one of the tags you pick." : "Shows only entries that have every tag you pick."}</p>${roots.length ? `<ul class="tree">${tagTree(roots)}</ul>` : `<p class="muted small">Tags you add to entries appear here.</p>`}`;
-}
 
 // Compact tag picker: search, selected tags pinned on top, tags grouped by family as chips.
 function tagPickerHtml(f, scopeType) {
@@ -1399,18 +1390,6 @@ function viewBook(id) {
       ${related.length ? `<h2 class="sect">Entries from this book <span class="muted small">${related.length}</span></h2><div class="cards">${related.map(([eid, e]) => entryCard(eid, e)).join("")}</div>` : ""}
     </article>
   </div>`;
-}
-function openBookEditor(id) {
-  const b = id ? S.books.get(id) : { title: "", status: "Planned", body: "" };
-  openModal(`<h2>${id ? "Edit book" : "New book"}</h2>
-    <form data-form="book" data-id="${esc(id || "")}">
-      <div class="frow"><label class="grow"><span>Title</span><input id="bk-title" type="text" required value="${esc(b.title)}"></label>
-      <label><span>Status</span><select id="bk-status">${BOOK_STATUS.map(st => `<option${st === b.status ? " selected" : ""}>${st}</option>`).join("")}</select></label></div>
-      <div class="field"><span class="flabel">Text</span><textarea id="bk-body" rows="20">${esc(b.body)}</textarea></div>
-      <label class="check"><input id="bk-hidden" type="checkbox"${b.hidden ? " checked" : ""}> Hide this book from players</label>
-      <p class="muted small">Headings build the contents list. Tables and stat blocks show as locked blocks; use the Markdown button to edit those.</p>
-      <div class="acts"><button class="btn" type="submit">Save book</button><button class="btn ghost" type="button" data-act="closemodal">Cancel</button>${id ? `<span class="spacer"></span><button class="btn danger small" type="button" data-act="delbook" data-v="${esc(id)}">Delete book</button>` : ""}</div>
-    </form>`, () => richify($("#bk-body"), { base: 1 }));
 }
 
 // ----- Images -----

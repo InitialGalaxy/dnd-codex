@@ -738,7 +738,7 @@ async function tnPlaceRun(camp, o) {
   await vSave("vttpages/" + pid, Object.assign(page, { camp, name: nm, order, folder: o.size === "city" ? "Cities" : "Towns", open: false, created: new Date().toISOString() }));
   for (let i = 0; i < 60 && !S.vttPages.has(pid); i++) await new Promise(res => setTimeout(res, 50));
   VTT.camp = camp; VTT.page = pid; if (location.hash === "#vtt-" + camp) render(); else location.hash = "vtt-" + camp;
-  toast(`${nm} is a new map in ${(S.vttCamps.get(camp) || {}).name || "the campaign"}: ${T.buildings.length} buildings. Each opens up as someone comes near it.`);
+  toast(`${nm} is a new map in ${(S.vttCamps.get(camp) || {}).name || "the campaign"}: ${T.buildings.length} buildings. Interiors load as tokens come near.`);
 }
 
 // A building's inside, as it goes on the map (everything the shell hasn't got), tagged with the building.
@@ -800,12 +800,12 @@ setInterval(() => { tnTick(); }, 900);
 function tnSideHtml(p, o) {
   if (!p || !p.town || !o || !o.bld) return ""; const b = p.town.bld.find(x => x.id === o.bld); if (!b) return ""; const live = (p.town.live || {})[b.id], pin = (p.town.pin || {})[b.id];
   const changed = live && tnFp(p, b.id) !== (p.town.fp || {})[b.id];
-  return `<div class="tnside"><h3>${esc(b.name)}</h3><p class="muted small">${live ? `Its inside is on the map${changed ? ", changed since it was built (so it stays)" : ""}.` : "Its inside comes onto the map when a token comes near it, built from its seed."}</p>
-    <div class="acts wrap">${live ? `<button class="btn ghost small" data-act="tnunload" data-b="${esc(b.id)}">Take the inside away${changed ? " (lose the changes)" : ""}</button>` : `<button class="btn small" data-act="tnload" data-b="${esc(b.id)}">Open it up now</button>`}
-    <label class="check small"><input type="checkbox" data-act="tnpin" data-b="${esc(b.id)}"${pin ? " checked" : ""}> Keep it open</label></div></div>`; }
+  return `<div class="tnside"><h3>${esc(b.name)}</h3><p class="muted small">${live ? `Interior loaded${changed ? " and changed, so it stays" : ""}.` : "The interior loads when a token comes near."}</p>
+    <div class="acts wrap">${live ? `<button class="btn ghost small" data-act="tnunload" data-b="${esc(b.id)}">Unload interior${changed ? " (discards changes)" : ""}</button>` : `<button class="btn small" data-act="tnload" data-b="${esc(b.id)}">Load interior</button>`}
+    <label class="check small"><input type="checkbox" data-act="tnpin" data-b="${esc(b.id)}"${pin ? " checked" : ""}> Keep loaded</label></div></div>`; }
 document.addEventListener("click", async ev => {
   const el = ev.target.closest && ev.target.closest("[data-act^=tn]"); if (!el || typeof vCanEdit !== "function" || !vCanEdit()) return; const a = el.dataset.act, cur = vPageNow(); if (!cur || !cur.p || !cur.p.town) return;
-  if (a === "tnload") { TN.want.add(cur.id + ":" + el.dataset.b); toast("Opening it up…"); tnTick(); return; }
+  if (a === "tnload") { TN.want.add(cur.id + ":" + el.dataset.b); toast("Loading the interior…"); tnTick(); return; }
   if (a === "tnunload") { await tnUnload(cur.id, [el.dataset.b], true); vRefresh(); return; }
   if (a === "tnpin") { const pin = Object.assign({}, cur.p.town.pin); if (el.checked) pin[el.dataset.b] = 1; else delete pin[el.dataset.b]; await vPatch("vttpages/" + cur.id, { town: Object.assign({}, cur.p.town, { pin }) }); if (el.checked) { TN.want.add(cur.id + ":" + el.dataset.b); tnTick(); } return; }
 });

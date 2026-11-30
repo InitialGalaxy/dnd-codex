@@ -160,7 +160,7 @@ function viewGenCustom(camp) {
   if (!gedLevel(GED.lv)) GED.lv = 0;
   const o = GEN.o;
   return `<section class="page genpage">${o.mapPid ? `<a href="#vtt-${esc(camp)}" class="vback">← Back to the table</a>` : `<a href="#gen-${esc(camp)}/building" class="vback">← Buildings</a>`}
-    <h1>✏️ ${o.mapPid ? "Editing " + esc(o.name || "the map") : "Custom building"}</h1><p class="muted">Draw the rooms on the grid, then the doors, windows and stairs. The furniture fills itself in, and every piece stays reachable.${o.mapPid ? " Save to the map when you're done: tokens stay where they are." : ""}</p>
+    <h1>✏️ ${o.mapPid ? "Editing " + esc(o.name || "the map") : "Custom building"}</h1><p class="muted">Draw rooms on the grid, then add doors, windows and stairs. Furniture is placed automatically.${o.mapPid ? " Save to update the map; tokens stay where they are." : ""}</p>
     <div class="genlayout gedlayout"><div class="genopts" id="ged-side">${gedSideHtml()}</div>
     <div class="gedmain"><div id="ged-floors" class="gedfloors">${gedFloorsHtml()}</div><div id="ged-canvas"></div><div id="ged-checks"></div></div></div>
     <h2 class="sect">Every floor</h2><div class="genpreview" id="genpreview">${genPreviewHtml(o)}</div></section>`;

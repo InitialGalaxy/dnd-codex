@@ -941,8 +941,8 @@ const genfPreview = a => { const W = a.w + 1, H = a.h + 1;
 function genFurnView(camp, back) {
   const lib = genFurnLib(), st = genFurnStore(), cats = [...new Set(lib.map(a => a.cat))], shown = lib.filter(a => !GENF.cat || a.cat === GENF.cat), hidden = GEN_FURN.filter(a => (st.hidden || []).includes(a.id));
   return `<section class="page"><a href="#gen-${esc(camp)}" class="vback">← Generator</a>
-    <h1>Furniture</h1><p class="muted">The pieces the building generator furnishes rooms with. Each sits on the grid: its back to the top of its picture, its front (where you use it) to the bottom. Change which rooms a piece goes in and how many, remove ones you don't like, or add your own picture.</p>
-    <div class="gftools"><button class="btn" data-act="gfxadd">＋ Add your own piece</button>
+    <h1>Furniture</h1><p class="muted">The pieces the generator places in rooms. Choose which rooms each piece goes in and how many, remove pieces, or add your own. A piece's picture faces down: its back at the top, its front at the bottom.</p>
+    <div class="gftools"><button class="btn" data-act="gfxadd">+ Add your own piece</button>
       <div class="gentags">${["", ...cats].map(c => `<button class="chip${GENF.cat === c ? " on" : ""}" data-act="gfxcat" data-v="${esc(c)}">${c ? esc(c) : "All"}</button>`).join("")}</div></div>
     <div class="gfgrid">${shown.map(a => `<article class="gfcard">${genfPreview(a)}<div class="gfbody"><strong>${esc(a.name)}</strong>
       <span class="muted small">${a.w} × ${a.h} square${a.w * a.h > 1 ? "s" : ""} · ${esc(GEN_FURN_PLACES[a.place] || a.place)}${a.builtin ? "" : " · yours"}</span>
