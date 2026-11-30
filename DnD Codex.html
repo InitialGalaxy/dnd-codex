@@ -2900,7 +2900,7 @@ function srvGhInner() {
     <p class="small">Last sync: <strong>${esc(ago(g.lastSync))}</strong>${g.busy ? " · syncing…" : ""}${g.note && !g.lastError ? ` <span class="muted">(${esc(g.note)})</span>` : ""}</p>
     ${g.lastError ? `<p class="small" style="color:var(--bad)">Last try didn't work: ${esc(g.lastError)}</p>` : ""}
     <label class="small" style="display:inline-flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="ghmaps" ${g.syncMaps ? "checked" : ""}> Sync map pictures too</label>
-    <p class="muted small" style="margin:2px 0 8px">Off: maps' pictures stay on this computer, so syncing is much quicker. Players still see them, but the phone version and other computers show those maps without their pictures.</p>
+    <p class="muted small" style="margin:2px 0 8px">Off: map pictures made on this computer stay here, so syncing is much quicker (ones made on your phone still come down). Players still see them. On the phone, a map made here shows without its pictures until you ✏️ Edit map and save it there, which redraws them.</p>
     <div class="row"><button class="btn" data-act="ghsync">Sync now</button>${host ? `<button class="btn ghost small" data-act="ghoff">Turn off</button>` : ""}</div>
     <p class="muted small">Syncs when the codex starts, a minute after changes (at most every 5 minutes during a game), and when you close it. Edits made elsewhere are combined entry by entry; if the same entry was changed in both places, the more recent edit is kept, and a copy of the library from before is saved in backups.</p></div>`;
   return `<div class="gmpin ghsync"><p><strong>Sync with GitHub</strong> <span class="muted small">Off</span></p>

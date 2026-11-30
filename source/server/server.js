@@ -399,8 +399,8 @@ async function ghSyncOnce(why, retry) {
   // Pictures: fetch ones only GitHub has, send ones only this computer has.
   fs.mkdirSync(path.join(IMG, "maps"), { recursive: true });
   const localImgs = new Set(imgList()), gone = new Set(conf.imgGone || []);
-  // Map pictures (images/maps/) stay on this computer unless "Sync map pictures" is on: they're most of the pictures, and
-  // players get them from this computer anyway.
+  // Map pictures (images/maps/) made here stay on this computer unless "Sync map pictures" is on: they're most of the
+  // pictures, and players get them from this computer anyway. Ones made on another device (the phone) still come down.
   const withMaps = !!g.syncMaps, skipMap = n => !withMaps && n.startsWith("maps/");
   // (GitHub's limits: about 5,000 requests an hour, and only so many saves a minute. Pictures go a few at a time, saved
   // to GitHub every 50, so nothing is lost if a limit is hit; whatever's left goes on the next try, when GitHub allows.)
@@ -408,7 +408,7 @@ async function ghSyncOnce(why, retry) {
   let got = 0, getLeft = 0;
   for (const [pth, sha] of files) {
     if (!pth.startsWith("images/")) continue;
-    const name = pth.slice(7); if (localImgs.has(name) || !IMG_NAME.test(name) || skipMap(name)) continue;
+    const name = pth.slice(7); if (localImgs.has(name) || !IMG_NAME.test(name)) continue; // (map pictures made on another device do come down: there are few)
     // (Moved into maps/ here: the old copy on GitHub isn't needed.)
     if (!name.includes("/") && localImgs.has("maps/" + name)) continue;
     if (gone.has(name)) continue; // (tidied away here: taken off GitHub below, not fetched back)
