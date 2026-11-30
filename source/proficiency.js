@@ -63,8 +63,13 @@ function profParse(kind, text, opts) {
 }
 function profList(c, kind) { const v = (c.profs || {})[kind]; return Array.isArray(v) ? v.filter(Boolean) : profParse(kind, v); }
 // true/false: proficient or not. null: no weapons listed at all, so old blank sheets keep their to-hit bonus. Armour with nothing listed is not proficient.
+// (with what features give: mechanics.js proficiencies, as names, "simple weapons" or "light armour")
+function profFromMech(c, kind) {
+  if (typeof mechProfs !== "function") return []; const k = kind === "weapons" ? "weapon" : kind === "tools" ? "tool" : kind;
+  return mechProfs(c, k).map(v => { const m = v.match(/^(light|medium|heavy) armou?r$/); if (m) return "arm:" + m[1]; const w = v.match(/^(simple|martial) weapons?$/); if (w) return "cat:" + w[1][0].toUpperCase() + w[1].slice(1) + " weapon"; return /^shields?$/.test(v) ? "cat:Shield" : v; });
+}
 function profHas(c, kind, e) {
-  const list = profList(c, kind); if (!list.length) return kind === "armour" ? false : null;
+  const list = profList(c, kind).concat(profFromMech(c, kind)); if (!list.length) return kind === "armour" ? false : null;
   const it = e.item || {}, cat = profNorm(it.category), weight = kind === "armour" ? armourWeight(e) : "";
   const names = new Set([it.base, e.title].filter(Boolean).flatMap(x => [profNorm(x), profSing(x)]));
   return list.some(v => {

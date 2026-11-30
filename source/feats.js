@@ -25,7 +25,8 @@ function featFields(e) {
     </div>
     <label class="check"><input type="checkbox" id="ft-rep"${f.repeatable ? " checked" : ""}> Can be taken more than once</label>
     <div class="field"><span class="flabel">Lore <small class="muted">optional flavour, shown in italics</small></span><textarea id="ft-lore" rows="3" placeholder="Where the technique comes from, who teaches it…">${esc(f.lore || "")}</textarea></div>
-    <div class="field"><span class="flabel">Features</span><div id="ftsections" class="sbsections">${featDraft(e)}</div></div>`;
+    <div class="field"><span class="flabel">Features</span><div id="ftsections" class="sbsections">${featDraft(e)}</div></div>
+    <div id="ft-mech">${mechEditorHtml(f.mech)}</div>`;
 }
 // The feat's text as a list of features (a name and what it does); text with no name stays as an unnamed paragraph.
 // SRD feats write their parts as **Name.** (bold) rather than ***Name.***; those keep their style when saved.
@@ -42,6 +43,7 @@ function readFeatFields() {
   const out = { kind: v("ft-kind") || "General", prereq: v("ft-prereq"), src: v("ft-src") };
   if (v("ft-lore")) out.lore = v("ft-lore");
   if (($("#ft-rep") || {}).checked) out.repeatable = true;
+  const m = readMechEditor($("#ft-mech .mxbox")); if (m && m.length) out.mech = m; else if ($("#ft-mech .mxbox[data-had]")) out.mech = [];
   return out;
 }
 // Reads a pasted feat: name, "Prerequisite: …", "Origin Feat (Prerequisite: …)" style lines, "Repeatable", and the text.

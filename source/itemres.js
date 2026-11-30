@@ -11,8 +11,9 @@ const resIsCounter = r => !!r && r.style === "counter";
 const resResetText = r => { const rs = (r && r.reset) || "long"; if (resIsCounter(r)) return rs === "none" ? "doesn't reset" : `back to 0 on a ${/short/.test(rs) ? "short" : "long"} rest`; return ({ long: "refills on a long rest", short: "refills on a short rest", "long-empty": "empties on a long rest", "short-empty": "empties on a short rest", none: "doesn't reset" })[rs] || ""; };
 const resColor = c => /^#[0-9a-f]{3,8}$/i.test(String(c || "")) ? c : RES_DEFAULT_COLOR;
 // The top of a line: a number, or the character's proficiency bonus (amt: "pb").
-const resMax = (r, c) => r && r.amt === "pb" ? (c ? cPB(c) : 0) : Math.max(0, Math.min(999, Number(r && r.max) || 0));
-const resValid = r => !!(r && r.name && (resIsCounter(r) || r.amt === "pb" || Number(r.max) > 0));
+// (or, for a feature's resource, its formula: r.mf, in the class r.mcls; mechanics.js)
+const resMax = (r, c) => r && r.mf ? (c ? Math.max(0, Math.min(999, mechVal(r.mf, { c, cls: r.mcls || "" }) || 0)) : 0) : r && r.amt === "pb" ? (c ? cPB(c) : 0) : Math.max(0, Math.min(999, Number(r && r.max) || 0));
+const resValid = r => !!(r && r.name && (resIsCounter(r) || r.mf || r.amt === "pb" || Number(r.max) > 0));
 // A sheet resource: how many are left, and setting it.
 function charResHave(c, r) { return resIsCounter(r) ? Math.max(0, Number(r.count) || 0) : Math.max(0, resMax(r, c) - (Number(r.used) || 0)); }
 function charResSet(x, r, v) { if (resIsCounter(r)) r.count = Math.max(0, Math.round(v)); else { const m = resMax(r, x); r.used = m - Math.max(0, Math.min(m, v)); } }
@@ -111,10 +112,17 @@ function charResRest(x, long) {
 // Where on a bar was tapped, as a whole number of max.
 function barValue(el, ev, max) { const b = el.getBoundingClientRect(), f = b.width ? (ev.clientX - b.left) / b.width : 0; return Math.max(0, Math.min(max, Math.round(f * max))); }
 
+const sheetResetText = r => r.reset === "none" ? "doesn't reset" : resIsCounter(r) ? `back to 0 on a ${r.reset === "short" ? "short" : "long"} rest` : r.reset === "short" ? "short rest" : "long rest";
 // The Resources section: sliders first (spell points, slider resources, slider item lines), then a line, then boxes and counters.
 function resourcesSectionHtml(c, id, E, P) {
   const res = c.resources || [], items = equippedResItems(c);
-  if (E) return `<div class="reslist">${res.map((r, k) => { const ctr = resIsCounter(r), pb = r.amt === "pb"; return `<div class="resrow">
+  if (E) return `<div class="reslist">${res.map((r, k) => { const ctr = resIsCounter(r), pb = r.amt === "pb";
+    // A feature's resource: its name, amount and rest come from the feature (its mechanics); only how it looks is set here.
+    if (r.auto) return `<div class="resrow"><div class="frow tight"><div class="grow"><strong>${esc(r.name)}</strong><div class="muted small">From ${esc(r.from || "a feature")} · ${resMax(r, c)} (${esc(r.mf)}) · ${esc(sheetResetText(r))}</div></div>
+        <label><span>Shown as</span><select class="cf" data-cf="resources.${k}.style">${RES_STYLES.filter(([v]) => v !== "counter").map(([v, l]) => `<option value="${v}"${(r.style || "box") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label><span>Colour</span><input type="color" class="cf" data-cf="resources.${k}.color" value="${esc(resColor(r.color))}"></label>
+        ${r.style !== "slider" ? `<label class="check small"><input type="checkbox" class="cf" data-cf="resources.${k}.bubble"${r.bubble ? " checked" : ""}> Bubbles on the token</label>` : ""}</div></div>`;
+    return `<div class="resrow">
       <div class="frow tight"><label class="grow"><span>Name</span>${cField(`resources.${k}.name`, r.name)}</label>
         ${ctr ? "" : `<label><span>Amount</span><span class="ir-amt"><select class="cf" data-cf="resources.${k}.amt" aria-label="Amount is"><option value=""${pb ? "" : " selected"}>Number</option><option value="pb"${pb ? " selected" : ""}>Prof. bonus</option></select>${pb ? `<span class="muted small pbnow">${cPB(c)}</span>` : cField(`resources.${k}.max`, r.max, { num: 1, cls: "mini", label: "How many" })}</span></label>`}
         <label><span>Shown as</span><select class="cf" data-cf="resources.${k}.style">${RES_STYLES.map(([v, l]) => `<option value="${v}"${(r.style || "box") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -126,7 +134,7 @@ function resourcesSectionHtml(c, id, E, P) {
       ${items.length ? `<p class="muted small">Resource lines from equipped items (${items.map(i => esc(i.name)).join(", ")}) are set up on the item itself.</p>` : ""}`;
   const sliders = [], boxes = [], dis = P ? "" : " disabled";
   const sp = typeof spBarHtml === "function" ? spBarHtml(c, id) : ""; if (sp) sliders.push(sp);
-  const sheetReset = r => r.reset === "none" ? (resIsCounter(r) ? "doesn't reset" : "doesn't reset") : resIsCounter(r) ? `back to 0 on a ${r.reset === "short" ? "short" : "long"} rest` : r.reset === "short" ? "short rest" : "long rest";
+  const sheetReset = sheetResetText;
   const add = (r, have, label, sub, acts) => {
     const m = resMax(r, c);
     if (resIsCounter(r)) boxes.push(`<div class="resrow"><div class="resname"><strong>${label}</strong><span class="muted small">${sub}</span></div>${resCounterHtml(have, r.color, "", P ? acts.adj : "")}</div>`);
@@ -136,14 +144,14 @@ function resourcesSectionHtml(c, id, E, P) {
   res.forEach((r, k) => {
     if (!r || (!r.name && !resValid(r))) return;
     const pbNote = r.amt === "pb" ? " · = proficiency bonus" : "";
-    add(r, charResHave(c, r), esc(r.name), `${sheetReset(r)}${pbNote}${r.note ? " · " + esc(r.note) : ""}`, { adj: `data-act="cresadj" data-k="${k}" data-id="${esc(id)}" data-v`, bar: `data-act="cresbar" data-k="${k}" data-id="${esc(id)}"`, pip: `data-act="cres" data-k="${k}" data-id="${esc(id)}"` });
+    add(r, charResHave(c, r), esc(r.name), `${r.auto ? esc(r.from) + " · " : ""}${sheetReset(r)}${pbNote}${r.note ? " · " + esc(r.note) : ""}`, { adj: `data-act="cresadj" data-k="${k}" data-id="${esc(id)}" data-v`, bar: `data-act="cresbar" data-k="${k}" data-id="${esc(id)}"`, pip: `data-act="cres" data-k="${k}" data-id="${esc(id)}"` });
   });
   items.forEach(it => it.lines.forEach((r, k) => {
     if (!resValid(r)) return;
     const from = it.id ? `<a href="#entry-${esc(it.id)}">${esc(it.name)}</a>` : esc(it.name), a = `data-ref="${esc(it.ref)}" data-k="${k}" data-id="${esc(id)}"`;
     add(r, itemResHave(c, it.ref, k, r), esc(r.name), `${from} · ${esc(resResetText(r))}${r.amt === "pb" ? " · = proficiency bonus" : ""}`, { adj: `data-act="ciresadj" ${a} data-v`, bar: `data-act="ciresbar" ${a}`, pip: `data-act="cires" ${a}` });
   }));
-  if (!sliders.length && !boxes.length) return `<p class="muted small">No limited-use features. Add them in Edit sheet (Rage, Second Wind, ki…), or give an equipped item resource lines.</p>`;
+  if (!sliders.length && !boxes.length) return `<p class="muted small">No limited-use features. Features with a resource in their mechanics add theirs here; you can also add one in Edit sheet, or give an equipped item resource lines.</p>`;
   return `${sliders.length ? `<div class="resliders">${sliders.join("")}</div>` : ""}${sliders.length && boxes.length ? `<hr class="resdiv">` : ""}${boxes.length ? `<div class="reslist">${boxes.join("")}</div>` : ""}`;
 }
 // Sheet actions for resources (pips, sliders, counters, item lines). Returns true when handled.

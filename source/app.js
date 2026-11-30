@@ -12,6 +12,7 @@ const TYPES = [
   { id: "spell", label: "Spell", plural: "Spells", subject: true },
   { id: "subclass", label: "Subclass", plural: "Subclasses", subject: true },
   { id: "race", label: "Race", plural: "Races", subject: true },
+  { id: "background", label: "Background", plural: "Backgrounds", subject: true },
   { id: "class", label: "Class", plural: "Classes", subject: true },
   { id: "feat", label: "Feat", plural: "Feats", subject: true },
   { id: "partset", label: "Part set", plural: "Part sets", subject: true }
@@ -1004,6 +1005,7 @@ function viewEntry(id) {
       : e.type === "spell" ? spellCardHtml(spellFromEntry(id, e), "", true)
       : e.type === "subclass" ? subclassHtml(id, e, true)
       : e.type === "race" ? raceHtml(id, e, true)
+      : e.type === "background" ? bgHtml(id, e, true)
       : e.type === "class" ? classHtml(id, e, true)
       : e.type === "feat" ? featHtml(id, e, true)
       : e.type === "partset" ? partsetHtml(id, e)
@@ -1493,6 +1495,8 @@ async function maybeMigrate() {
   if (!S.imports.bookLib && S.loaded.books && (S.imports.srdFeatsRaces || MIG_DONE.srdFeatsRaces)) { await migrateBookLib(); return; }
   if (!S.imports.classLevelSplit && S.loaded.chars && (S.imports.noActionImages || MIG_DONE.noActionImages)) { await migrateClassLevel(); return; }
   if (!S.imports.featOpts && (S.imports.classEntries || MIG_DONE.classEntries)) { await migrateFeatOpts(); return; }
+  if (!S.imports.mech && (S.imports.featOpts || MIG_DONE.featOpts)) { await migrateMechanics(); return; }
+  if (!S.imports.bg && (S.imports.mech || MIG_DONE.mech)) { await migrateBackgrounds(); return; }
   if (S.imports.imageLinks) return;
   migrating = true;
   try {
@@ -1701,6 +1705,9 @@ function openEditor(id, preset, embedMode) {
       </fieldset>
       <fieldset class="typefields" data-for="race"${e.type === "race" ? "" : " hidden"}><legend>Racial traits</legend>
         ${raceFields(e)}
+      </fieldset>
+      <fieldset class="typefields" data-for="background"${e.type === "background" ? "" : " hidden"}><legend>Background</legend>
+        ${bgFields(e)}
       </fieldset>
       <fieldset class="typefields" data-for="feat"${e.type === "feat" ? "" : " hidden"}><legend>Feat</legend>
         ${featFields(e)}
@@ -2134,6 +2141,7 @@ async function saveEntry(form) {
   if (type === "spell") doc.spell = readSpellFields(); else delete doc.spell;
   if (type === "subclass") doc.subclass = readSubclassFields(); else delete doc.subclass;
   if (type === "race") doc.race = readRaceFields(); else delete doc.race;
+  if (type === "background") doc.bg = readBgFields(); else delete doc.bg;
   if (type === "feat") { doc.feat = readFeatFields(); syncSections("ft"); doc.body = serializeFeatures(DRAFT.ft); } else delete doc.feat;
   if (type === "class") doc.cls = readClassFields(); else delete doc.cls;
   if (type === "creature") { const loot = readLootFields(); if (loot.length) doc.loot = loot; else delete doc.loot; const ls = ($("#loot-size") || {}).value; if (ls) doc.lootSize = ls; else delete doc.lootSize; const ssr = readSsFields(id ? S.entries.get(id) : null); if (ssr) doc.shapeshift = ssr; else delete doc.shapeshift; if (creatureSize(doc) === "Gargantuan" && $("#loot-garg")) doc.lootGarg = Number($("#loot-garg").value); else delete doc.lootGarg; }

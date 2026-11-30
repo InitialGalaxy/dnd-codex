@@ -402,7 +402,7 @@ function weaponAttack(c, e) {
   const ranged = /ranged/i.test(it.category || "") || props.includes("ammunition") || (props.includes("range") && !props.includes("thrown"));
   const ab = props.includes("finesse") ? (dex > str ? "dex" : "str") : ranged ? "dex" : "str";
   const mod = cMod(c, ab), bonus = magicBonus(e), prof = weaponProficient(c, e);
-  const hit = mod + (prof ? cPB(c) : 0) + bonus, dm = mod + bonus;
+  const hit = mod + (prof ? cPB(c) : 0) + bonus + mechSum(c, "attack") + mechSum(c, ranged ? "attack.ranged" : "attack.melee"), dm = mod + bonus + (ranged ? 0 : mechSum(c, "damage.melee"));
   const dmg = d => d ? `${d}${dm ? (dm > 0 ? "+" : "−") + Math.abs(dm) : ""}` : "";
   const vers = (it.props || []).find(p => p.id === "versatile" && p.param);
   const more = damageParts(st).slice(1).map(p => p.damage + (p.dtype ? " " + p.dtype : "")).join(" + ");
@@ -410,24 +410,10 @@ function weaponAttack(c, e) {
     props: (it.props || []).filter(p => p.id !== "versatile").map(propLabel).join(", ") };
 }
 // ---------- Armour class ----------
-// Unarmoured options come from features: Unarmoured Defence (Con, or Wis for a monk: no shield),
-// Draconic Resilience (13 + Dex), or any feature that says "13 + your Dexterity modifier" style AC.
+// Unarmoured options: 10 + Dex, and any feature with an Armour class formula in its mechanics.
 function acUnarmoured(c) {
-  const dex = cMod(c, "dex"), opts = [{ v: 10 + dex, label: `10 + Dex ${signed(dex)}`, shield: true }];
-  for (const f of (typeof charFeatList === "function" ? charFeatList(c) : c.features || [])) {
-    const name = String(f.name || ""), txt = name + " " + (f.note || "") + " " + (f.desc || "");
-    if (/unarmou?red defen[cs]e/i.test(name)) {
-      const wis = /wisdom/i.test(txt) || (/monk/i.test(txt + " " + (c.classes || "")) && !/constitution/i.test(txt));
-      const ab = wis ? "wis" : "con", m = cMod(c, ab);
-      opts.push({ v: 10 + dex + m, label: `${esc(name)}: 10 + Dex ${signed(dex)} + ${wis ? "Wis" : "Con"} ${signed(m)}`, shield: !wis });
-    } else if (/draconic resilience/i.test(name)) opts.push({ v: 13 + dex, label: `${esc(name)}: 13 + Dex ${signed(dex)}`, shield: true });
-    else if (/natural armou?r|armou?red (shell|casing)|integrated protection/i.test(name)) {
-      const m = String(f.desc || "").match(/(\d{2})\s*\+\s*your Dexterity/i), flat = String(f.desc || "").match(/AC (?:of|is|equals?|equal to) (\d{2})\b/i);
-      if (m) opts.push({ v: Number(m[1]) + dex, label: `${esc(name)}: ${m[1]} + Dex ${signed(dex)}`, shield: true });
-      else if (flat) opts.push({ v: Number(flat[1]), label: `${esc(name)}: ${flat[1]}`, shield: true });
-    }
-  }
-  return opts;
+  const dex = cMod(c, "dex");
+  return [{ v: 10 + dex, label: `10 + Dex ${signed(dex)}`, shield: true }, ...mechAcOptions(c)]; // (features' AC formulas: mechanics.js)
 }
 function acCalc(c) {
   const inv = invOf(c), occ = ["ar", ...eqKeysOf(c)].filter(k => inv.slots[k]).map(k => ({ k, r: invResolve(inv.slots[k].ref, inv.slots[k].name) }));
@@ -446,6 +432,7 @@ function acCalc(c) {
     total = best.v; parts.push(best.label);
   }
   shields.forEach(o => { const v = parseInt(((o.r.e.item || {}).stats || {}).ac, 10) || 2, mb = magicBonus(o.r.e); total += v + mb; parts.push(`${esc(o.r.name)} +${v + mb}${warn(o.r.e)}`); });
+  const fx = mechSum(c, "ac") + (body ? mechSum(c, "ac.armoured") : 0); if (fx) { total += fx; parts.push(`features ${signed(fx)}`); }
   return { total, parts, body, shields };
 }
 // The AC the sheet shows: what was typed, or worked out from what is worn when the box is blank.

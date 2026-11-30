@@ -20,7 +20,7 @@ function casterOf(c) {
   const max = String(k.spOverride || "").trim() ? Number(k.spOverride) || 0 : SP_TABLE[cl] || 0;
   const maxLvl = String(k.maxOverride || "").trim() ? Number(k.maxOverride) || 0 : mc ? mc.maxLvl : maxSpellLevel(kind, lvl);
   const used = Math.min(max, Math.max(0, Number(k.used) || 0));
-  return { kind, casterLevel: cl, ability: ab, mod, dc: 8 + pb + mod, atk: pb + mod, max, left: max - used, maxLvl, high: k.high || {} };
+  return { kind, casterLevel: cl, ability: ab, mod, dc: 8 + pb + mod + mechSum(c, "spelldc"), atk: pb + mod + mechSum(c, "spellattack"), max, left: max - used, maxLvl, high: k.high || {} };
 }
 function spBarHtml(c, id, big) {
   const k = casterOf(c); if (!k) return "";

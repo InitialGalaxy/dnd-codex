@@ -1734,7 +1734,7 @@ function vTokSideHtml(id, t) {
   let body = "";
   if (c) {
     const cid = t.ref.slice(2), P = canPlay(), eq = equippedParts(c, cid), xa = attacksPerAction(c);
-    body = `<div class="vschips"><span><b>AC</b>${esc(cAC(c))}</span><span><b>Speed</b>${esc(c.speed || "—")}</span><span><b>Init</b>${esc(cInit(c))}</span><span><b>Prof</b>${signed(cPB(c))}</span></div>
+    body = `<div class="vschips"><span><b>AC</b>${esc(cAC(c))}</span><span><b>Speed</b>${esc(cSpeed(c))}</span><span><b>Init</b>${esc(cInit(c))}</span><span><b>Prof</b>${signed(cPB(c))}</span></div>
       <div class="vsabil">${ABILS.map(([a, l]) => `<div><span>${esc(l.slice(0, 3))}</span><strong>${signed(cMod(c, a))}</strong><small>${cScore(c, a)}</small></div>`).join("")}</div>
       ${eq.rows.length || (c.attacks || []).length ? `<h3 class="fgh">Attacks${xa.n > 1 ? ` <small class="muted">×${xa.n} per Attack action</small>` : ""}</h3><table class="atktab vsatk"><tbody>${eq.rows.join("")}${(c.attacks || []).map(a => `<tr><td>${esc(a.name)}</td><td class="num">${esc(a.bonus || "")}</td><td>${esc(a.damage || "")} ${esc(a.type || "")}</td><td></td></tr>`).join("")}</tbody></table>` : ""}
       <h3 class="fgh">Resources</h3>${resourcesSectionHtml(c, cid, false, P)}
@@ -2534,7 +2534,7 @@ function vDvText(text) { const m = String(text || "").match(/darkvision[\s\S]{0,
 function vDarkvisionAuto(t) {
   const ref = t.ref || "";
   try {
-    if (ref.startsWith("c:")) { const c = S.chars.get(ref.slice(2)); if (!c) return 0; const n = vDvText(JSON.stringify([typeof charFeatList === "function" ? charFeatList(c) : c.features, c.senses, c.race, c.notes, c.traits])); if (n) return n; const r = VDV_RACES.find(([re]) => re.test(c.race || "")); return r ? r[1] : 0; }
+    if (ref.startsWith("c:")) { const c = S.chars.get(ref.slice(2)); if (!c) return 0; const mdv = typeof mechMax === "function" ? mechMax(c, "darkvision") : 0; if (mdv) return mdv; const n = vDvText(JSON.stringify([typeof charFeatList === "function" ? charFeatList(c) : c.features, c.senses, c.race, c.notes, c.traits])); if (n) return n; const r = VDV_RACES.find(([re]) => re.test(c.race || "")); return r ? r[1] : 0; }
     if (ref.startsWith("s:")) { const sm = vSummonOf(ref); return sm ? vDvText(JSON.stringify(smView(sm).sb || {})) : 0; }
     if (ref.startsWith("e:")) { const e = S.entries.get(t.form || ref.slice(2)) || S.entries.get(ref.slice(2)); return e ? vDvText(JSON.stringify(e.statblock || {}) + " " + (e.body || "").slice(0, 3000)) : 0; }
   } catch (e) {}

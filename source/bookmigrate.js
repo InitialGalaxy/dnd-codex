@@ -352,3 +352,27 @@ async function migrateTemplateParts() {
   } catch (err) { console.warn("Template parts failed", err); }
   finally { migrating = false; setTimeout(maybeMigrate, 800); }
 }
+// One-time: the rules' mechanics (mechanics.js MECH_DEFAULTS) written into the library's own class features (and their
+// choices), SRD race traits and SRD feats, so they can be seen and changed in the editor. Anything with mechanics
+// already is left as it is.
+async function migrateMechanics() {
+  if (migrating || MIG_DONE.mech) return;
+  migrating = true; MIG_DONE.mech = true;
+  try {
+    const now = new Date().toISOString(); let n = 0;
+    const optMech = o => Array.isArray(o.mech) || !MECH_DEFAULTS["opt:" + featKey(o.n)] ? o : (n++, Object.assign({}, o, { mech: MECH_DEFAULTS["opt:" + featKey(o.n)] }));
+    for (const [id, e] of [...S.entries]) {
+      const doc = JSON.parse(JSON.stringify(e)); let hit = 0;
+      const fix = (list, key) => (list || []).map(f => { let g = f; const d = MECH_DEFAULTS[key(f.n)]; if (!Array.isArray(f.mech) && d) { g = Object.assign({}, g, { mech: d }); hit++; n++; }
+        if (Array.isArray(g.opts)) { const was = n; g = Object.assign({}, g, { opts: g.opts.map(optMech) }); if (n > was) hit++; } return g; });
+      if (e.type === "class" && e.cls) doc.cls.features = fix(e.cls.features, nm => "class:" + featKey(e.title) + "|" + featKey(nm));
+      else if (e.type === "subclass" && e.subclass) doc.subclass.features = fix(e.subclass.features, nm => "class:" + featKey(e.subclass.cls) + "|" + featKey(nm));
+      else if (e.type === "race" && e.race && e.srd) doc.race.traits = fix(e.race.traits, nm => "race:" + featKey(nm));
+      else if (e.type === "feat" && e.feat && /SRD/i.test(e.feat.src || "") && !Array.isArray(e.feat.mech) && MECH_DEFAULTS["feat:" + featKey(e.title)]) { doc.feat.mech = MECH_DEFAULTS["feat:" + featKey(e.title)]; hit++; n++; }
+      if (!hit) continue; doc.updated = now;
+      await S.db.doc("entries/" + id).set(doc); S.entries.set(id, doc);
+    }
+    await S.db.doc("settings/imports").set(Object.assign({}, S.imports, { mech: now }));
+    if (n) toast(`Added mechanics to ${n} feature${n === 1 ? "" : "s"} from the rules (Unarmored Defense, Rage, Ki and the like). See them in each class's editor.`);
+  } catch (e) { console.warn(e); } finally { migrating = false; }
+}

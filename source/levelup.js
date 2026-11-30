@@ -13,8 +13,8 @@ function asiDeltas(c) {
   return d;
 }
 function cScore(c, a) {
-  const base = Number((c.abilities || {})[a]) || 10, add = asiDeltas(c)[a] || 0;
-  return add ? Math.max(base, Math.min(20, base + add)) : base;
+  const base = Number((c.abilities || {})[a]) || 10, add = asiDeltas(c)[a] || 0, s = add ? Math.max(base, Math.min(20, base + add)) : base;
+  return typeof mechAbility === "function" ? mechAbility(c, a, s) : s; // (and what features add, like Primal Champion)
 }
 function asiText(p) {
   if (!p || !p.type) return "Not chosen";

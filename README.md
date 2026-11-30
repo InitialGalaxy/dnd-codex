@@ -123,7 +123,7 @@ phone-version files are build output copied from `source/`; change them there.
 | App shell | `shell.html` (layout and styles), `app.js` (routing, library pages, settings), `widgets.js`, `richtext.js`, `localfs.js` (local folder, web version and GitHub sync) |
 | Library | `classes.js`, `feats.js`, `homebrew.js`, `sbform.js`, `loot.js`, `partset.js`, `importbar.js`, `docmd.js`, `mapparser.js` (Azgaar import) |
 | Books | `bookedit.js`, `bookside.js`, `booklib.js`, `bookmigrate.js`, `handout.js`, `srd_books.js` |
-| Characters | `characters.js`, `quickchar.js`, `multiclass.js`, `levelup.js`, `inventory.js`, `itemres.js`, `proficiency.js`, `summons.js`, `shapeshift.js`, `spells.js`, `spellbook.js`, `aoe.js`, `encounters.js` |
+| Characters | `characters.js`, `mechanics.js` (what features do to the numbers), `backgrounds.js` (backgrounds, race and background pickers, the level-up bar), `quickchar.js`, `multiclass.js`, `levelup.js`, `inventory.js`, `itemres.js`, `proficiency.js`, `summons.js`, `shapeshift.js`, `spells.js`, `spellbook.js`, `aoe.js`, `encounters.js` |
 | Tabletop | `vtt.js` (maps, tokens, walls, lighting, turn order), `travel.js` (travel maps), `vehicles.js`, `ships.js`, `campaigns.js` |
 | Generators | `gen.js` (buildings), `builder.js` (custom buildings and map editing), `furniture.js`, `rooms.js`, `village.js`, `town.js` (towns and cities), `live.js` (drawing live maps) |
 | Rules data | `srd_*.js`, `phb_subclasses.js`, `gen_room_catalog.js` (SRD 5.1 content is CC-BY-4.0) |

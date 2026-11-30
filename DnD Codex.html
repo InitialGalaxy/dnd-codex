@@ -2115,6 +2115,16 @@ button.vtname.vtsel:hover { color: var(--brass); }
 .vsize button { min-width: 48px; } .vhpbox .vhpn { width: 5em !important; }
 
 .vtt { position: relative; }
+.mxbox { margin: 6px 0; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; } .mxbox > summary { cursor: pointer; font: 600 .85rem var(--ui); padding: 4px 0; }
+.mxrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); } .mxrow input[type=text] { flex: 1 1 140px; min-width: 100px; } .mxrow select { max-width: 220px; }
+.mx-kind { font: 600 .78rem var(--ui); color: var(--muted); min-width: 90px; } .mx-out { flex-basis: 100%; } .mx-out.bad { color: #e07a6a; } .mx-f { font-family: ui-monospace, Menlo, Consolas, monospace; }
+.mxadd { display: flex; gap: 10px; align-items: center; padding: 6px 0; } .mxadd .linkbtn { white-space: nowrap; } .mxadd select { flex: 1; } table.mxhelp { width: 100%; border-collapse: collapse; margin-bottom: 10px; } table.mxhelp td { padding: 4px 8px; border-top: 1px solid var(--line); vertical-align: top; } table.mxhelp td:first-child { white-space: nowrap; }
+.mxhelpov { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.mxhelpbox { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; max-width: 760px; width: 100%; max-height: 90vh; overflow: auto; padding: 18px 22px; } .mxhelphead { display: flex; justify-content: space-between; align-items: center; }
+.todobar { display: flex; align-items: center; gap: 10px; width: 100%; margin: 8px 0 12px; padding: 8px 14px; border: 1px solid var(--brass); border-radius: 10px; background: color-mix(in srgb, var(--brass) 10%, transparent); color: var(--text); font: .9rem var(--ui); text-align: left; cursor: pointer; }
+.todobar:hover { background: color-mix(in srgb, var(--brass) 18%, transparent); } .todoic { color: var(--brass); font-weight: 700; } .todotxt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .todogo { color: var(--brass); font-weight: 600; white-space: nowrap; }
+.ludlg.sheet h2 { margin-top: 0; } .ludlg [hidden] { display: none !important; } .lusec { border-top: 1px solid var(--line); padding: 10px 0; } .lusec h3 { margin: 0 0 8px; font-size: 1rem; } .lufeat { margin: 8px 0; }
+.save.auto { box-shadow: inset 0 0 0 1px var(--brass); }
 .vpsec { font: 600 .78rem var(--ui); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 2px; border-top: 1px solid var(--line); padding-top: 10px; } .vpsdanger { margin-top: 14px; }
 .vcurpage { font: .9rem var(--ui); color: var(--muted); } .vcurpage strong { color: var(--text); }
 .vkbadge { font-size:.78rem; padding:1px 7px; border:1px solid var(--line); border-radius:999px; margin-right:4px; white-space:nowrap; }
@@ -3606,12 +3616,15 @@ const CS = { edit: false, tab: "play", view: "sheet", timers: {}, amt: "" };
 const signed = n => (n >= 0 ? "+" : "−") + Math.abs(n);
 function cMod(c, a) { return Math.floor((cScore(c, a) - 10) / 2); }
 function cPB(c) { const o = String(c.pbOverride || "").trim(); if (o) return parseInt(o, 10) || 0; const l = Number(c.level) || 1; return 2 + Math.floor((Math.max(1, l) - 1) / 4); }
-function cSave(c, a) { return cMod(c, a) + ((c.saves || {})[a] ? cPB(c) : 0); }
-function cSkill(c, k) { const sk = SKILLS.find(s => s[0] === k); return cMod(c, sk[2]) + cPB(c) * (Number((c.skills || {})[k]) || 0); }
-function cInit(c) { const o = String(c.initOverride || "").trim(); return o ? o.replace(/^(\d)/, "+$1") : signed(cMod(c, "dex")); }
+// (Saves, skills and initiative take in what the character's features do: mechanics.js.)
+const cSaveProf = (c, a) => !!(c.saves || {})[a] || mechHasProf(c, "save", a);
+function cSave(c, a) { return cMod(c, a) + (cSaveProf(c, a) ? cPB(c) : 0) + mechSum(c, "saves"); }
+const cSkillLv = (c, k) => { const sk = SKILLS.find(s => s[0] === k); return Math.max(Number((c.skills || {})[k]) || 0, sk ? mechSkillLv(c, k, sk[1].toLowerCase()) : 0); };
+function cSkill(c, k) { const sk = SKILLS.find(s => s[0] === k), lv = cSkillLv(c, k); return cMod(c, sk[2]) + cPB(c) * lv + (lv ? 0 : mechSum(c, "checks.unproficient")); }
+function cInit(c) { const o = String(c.initOverride || "").trim(); return o ? o.replace(/^(\d)/, "+$1") : signed(cMod(c, "dex") + mechSum(c, "init")); }
 function blankCharacter(name) {
   const now = new Date().toISOString();
-  return { name: name || "New character", player: "", race: "", classes: "", level: 1, background: "", alignment: "", xp: "", ac: "10", speed: "30ft", initOverride: "", pbOverride: "", inspiration: false,
+  return { name: name || "New character", player: "", race: "", classes: "", level: 1, background: "", alignment: "", xp: "", ac: "10", speed: "", initOverride: "", pbOverride: "", inspiration: false,
     hp: { max: 10, cur: 10, temp: 0 }, hd: { die: "1d8", total: 1, used: 0 }, death: { s: 0, f: 0 },
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, saves: {}, skills: {}, attacks: [], combatNotes: "", resources: [], features: [],
     profs: { armour: [], weapons: [], tools: [], languages: "" }, equipment: "", money: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
@@ -3629,6 +3642,7 @@ function charChange(id, mutate, rerender) {
   if (moved) setTimeout(() => toast(`${moved} item${moved === 1 ? "" : "s"} from a storage item went back to the pack.`));
   S.chars.set(id, c);
   if (rerender !== false) render();
+  if (typeof luRefresh === "function") setTimeout(() => luRefresh(id), 0); // (the level-up dialog, if it's open)
   clearTimeout(CS.timers[id]);
   CS.timers[id] = setTimeout(async () => { await safeWrite(() => S.db.doc("characters/" + id).set(S.chars.get(id))); delete CS.timers[id]; }, 600);
 }
@@ -3684,6 +3698,8 @@ function viewCharacter(id) {
   const c = S.chars.get(id);
   if (!c) return S.loaded.chars ? `<div class="empty">That character no longer exists. <a href="#characters">Back to characters</a></div>` : loadingOr(false);
   const E = CS.edit && canPlay(), P = canPlay();
+  // A feature's resources follow the library (a class edited since): brought up to date on the sheet when it's opened.
+  if (P && typeof mechSyncRes === "function") { const cp = JSON.parse(JSON.stringify(c)); if (mechSyncRes(cp)) setTimeout(() => charChange(id, x => mechSyncRes(x)), 0); }
   const pb = cPB(c), hp = c.hp || {}, hd = c.hd || {}, death = c.death || {};
   const sec = (tab, cls, title, body, extra) => `<section class="csec ${cls || ""}" data-tab="${tab}"><h2 class="csh">${title}${extra || ""}</h2>${body}</section>`;
   const val = (path, v, o) => (E ? cField(path, v, o) : `<span class="cv">${esc(v == null || v === "" ? "—" : v)}</span>`);
@@ -3693,19 +3709,19 @@ function viewCharacter(id) {
         ${E && S.assets ? `<button class="btn ghost small" data-act="charimg" data-id="${esc(id)}">${c.image ? "Change" : "Add picture"}</button><button class="btn ghost small" data-act="chartok" data-id="${esc(id)}" title="The picture used on the tabletop">${c.token ? "Change token" : "Add token picture"}</button>${c.token ? `<img class="ctokprev" src="${esc(c.token)}" alt="Token">` : ""}` : ""}</div>
       <div class="cident">
         ${E ? `<div class="frow"><label class="grow"><span>Name</span>${cField("name", c.name)}</label><label><span>Player</span>${cField("player", c.player)}</label></div>
-          <div class="frow"><label><span>Race</span>${cField("race", c.race)}</label></div>${classPickHtml(c)}<div class="frow">
-          <div class="frow"><label><span>Background</span>${cField("background", c.background)}</label><label><span>Alignment</span>${cField("alignment", c.alignment)}</label><label><span>XP</span>${cField("xp", c.xp)}</label></div>
+          <div class="frow">${racePickHtml(c, id)}</div>${classPickHtml(c)}<div class="frow">
+          <div class="frow">${bgPickHtml(c, id)}<label><span>Alignment</span>${cField("alignment", c.alignment)}</label><label><span>XP</span>${cField("xp", c.xp)}</label></div>
           ${casterEditHtml(c)}`
         : `<h1>${esc(c.name)}</h1><p class="csub">${esc(charSub(c)) || "—"}${c.alignment ? ` · ${esc(c.alignment)}` : ""}</p>${c.player ? `<p class="muted small">Played by ${esc(c.player)}</p>` : ""}${charRidingHtml(id)}`}
       </div>
-      <div class="cacts">${P ? `<button class="btn ghost" data-act="crest" data-v="short" data-id="${esc(id)}">Short rest</button><button class="btn ghost" data-act="crest" data-v="long" data-id="${esc(id)}">Long rest</button><button class="btn${E ? "" : " ghost"}" data-act="cedit">${E ? "Done editing" : "Edit sheet"}</button>` : ""}${!READONLY ? `<button class="btn ghost hidebtn${c.hidden ? " on" : ""}" data-act="togglecharhide" data-id="${esc(id)}" aria-pressed="${!!c.hidden}" title="${c.hidden ? "Players can't see this character" : "Players can see this character"}">${c.hidden ? "👁 Hidden from players" : "Hide from players"}</button>` : ""}</div>
+      <div class="cacts">${P ? `${!E && (Number(c.level) || 1) < 20 && charClasses(c).length ? `<button class="btn ghost" data-act="ludlg" data-id="${esc(id)}" title="Add a level, and make any choices still open">⬆ Level up</button>` : ""}<button class="btn ghost" data-act="crest" data-v="short" data-id="${esc(id)}">Short rest</button><button class="btn ghost" data-act="crest" data-v="long" data-id="${esc(id)}">Long rest</button><button class="btn${E ? "" : " ghost"}" data-act="cedit">${E ? "Done editing" : "Edit sheet"}</button>` : ""}${!READONLY ? `<button class="btn ghost hidebtn${c.hidden ? " on" : ""}" data-act="togglecharhide" data-id="${esc(id)}" aria-pressed="${!!c.hidden}" title="${c.hidden ? "Players can't see this character" : "Players can see this character"}">${c.hidden ? "👁 Hidden from players" : "Hide from players"}</button>` : ""}</div>
     </header>`;
 
   const vit = (label, inner, sub) => `<div class="vit"><span class="vl">${label}</span><strong>${inner}</strong>${sub ? `<span class="vs">${sub}</span>` : ""}</div>`;
   const vitals = `<div class="vitals">
       ${vit("Armour Class", E ? cField("ac", c.ac, { cls: "mid", ph: String(acCalc(c).total) }) : esc(cAC(c)), E ? "blank = auto" : String(c.ac == null ? "" : c.ac).trim() ? "" : "auto")}
       ${vit("Initiative", E ? cField("initOverride", c.initOverride, { cls: "mid", ph: cInit(Object.assign({}, c, { initOverride: "" })) }) : esc(cInit(c)), E ? "blank = Dex" : "")}
-      ${vit("Speed", E ? cField("speed", c.speed, { cls: "mid" }) : esc(c.speed || "—"))}
+      ${vit("Speed", E ? cField("speed", c.speed, { cls: "mid", ph: cSpeed(Object.assign({}, c, { speed: "" })) }) : esc(cSpeed(c)))}
       ${vit("Proficiency", E ? cField("pbOverride", c.pbOverride, { cls: "mid", ph: signed(2 + Math.floor((Math.max(1, Number(c.level) || 1) - 1) / 4)) }) : signed(pb), E ? "blank = by level" : "")}
       ${vit("Passive Perception", 10 + cSkill(c, "perception"))}
       <button class="vit insp${c.inspiration ? " on" : ""}" data-act="cinsp" data-id="${esc(id)}"${P ? "" : " disabled"} aria-pressed="${!!c.inspiration}"><span class="vl">Inspiration</span><strong>${c.inspiration ? "★" : "☆"}</strong></button>
@@ -3745,9 +3761,9 @@ function viewCharacter(id) {
   const abil = sec("stats", "cabil", "Abilities", `<div class="abilgrid">${ABILS.map(([a, label]) => `<div class="abox">
         <span class="al">${label}</span><strong>${signed(cMod(c, a))}</strong>
         ${E ? cField("abilities." + a, (c.abilities || {})[a], { num: 1, cls: "score", label: label + " score" }) : `<span class="score">${cScore(c, a)}</span>`}${asiDeltas(c)[a] ? `<span class="vs">${E ? `base, +${asiDeltas(c)[a]} from level-ups = ${cScore(c, a)}` : `+${asiDeltas(c)[a]} from level-ups`}</span>` : ""}
-        <button class="save${(c.saves || {})[a] ? " on" : ""}" data-act="csave" data-v="${a}" data-id="${esc(id)}"${E ? "" : " disabled"} aria-pressed="${!!(c.saves || {})[a]}" title="${E ? "Tap to toggle saving throw proficiency" : ""}"><i></i>Save ${signed(cSave(c, a))}</button>
+        <button class="save${cSaveProf(c, a) ? " on" : ""}${!(c.saves || {})[a] && cSaveProf(c, a) ? " auto" : ""}" data-act="csave" data-v="${a}" data-id="${esc(id)}"${E && !(!(c.saves || {})[a] && cSaveProf(c, a)) ? "" : " disabled"} aria-pressed="${cSaveProf(c, a)}" title="${!(c.saves || {})[a] && cSaveProf(c, a) ? "From a feature" : E ? "Tap to toggle saving throw proficiency" : ""}"><i></i>Save ${signed(cSave(c, a))}</button>
       </div>`).join("")}</div>`);
-  const skills = sec("stats", "cskills", "Skills", `<ul class="skilllist">${SKILLS.map(([k, label, ab]) => { const lv = Number((c.skills || {})[k]) || 0; return `<li class="lv${lv}">
+  const skills = sec("stats", "cskills", "Skills", `<ul class="skilllist">${SKILLS.map(([k, label, ab]) => { const lv = cSkillLv(c, k); return `<li class="lv${lv}">
       <button class="prof" data-act="cskill" data-v="${k}" data-id="${esc(id)}"${E ? "" : " disabled"} aria-label="${label}: ${["not proficient", "proficient", "expertise"][lv]}" title="${E ? "Tap: none → proficient → expertise" : ["", "Proficient", "Expertise"][lv]}"></button>
       <span class="sk">${label} <small>${ab.toUpperCase()}</small></span><strong>${signed(cSkill(c, k))}</strong></li>`; }).join("")}</ul>
       ${E ? `<p class="muted small">Tap the circles to cycle: none, proficient, expertise.</p>` : ""}`);
@@ -3765,7 +3781,8 @@ function viewCharacter(id) {
       : `<div class="fitem plain">${lv ? `<span class="flv" title="Level ${lv}">${lv}</span>` : ""}<strong>${esc(f.name)}</strong>${f.note ? ` <span class="muted">${esc(f.note)}</span>` : ""}</div>`) + featPicksHtml(c, f, P)).join("")}</div>`).join("") : `<p class="muted small">No features yet.</p>`));
 
   const pr = c.profs || {};
-  const profs = sec("features", "cprof", "Proficiencies &amp; languages", profSectionHtml(c, E));
+  const fromFeat = typeof mechOf === "function" ? MECH_PROFS.map(([k, l]) => { const v = mechProfs(c, k); return v.length ? `${l}${/s$/.test(l) ? "" : "s"}: ${v.map(x => x.replace(/\b\w/g, m => m.toUpperCase())).join(", ")}` : ""; }).filter(Boolean) : [];
+  const profs = sec("features", "cprof", "Proficiencies &amp; languages", profSectionHtml(c, E) + (fromFeat.length ? `<p class="muted small">From features · ${esc(fromFeat.join(" · "))}</p>` : ""));
 
 
   const nt = c.notes || {}, ap = c.appearance || {};
@@ -3778,6 +3795,7 @@ function viewCharacter(id) {
   return `<article class="sheet${E ? " editing" : ""}" data-tab="${CS.tab}" data-id="${esc(id)}">
     <div class="crumbs"><a href="#characters">← Characters</a></div>
     ${head}
+    ${P && !E ? todoBarHtml(c, id) : ""}
     <div class="cview seg kindseg" role="group" aria-label="Sheet, inventory or summons">${[["sheet", "Sheet"], ["inv", "Inventory"], ["sum", "Summons"]].map(([k, l]) => `<button class="${CS.view === k ? "on" : ""}" data-act="cview" data-v="${k}" aria-pressed="${CS.view === k}">${l}${k === "inv" ? ` <span>${Object.keys(invOf(c).slots).length}</span>` : k === "sum" && smList(c).length ? ` <span>${smList(c).length}</span>` : ""}</button>`).join("")}</div>
     ${CS.view === "inv" ? invViewHtml(c, id) : CS.view === "sum" ? summonsViewHtml(c, id) : `<nav class="ctabs" aria-label="Sheet sections">${[...CHAR_TABS, ...(casterOf(c) ? [["spells", "Spells"]] : [])].map(([k, l]) => `<button class="${CS.tab === k ? "on" : ""}" data-act="ctab" data-v="${k}" aria-pressed="${CS.tab === k}">${l}</button>`).join("")}</nav>
     <div class="cgrid">
@@ -4339,7 +4357,7 @@ function weaponAttack(c, e) {
   const ranged = /ranged/i.test(it.category || "") || props.includes("ammunition") || (props.includes("range") && !props.includes("thrown"));
   const ab = props.includes("finesse") ? (dex > str ? "dex" : "str") : ranged ? "dex" : "str";
   const mod = cMod(c, ab), bonus = magicBonus(e), prof = weaponProficient(c, e);
-  const hit = mod + (prof ? cPB(c) : 0) + bonus, dm = mod + bonus;
+  const hit = mod + (prof ? cPB(c) : 0) + bonus + mechSum(c, "attack") + mechSum(c, ranged ? "attack.ranged" : "attack.melee"), dm = mod + bonus + (ranged ? 0 : mechSum(c, "damage.melee"));
   const dmg = d => d ? `${d}${dm ? (dm > 0 ? "+" : "−") + Math.abs(dm) : ""}` : "";
   const vers = (it.props || []).find(p => p.id === "versatile" && p.param);
   const more = damageParts(st).slice(1).map(p => p.damage + (p.dtype ? " " + p.dtype : "")).join(" + ");
@@ -4347,24 +4365,10 @@ function weaponAttack(c, e) {
     props: (it.props || []).filter(p => p.id !== "versatile").map(propLabel).join(", ") };
 }
 // ---------- Armour class ----------
-// Unarmoured options come from features: Unarmoured Defence (Con, or Wis for a monk: no shield),
-// Draconic Resilience (13 + Dex), or any feature that says "13 + your Dexterity modifier" style AC.
+// Unarmoured options: 10 + Dex, and any feature with an Armour class formula in its mechanics.
 function acUnarmoured(c) {
-  const dex = cMod(c, "dex"), opts = [{ v: 10 + dex, label: `10 + Dex ${signed(dex)}`, shield: true }];
-  for (const f of (typeof charFeatList === "function" ? charFeatList(c) : c.features || [])) {
-    const name = String(f.name || ""), txt = name + " " + (f.note || "") + " " + (f.desc || "");
-    if (/unarmou?red defen[cs]e/i.test(name)) {
-      const wis = /wisdom/i.test(txt) || (/monk/i.test(txt + " " + (c.classes || "")) && !/constitution/i.test(txt));
-      const ab = wis ? "wis" : "con", m = cMod(c, ab);
-      opts.push({ v: 10 + dex + m, label: `${esc(name)}: 10 + Dex ${signed(dex)} + ${wis ? "Wis" : "Con"} ${signed(m)}`, shield: !wis });
-    } else if (/draconic resilience/i.test(name)) opts.push({ v: 13 + dex, label: `${esc(name)}: 13 + Dex ${signed(dex)}`, shield: true });
-    else if (/natural armou?r|armou?red (shell|casing)|integrated protection/i.test(name)) {
-      const m = String(f.desc || "").match(/(\d{2})\s*\+\s*your Dexterity/i), flat = String(f.desc || "").match(/AC (?:of|is|equals?|equal to) (\d{2})\b/i);
-      if (m) opts.push({ v: Number(m[1]) + dex, label: `${esc(name)}: ${m[1]} + Dex ${signed(dex)}`, shield: true });
-      else if (flat) opts.push({ v: Number(flat[1]), label: `${esc(name)}: ${flat[1]}`, shield: true });
-    }
-  }
-  return opts;
+  const dex = cMod(c, "dex");
+  return [{ v: 10 + dex, label: `10 + Dex ${signed(dex)}`, shield: true }, ...mechAcOptions(c)]; // (features' AC formulas: mechanics.js)
 }
 function acCalc(c) {
   const inv = invOf(c), occ = ["ar", ...eqKeysOf(c)].filter(k => inv.slots[k]).map(k => ({ k, r: invResolve(inv.slots[k].ref, inv.slots[k].name) }));
@@ -4383,6 +4387,7 @@ function acCalc(c) {
     total = best.v; parts.push(best.label);
   }
   shields.forEach(o => { const v = parseInt(((o.r.e.item || {}).stats || {}).ac, 10) || 2, mb = magicBonus(o.r.e); total += v + mb; parts.push(`${esc(o.r.name)} +${v + mb}${warn(o.r.e)}`); });
+  const fx = mechSum(c, "ac") + (body ? mechSum(c, "ac.armoured") : 0); if (fx) { total += fx; parts.push(`features ${signed(fx)}`); }
   return { total, parts, body, shields };
 }
 // The AC the sheet shows: what was typed, or worked out from what is worn when the box is blank.
@@ -4521,8 +4526,13 @@ function profParse(kind, text, opts) {
 }
 function profList(c, kind) { const v = (c.profs || {})[kind]; return Array.isArray(v) ? v.filter(Boolean) : profParse(kind, v); }
 // true/false: proficient or not. null: no weapons listed at all, so old blank sheets keep their to-hit bonus. Armour with nothing listed is not proficient.
+// (with what features give: mechanics.js proficiencies, as names, "simple weapons" or "light armour")
+function profFromMech(c, kind) {
+  if (typeof mechProfs !== "function") return []; const k = kind === "weapons" ? "weapon" : kind === "tools" ? "tool" : kind;
+  return mechProfs(c, k).map(v => { const m = v.match(/^(light|medium|heavy) armou?r$/); if (m) return "arm:" + m[1]; const w = v.match(/^(simple|martial) weapons?$/); if (w) return "cat:" + w[1][0].toUpperCase() + w[1].slice(1) + " weapon"; return /^shields?$/.test(v) ? "cat:Shield" : v; });
+}
 function profHas(c, kind, e) {
-  const list = profList(c, kind); if (!list.length) return kind === "armour" ? false : null;
+  const list = profList(c, kind).concat(profFromMech(c, kind)); if (!list.length) return kind === "armour" ? false : null;
   const it = e.item || {}, cat = profNorm(it.category), weight = kind === "armour" ? armourWeight(e) : "";
   const names = new Set([it.base, e.title].filter(Boolean).flatMap(x => [profNorm(x), profSing(x)]));
   return list.some(v => {
@@ -4565,8 +4575,9 @@ const resIsCounter = r => !!r && r.style === "counter";
 const resResetText = r => { const rs = (r && r.reset) || "long"; if (resIsCounter(r)) return rs === "none" ? "doesn't reset" : `back to 0 on a ${/short/.test(rs) ? "short" : "long"} rest`; return ({ long: "refills on a long rest", short: "refills on a short rest", "long-empty": "empties on a long rest", "short-empty": "empties on a short rest", none: "doesn't reset" })[rs] || ""; };
 const resColor = c => /^#[0-9a-f]{3,8}$/i.test(String(c || "")) ? c : RES_DEFAULT_COLOR;
 // The top of a line: a number, or the character's proficiency bonus (amt: "pb").
-const resMax = (r, c) => r && r.amt === "pb" ? (c ? cPB(c) : 0) : Math.max(0, Math.min(999, Number(r && r.max) || 0));
-const resValid = r => !!(r && r.name && (resIsCounter(r) || r.amt === "pb" || Number(r.max) > 0));
+// (or, for a feature's resource, its formula: r.mf, in the class r.mcls; mechanics.js)
+const resMax = (r, c) => r && r.mf ? (c ? Math.max(0, Math.min(999, mechVal(r.mf, { c, cls: r.mcls || "" }) || 0)) : 0) : r && r.amt === "pb" ? (c ? cPB(c) : 0) : Math.max(0, Math.min(999, Number(r && r.max) || 0));
+const resValid = r => !!(r && r.name && (resIsCounter(r) || r.mf || r.amt === "pb" || Number(r.max) > 0));
 // A sheet resource: how many are left, and setting it.
 function charResHave(c, r) { return resIsCounter(r) ? Math.max(0, Number(r.count) || 0) : Math.max(0, resMax(r, c) - (Number(r.used) || 0)); }
 function charResSet(x, r, v) { if (resIsCounter(r)) r.count = Math.max(0, Math.round(v)); else { const m = resMax(r, x); r.used = m - Math.max(0, Math.min(m, v)); } }
@@ -4665,10 +4676,17 @@ function charResRest(x, long) {
 // Where on a bar was tapped, as a whole number of max.
 function barValue(el, ev, max) { const b = el.getBoundingClientRect(), f = b.width ? (ev.clientX - b.left) / b.width : 0; return Math.max(0, Math.min(max, Math.round(f * max))); }
 
+const sheetResetText = r => r.reset === "none" ? "doesn't reset" : resIsCounter(r) ? `back to 0 on a ${r.reset === "short" ? "short" : "long"} rest` : r.reset === "short" ? "short rest" : "long rest";
 // The Resources section: sliders first (spell points, slider resources, slider item lines), then a line, then boxes and counters.
 function resourcesSectionHtml(c, id, E, P) {
   const res = c.resources || [], items = equippedResItems(c);
-  if (E) return `<div class="reslist">${res.map((r, k) => { const ctr = resIsCounter(r), pb = r.amt === "pb"; return `<div class="resrow">
+  if (E) return `<div class="reslist">${res.map((r, k) => { const ctr = resIsCounter(r), pb = r.amt === "pb";
+    // A feature's resource: its name, amount and rest come from the feature (its mechanics); only how it looks is set here.
+    if (r.auto) return `<div class="resrow"><div class="frow tight"><div class="grow"><strong>${esc(r.name)}</strong><div class="muted small">From ${esc(r.from || "a feature")} · ${resMax(r, c)} (${esc(r.mf)}) · ${esc(sheetResetText(r))}</div></div>
+        <label><span>Shown as</span><select class="cf" data-cf="resources.${k}.style">${RES_STYLES.filter(([v]) => v !== "counter").map(([v, l]) => `<option value="${v}"${(r.style || "box") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label><span>Colour</span><input type="color" class="cf" data-cf="resources.${k}.color" value="${esc(resColor(r.color))}"></label>
+        ${r.style !== "slider" ? `<label class="check small"><input type="checkbox" class="cf" data-cf="resources.${k}.bubble"${r.bubble ? " checked" : ""}> Bubbles on the token</label>` : ""}</div></div>`;
+    return `<div class="resrow">
       <div class="frow tight"><label class="grow"><span>Name</span>${cField(`resources.${k}.name`, r.name)}</label>
         ${ctr ? "" : `<label><span>Amount</span><span class="ir-amt"><select class="cf" data-cf="resources.${k}.amt" aria-label="Amount is"><option value=""${pb ? "" : " selected"}>Number</option><option value="pb"${pb ? " selected" : ""}>Prof. bonus</option></select>${pb ? `<span class="muted small pbnow">${cPB(c)}</span>` : cField(`resources.${k}.max`, r.max, { num: 1, cls: "mini", label: "How many" })}</span></label>`}
         <label><span>Shown as</span><select class="cf" data-cf="resources.${k}.style">${RES_STYLES.map(([v, l]) => `<option value="${v}"${(r.style || "box") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -4680,7 +4698,7 @@ function resourcesSectionHtml(c, id, E, P) {
       ${items.length ? `<p class="muted small">Resource lines from equipped items (${items.map(i => esc(i.name)).join(", ")}) are set up on the item itself.</p>` : ""}`;
   const sliders = [], boxes = [], dis = P ? "" : " disabled";
   const sp = typeof spBarHtml === "function" ? spBarHtml(c, id) : ""; if (sp) sliders.push(sp);
-  const sheetReset = r => r.reset === "none" ? (resIsCounter(r) ? "doesn't reset" : "doesn't reset") : resIsCounter(r) ? `back to 0 on a ${r.reset === "short" ? "short" : "long"} rest` : r.reset === "short" ? "short rest" : "long rest";
+  const sheetReset = sheetResetText;
   const add = (r, have, label, sub, acts) => {
     const m = resMax(r, c);
     if (resIsCounter(r)) boxes.push(`<div class="resrow"><div class="resname"><strong>${label}</strong><span class="muted small">${sub}</span></div>${resCounterHtml(have, r.color, "", P ? acts.adj : "")}</div>`);
@@ -4690,14 +4708,14 @@ function resourcesSectionHtml(c, id, E, P) {
   res.forEach((r, k) => {
     if (!r || (!r.name && !resValid(r))) return;
     const pbNote = r.amt === "pb" ? " · = proficiency bonus" : "";
-    add(r, charResHave(c, r), esc(r.name), `${sheetReset(r)}${pbNote}${r.note ? " · " + esc(r.note) : ""}`, { adj: `data-act="cresadj" data-k="${k}" data-id="${esc(id)}" data-v`, bar: `data-act="cresbar" data-k="${k}" data-id="${esc(id)}"`, pip: `data-act="cres" data-k="${k}" data-id="${esc(id)}"` });
+    add(r, charResHave(c, r), esc(r.name), `${r.auto ? esc(r.from) + " · " : ""}${sheetReset(r)}${pbNote}${r.note ? " · " + esc(r.note) : ""}`, { adj: `data-act="cresadj" data-k="${k}" data-id="${esc(id)}" data-v`, bar: `data-act="cresbar" data-k="${k}" data-id="${esc(id)}"`, pip: `data-act="cres" data-k="${k}" data-id="${esc(id)}"` });
   });
   items.forEach(it => it.lines.forEach((r, k) => {
     if (!resValid(r)) return;
     const from = it.id ? `<a href="#entry-${esc(it.id)}">${esc(it.name)}</a>` : esc(it.name), a = `data-ref="${esc(it.ref)}" data-k="${k}" data-id="${esc(id)}"`;
     add(r, itemResHave(c, it.ref, k, r), esc(r.name), `${from} · ${esc(resResetText(r))}${r.amt === "pb" ? " · = proficiency bonus" : ""}`, { adj: `data-act="ciresadj" ${a} data-v`, bar: `data-act="ciresbar" ${a}`, pip: `data-act="cires" ${a}` });
   }));
-  if (!sliders.length && !boxes.length) return `<p class="muted small">No limited-use features. Add them in Edit sheet (Rage, Second Wind, ki…), or give an equipped item resource lines.</p>`;
+  if (!sliders.length && !boxes.length) return `<p class="muted small">No limited-use features. Features with a resource in their mechanics add theirs here; you can also add one in Edit sheet, or give an equipped item resource lines.</p>`;
   return `${sliders.length ? `<div class="resliders">${sliders.join("")}</div>` : ""}${sliders.length && boxes.length ? `<hr class="resdiv">` : ""}${boxes.length ? `<div class="reslist">${boxes.join("")}</div>` : ""}`;
 }
 // Sheet actions for resources (pips, sliders, counters, item lines). Returns true when handled.
@@ -5521,7 +5539,7 @@ function casterOf(c) {
   const max = String(k.spOverride || "").trim() ? Number(k.spOverride) || 0 : SP_TABLE[cl] || 0;
   const maxLvl = String(k.maxOverride || "").trim() ? Number(k.maxOverride) || 0 : mc ? mc.maxLvl : maxSpellLevel(kind, lvl);
   const used = Math.min(max, Math.max(0, Number(k.used) || 0));
-  return { kind, casterLevel: cl, ability: ab, mod, dc: 8 + pb + mod, atk: pb + mod, max, left: max - used, maxLvl, high: k.high || {} };
+  return { kind, casterLevel: cl, ability: ab, mod, dc: 8 + pb + mod + mechSum(c, "spelldc"), atk: pb + mod + mechSum(c, "spellattack"), max, left: max - used, maxLvl, high: k.high || {} };
 }
 function spBarHtml(c, id, big) {
   const k = casterOf(c); if (!k) return "";
@@ -5607,8 +5625,8 @@ function asiDeltas(c) {
   return d;
 }
 function cScore(c, a) {
-  const base = Number((c.abilities || {})[a]) || 10, add = asiDeltas(c)[a] || 0;
-  return add ? Math.max(base, Math.min(20, base + add)) : base;
+  const base = Number((c.abilities || {})[a]) || 10, add = asiDeltas(c)[a] || 0, s = add ? Math.max(base, Math.min(20, base + add)) : base;
+  return typeof mechAbility === "function" ? mechAbility(c, a, s) : s; // (and what features add, like Primal Champion)
 }
 function asiText(p) {
   if (!p || !p.type) return "Not chosen";
@@ -5714,10 +5732,11 @@ function hpAutoMax(c) {
   const con = cMod(c, "con"), bonus = Number(c.hpBonus) || 0; let t = 0;
   L.forEach((x, i) => { const die = hpDie(x.name), rolls = x.rolls || {};
     for (let lv = 1; lv <= (Number(x.level) || 1); lv++) { const r = i === 0 && lv === 1 ? die : Math.min(die, Math.max(1, Number(rolls[lv]) || hpAvg(die))); t += Math.max(1, r + con) + bonus; } });
-  return t;
+  return t + (typeof mechSum === "function" ? mechSum(c, "hp") : 0); // (features: Dwarven Toughness, Draconic Resilience…)
 }
 // Run on every change to a sheet (from charChange).
 function charDerive(c) {
+  if (typeof mechSyncRes === "function") try { mechSyncRes(c); } catch (e) { console.warn(e); } // (features' resources onto the sheet)
   if (Array.isArray(c.classList) && c.classList.length) {
     c.classList = c.classList.map(x => Object.assign({}, x, { level: Math.max(1, Math.min(20, Math.round(Number(x.level) || 1))) }));
     c.level = c.classList.reduce((a, x) => a + x.level, 0);
@@ -5813,7 +5832,7 @@ function withOpts(f, cls, lvl) { let o = f; if (!(Array.isArray(f.opts) && f.opt
 function fillAllClassFeatures(c, withSub) {
   return charClasses(c).flatMap((x, i) => { const hb = i === 0 ? charSubclassEntry(c) : subEntryOf(x.name, x.subclass, x.subclassRef), d = classFeats(x.name);
     const srdSub = !hb && d && (i === 0 ? c.subclass : x.subclass) && (i === 0 ? c.subclass : x.subclass) === d.subs[0];
-    const own = hb && withSub ? subclassFeatures(hb[1], x.level).map(f => Object.assign({ n: f.n, lv: Number(f.lv) || 1, d: f.d || "", sub: hb[1].title }, Array.isArray(f.opts) && f.opts.length ? { opts: f.opts, pick: f.pick, pickLv: f.pickLv } : {})) : [];
+    const own = hb && withSub ? subclassFeatures(hb[1], x.level).map(f => Object.assign({ n: f.n, lv: Number(f.lv) || 1, d: f.d || "", sub: hb[1].title }, Array.isArray(f.opts) && f.opts.length ? { opts: f.opts, pick: f.pick, pickLv: f.pickLv } : {}, Array.isArray(f.mech) ? { mech: f.mech } : {})) : [];
     return [...srdClassFeatures(x.name, x.level, withSub && srdSub), ...own].map(f => withOpts(Object.assign({}, f, { cls: x.name }), x.name, x.level)); });
 }
 // ---------- Features from the books, automatically ----------
@@ -5825,11 +5844,12 @@ function autoFeatures(c) {
   const out = [];
   try {
     const multi = charMulti(c);
-    if (charClasses(c).length) fillAllClassFeatures(c, true).forEach(f => out.push(Object.assign({ name: f.n, source: "Class", note: (f.sub ? f.sub + " · " : "") + (multi ? f.cls + " " : "") + "level " + f.lv, desc: f.d || "", auto: 1 }, f.opts ? { opts: f.opts, pick: f.pick, optNote: f.optNote } : {})));
+    if (charClasses(c).length) fillAllClassFeatures(c, true).forEach(f => out.push(Object.assign({ name: f.n, source: "Class", note: (f.sub ? f.sub + " · " : "") + (multi ? f.cls + " " : "") + "level " + f.lv, desc: f.d || "", auto: 1, cls: f.cls }, f.opts ? { opts: f.opts, pick: f.pick, optNote: f.optNote } : {}, Array.isArray(f.mech) ? { mech: f.mech } : {})));
     const race = detectRaceChoice(c);
     if (race) { const rd = !race.startsWith("hb:") && SRD_RACE_TRAITS[race], t = String(c.race || "").toLowerCase(), sub = rd ? Object.keys(rd.sub).find(s => t.includes(s.toLowerCase())) || "" : "";
       const rn = race.startsWith("hb:") ? ((S.entries.get(race.slice(3)) || {}).title || "Race") : race;
-      fillRaceTraits(race, sub).forEach(f => out.push({ name: f.n, source: "Race", note: rn, desc: f.d || "", auto: 1 })); }
+      fillRaceTraits(race, sub).forEach(f => out.push(Object.assign({ name: f.n, source: "Race", note: rn, desc: f.d || "", auto: 1 }, Array.isArray(f.mech) ? { mech: f.mech } : {}))); }
+    if (typeof bgAutoFeatures === "function") bgAutoFeatures(c).forEach(f => out.push(f)); // the background's (backgrounds.js)
     // Feats added with + Feat (c.feats = [{ ref, name }]): the library's feat, not editable on the sheet.
     (c.feats || []).forEach(ft => { const e = ft.ref && S.entries.get(ft.ref); out.push({ name: e ? e.title : ft.name || "Feat", source: "Feat", note: e && e.feat ? [e.feat.kind, e.feat.prereq].filter(Boolean).join(" · ") : "", desc: e ? e.body || "" : "", auto: 1, featRef: ft.ref }); });
   } catch (e) { console.warn(e); }
@@ -5859,6 +5879,428 @@ function featAddHtml(c) {
     <select id="featpick" aria-label="Add a feat"><option value="">+ Feat…</option>${list.map(([fid, e]) => `<option value="${esc(fid)}">${esc(e.title)}${e.feat && e.feat.prereq ? " (" + esc(e.feat.prereq) + ")" : ""}</option>`).join("")}</select></div>
     <p class="muted small">Feats from your library show on the sheet with their library text. Edit a feat in the library to change it everywhere.</p></div>`;
 }
+
+// ---------- Mechanics: what a feature does to the numbers on a character sheet ----------
+// Any feature (a class's, a subclass's, a race's trait, a background's, a feat) can carry f.mech = [effect, …]:
+//   { k: "ac", f: "10 + DEX + WIS", shield: true }   an AC to use when no armour is worn (the sheet takes the best)
+//   { k: "res", n: "Ki", f: "monk level", reset: "short" }   a resource the sheet keeps (its top worked out)
+//   { k: "bonus", t: "speed", f: "10" }               added to a number (MECH_TARGETS)
+//   { k: "set", t: "darkvision", f: "60" }            a number at least this (the biggest wins): speed, darkvision
+//   { k: "prof", c: "skill", v: "insight" }           a proficiency (save, skill, expertise, armour, weapon, tool, language)
+//   { k: "ability", a: "con", f: "2", max: 20 }       added to an ability score, up to max
+//   { k: "rest", n: "Bardic Inspiration", reset: "short" }   changes when another feature's resource comes back
+// Formulas: numbers, + − × ÷, brackets, STR DEX CON INT WIS CHA (modifiers), level (character level), "<class> level",
+// "class level" (the level in the class the feature is from), PB, and min, max, half, floor, ceil, steps.
+const MECH_KINDS = [["ac", "Armour class"], ["res", "Resource"], ["bonus", "Bonus"], ["set", "At least"], ["prof", "Proficiency"], ["ability", "Ability score"], ["rest", "Resource rest"]];
+const MECH_TARGETS = [["ac", "AC"], ["speed", "Speed (ft)"], ["init", "Initiative"], ["hp", "Hit point maximum"], ["attack", "Weapon attacks (to hit)"], ["attack.melee", "Melee weapon attacks (to hit)"], ["attack.ranged", "Ranged weapon attacks (to hit)"],
+  ["damage.melee", "Melee weapon damage"], ["saves", "Saving throws"], ["checks.unproficient", "Ability checks you're not proficient in"], ["spelldc", "Spell save DC"], ["spellattack", "Spell attacks"]];
+const MECH_SETS = [["speed", "Walking speed (ft)"], ["darkvision", "Darkvision (ft)"]];
+const MECH_PROFS = [["save", "Saving throw"], ["skill", "Skill"], ["expertise", "Expertise (skill)"], ["armour", "Armour"], ["weapon", "Weapons"], ["tool", "Tool"], ["lang", "Language"]];
+const MECH_ABIL = ["str", "dex", "con", "int", "wis", "cha"];
+
+// ----- Formulas -----
+// Read once into a little tree, then worked out for a character. Nothing in a formula runs as code.
+const MECH_PARSED = new Map();
+function mechParse(src) {
+  const key = String(src == null ? "" : src); if (MECH_PARSED.has(key)) return MECH_PARSED.get(key);
+  const toks = [], s = key.replace(/×/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-"); let i = 0;
+  while (i < s.length) { const ch = s[i];
+    if (/\s/.test(ch)) { i++; continue; }
+    if (/[0-9.]/.test(ch)) { let j = i; while (j < s.length && /[0-9.]/.test(s[j])) j++; toks.push({ t: "n", v: Number(s.slice(i, j)) }); i = j; continue; }
+    if (/[A-Za-z']/.test(ch)) { let j = i; while (j < s.length && /[A-Za-z'_-]/.test(s[j])) j++; toks.push({ t: "w", v: s.slice(i, j) }); i = j; continue; }
+    if ("+-*/(),=:".includes(ch)) { toks.push({ t: ch === ":" ? "=" : ch }); i++; continue; }
+    throw new Error(`I don't know “${ch}”`); }
+  let p = 0; const peek = () => toks[p], eat = t => { if (!toks[p] || toks[p].t !== t) throw new Error(t === ")" ? "A bracket isn't closed" : `Expected “${t}”`); return toks[p++]; };
+  const FN = ["min", "max", "half", "floor", "ceil", "steps"];
+  function expr() { let a = term(); while (peek() && (peek().t === "+" || peek().t === "-")) { const op = toks[p++].t; a = { op, a, b: term() }; } return a; }
+  function term() { let a = unary(); while (peek() && (peek().t === "*" || peek().t === "/")) { const op = toks[p++].t; a = { op, a, b: unary() }; } return a; }
+  function unary() { if (peek() && peek().t === "-") { p++; return { op: "neg", a: unary() }; } if (peek() && peek().t === "+") { p++; return unary(); } return atom(); }
+  function atom() {
+    const k = toks[p++]; if (!k) throw new Error("The formula ends too soon");
+    if (k.t === "n") return { n: k.v };
+    if (k.t === "(") { const e = expr(); eat(")"); return e; }
+    if (k.t === "w") { const w = k.v.toLowerCase();
+      if (FN.includes(w)) { eat("("); const args = []; if (peek() && peek().t !== ")") for (;;) { const a = expr(); if (peek() && peek().t === "=") { p++; args.push({ pair: [a, expr()] }); } else args.push(a); if (peek() && peek().t === ",") { p++; continue; } break; } eat(")"); return { fn: w, args }; }
+      if (MECH_ABIL.includes(w)) return { v: w };
+      if (w === "pb" || w === "proficiency") return { v: "pb" };
+      if (w === "level") return { v: "level" };
+      // "<class> level": the words up to "level" name the class ("class level": the feature's own class).
+      const words = [w]; while (peek() && peek().t === "w" && peek().v.toLowerCase() !== "level") words.push(toks[p++].v.toLowerCase());
+      if (peek() && peek().t === "w" && peek().v.toLowerCase() === "level") { p++; return { cls: words.join(" ") }; }
+      throw new Error(`I don't know “${k.v}”`); }
+    throw new Error("Something's missing before “" + (k.t || "") + "”");
+  }
+  let tree; try { tree = expr(); if (p < toks.length) throw new Error("There's something extra at the end"); tree = { ok: true, tree }; } catch (e) { tree = { ok: false, error: e.message }; }
+  MECH_PARSED.set(key, tree); return tree;
+}
+// ctx: { c, cls, raw } (raw: ability modifiers without what mechanics add, for ability effects themselves)
+function mechVal(src, ctx) {
+  const P = mechParse(src); if (!P.ok) return NaN; const c = ctx.c || {};
+  const lvlOf = name => { if (name === "class") { if (!ctx.cls) return Number(c.level) || 1; name = String(ctx.cls).toLowerCase(); } const x = (typeof charClasses === "function" ? charClasses(c) : []).find(q => String(q.name).toLowerCase() === name); return x ? Number(x.level) || 0 : 0; };
+  const mod = a => ctx.raw ? Math.floor(((Number((c.abilities || {})[a]) || 10) - 10) / 2) : cMod(c, a);
+  const ev = n => {
+    if (n.n != null) return n.n;
+    if (n.v) return n.v === "pb" ? cPB(c) : n.v === "level" ? Number(c.level) || 1 : mod(n.v);
+    if (n.cls) return lvlOf(n.cls);
+    if (n.op === "neg") return -ev(n.a);
+    if (n.op) { const a = ev(n.a), b = ev(n.b); return n.op === "+" ? a + b : n.op === "-" ? a - b : n.op === "*" ? a * b : b ? a / b : 0; }
+    if (n.fn) { const A = n.args;
+      if (n.fn === "steps") { const x = ev(A[0]); let out = 0; A.slice(1).forEach(q => { if (q.pair && x >= ev(q.pair[0])) out = ev(q.pair[1]); }); return out; }
+      const v = A.filter(q => !q.pair).map(ev); if (!v.length) return 0;
+      return n.fn === "min" ? Math.min(...v) : n.fn === "max" ? Math.max(...v) : n.fn === "half" ? Math.floor(v[0] / 2) : n.fn === "floor" ? Math.floor(v[0]) : Math.ceil(v[0]); }
+    return 0; };
+  const r = ev(P.tree); return isFinite(r) ? Math.floor(r) : NaN;
+}
+
+// ----- A character's mechanics -----
+// Every effect from what the character has, with the feature and class it came from. Kept for a moment per sheet (the
+// sheet asks many times while it's drawn); a changed sheet is a new object, so it's worked out again.
+const MECH_CACHE = new WeakMap();
+function charMechs(c) {
+  if (!c) return []; const hit = MECH_CACHE.get(c), now = Date.now(); if (hit && now - hit.t < 400) return hit.m;
+  if (charMechs.busy) return []; // (working out the features can't ask for the mechanics again)
+  const out = []; let feats = [];
+  charMechs.busy = true; try { feats = typeof charFeatList === "function" ? charFeatList(c) : []; } catch (e) { feats = []; } finally { charMechs.busy = false; }
+  feats.forEach(f => { const m = Array.isArray(f.mech) ? f.mech : mechDefaults(f); (m || []).forEach(e => out.push({ e, f, cls: f.cls || "" }));
+    // A choice made under the feature (a fighting style, say) brings its own mechanics.
+    if (Array.isArray(f.opts) && f.opts.length) ((c.featPicks || {})[featKey(f.name)] || []).forEach(nm => { const o = f.opts.find(x => x.n === nm); if (!o) return;
+      (Array.isArray(o.mech) ? o.mech : MECH_DEFAULTS["opt:" + featKey(o.n)] || []).forEach(e => out.push({ e, f: Object.assign({}, f, { name: o.n }), cls: f.cls || "" })); }); });
+  // The race's walking speed (its entry's Speed).
+  const re = typeof detectRaceChoice === "function" && raceEntryOf(c); if (re && /\d/.test((re.race || {}).speed || "")) out.push({ e: { k: "set", t: "speed", f: String(parseInt(re.race.speed, 10)) }, f: { name: re.title + " speed" }, cls: "" });
+  MECH_CACHE.set(c, { t: now, m: out }); return out;
+}
+// The library race entry the character's race is (picked, or found from what's written).
+function raceEntryOf(c) {
+  if (c.raceRef && S.entries.get(c.raceRef)) return S.entries.get(c.raceRef); const t = String(c.race || "").toLowerCase(); if (!t) return null;
+  return [...S.entries.values()].filter(e => e.type === "race" && e.title && t.includes(String(e.title).toLowerCase())).sort((a, b) => b.title.length - a.title.length)[0] || null;
+}
+const mechOf = (c, k) => charMechs(c).filter(x => x.e && x.e.k === k);
+const mechSum = (c, t) => mechOf(c, "bonus").filter(x => x.e.t === t).reduce((s, x) => s + (mechVal(x.e.f, { c, cls: x.cls }) || 0), 0);
+const mechMax = (c, t) => mechOf(c, "set").filter(x => x.e.t === t).reduce((s, x) => Math.max(s, mechVal(x.e.f, { c, cls: x.cls }) || 0), 0);
+// A proficiency's value can list several (commas); a save can be named as WIS or Wisdom.
+const mechProfNames = e => String(e.v || "").split(/\s*[,;]\s*|\s+and\s+/).map(s => s.trim().toLowerCase()).filter(Boolean);
+const mechHasProf = (c, cat, v) => { const want = String(v).toLowerCase(); return mechOf(c, "prof").some(x => x.e.c === cat && mechProfNames(x.e).some(n => n === want || (cat === "save" && n.slice(0, 3) === want.slice(0, 3)))); };
+const mechProfs = (c, cat) => mechOf(c, "prof").filter(x => x.e.c === cat).flatMap(x => mechProfNames(x.e));
+// A skill's level with the mechanics: 0 none, 1 proficient, 2 expertise.
+const mechSkillLv = (c, k, label) => mechHasProf(c, "expertise", label) || mechHasProf(c, "expertise", k) ? 2 : mechHasProf(c, "skill", label) || mechHasProf(c, "skill", k) ? 1 : 0;
+// Speed as the sheet shows it: what's written, as it is; or, left blank, worked out (the race's, plus features' bonuses).
+function cSpeed(c) {
+  const t = String(c.speed == null ? "" : c.speed).trim();
+  return t || (Math.max(mechMax(c, "speed"), 0) || 30) + mechSum(c, "speed") + " ft";
+}
+// What the mechanics add to an ability score (worked out from the scores as written, so they can't feed themselves).
+function mechAbility(c, a, base) {
+  let add = 0, cap = 0; mechOf(c, "ability").filter(x => x.e.a === a).forEach(x => { add += mechVal(x.e.f, { c, cls: x.cls, raw: true }) || 0; cap = Math.max(cap, Number(x.e.max) || 0); });
+  return add ? Math.min(Math.max(base, cap || 20), base + add) : base;
+}
+// Unarmoured AC choices from the mechanics: [{ v, label, shield }].
+function mechAcOptions(c) {
+  return mechOf(c, "ac").map(x => { const v = mechVal(x.e.f, { c, cls: x.cls }); return isFinite(v) ? { v, label: `${esc(x.f.name)}: ${esc(x.e.f)}`, shield: x.e.shield !== false } : null; }).filter(Boolean);
+}
+// The resources the character's features give: [{ key, name, f, cls, reset, from }].
+function mechResources(c) {
+  const rests = new Map(mechOf(c, "rest").map(x => [String(x.e.n || "").toLowerCase(), x.e.reset]));
+  return mechOf(c, "res").filter(x => (x.e.n || "").trim() && (x.e.f || "").trim()).map(x => { const name = x.e.n.trim();
+    return { key: "m:" + featKey(x.f.name) + ":" + featKey(name), name, f: x.e.f, cls: x.cls, reset: rests.get(name.toLowerCase()) || x.e.reset || "long", from: x.f.name }; });
+}
+// Keeps the sheet's resource list in step: a feature's resources are added, kept up to date and taken away with it.
+// (Their colour, look and how much is used stay the player's.)
+function mechSyncRes(c) {
+  const want = mechResources(c), keys = new Set(want.map(w => w.key)); let changed = false;
+  const res = (c.resources || []).filter(r => { if (r.auto && !keys.has(r.auto)) { changed = true; return false; } return true; });
+  want.forEach(w => { let r = res.find(x => x.auto === w.key);
+    // One the player already tracks by hand under the same name becomes the feature's (keeping how much is used).
+    if (!r) { r = res.find(x => !x.auto && String(x.name || "").trim().toLowerCase() === w.name.toLowerCase()); if (r) { r.auto = w.key; delete r.count; changed = true; } }
+    if (!r) { r = { auto: w.key, name: w.name, style: "box", reset: w.reset, used: 0 }; res.push(r); changed = true; }
+    if (r.name !== w.name || r.mf !== w.f || r.reset !== w.reset || (r.mcls || "") !== w.cls || r.from !== w.from) { Object.assign(r, { name: w.name, mf: w.f, reset: w.reset, mcls: w.cls, from: w.from }); delete r.amt; delete r.max; changed = true; } });
+  if (changed) c.resources = res; return changed;
+}
+
+// ----- Writing mechanics: the editor's rows and the syntax help -----
+function mechRowHtml(e) {
+  e = e || { k: "bonus" }; const k = e.k, sel = (list, v, cls) => `<select class="${cls}">${list.map(([a, b]) => `<option value="${a}"${a === v ? " selected" : ""}>${esc(b)}</option>`).join("")}</select>`;
+  const fx = (ph) => `<input type="text" class="mx-f" value="${esc(e.f || "")}" placeholder="${ph}" spellcheck="false"><span class="mx-out muted small"></span>`;
+  const body = k === "ac" ? `${fx("10 + DEX + CON")}<label class="check small"><input type="checkbox" class="mx-shield"${e.shield === false ? "" : " checked"}> Shield allowed</label>`
+    : k === "res" ? `<input type="text" class="mx-n" value="${esc(e.n || "")}" placeholder="Name, e.g. Ki">${fx("monk level")}${sel(RES_RESETS.filter(r => !/empty/.test(r[0])), e.reset || "long", "mx-reset")}`
+    : k === "bonus" ? `${sel(MECH_TARGETS, e.t || "speed", "mx-t")}${fx("10")}`
+    : k === "set" ? `${sel(MECH_SETS, e.t || "darkvision", "mx-t")}${fx("60")}`
+    : k === "prof" ? `${sel(MECH_PROFS, e.c || "skill", "mx-c")}<input type="text" class="mx-v" value="${esc(e.v || "")}" placeholder="e.g. Insight" list="mx-names">`
+    : k === "ability" ? `${sel(MECH_ABIL.map(a => [a, a.toUpperCase()]), e.a || "str", "mx-a")}${fx("2")}<label class="small">up to <input type="number" class="mx-max mini" min="1" max="30" value="${esc(e.max || "")}" placeholder="20"></label>`
+    : `<input type="text" class="mx-n" value="${esc(e.n || "")}" placeholder="Resource name">${sel([["short", "Comes back on a short rest"], ["long", "Comes back on a long rest"]], e.reset || "short", "mx-reset")}`;
+  return `<div class="mxrow" data-k="${k}"><span class="mx-kind">${esc((MECH_KINDS.find(x => x[0] === k) || [, k])[1])}</span>${body}<button type="button" class="iconbtn tiny" data-act="mxdel" aria-label="Remove">✕</button></div>`;
+}
+function mechEditorHtml(mech) {
+  const list = Array.isArray(mech) ? mech : [];
+  return `<details class="mxbox"${list.length ? " open" : ""}${Array.isArray(mech) ? " data-had" : ""}><summary>Mechanics <span class="muted small">${list.length ? `${list.length} effect${list.length === 1 ? "" : "s"}` : "what it does to the numbers"}</span></summary>
+    <div class="mxrows">${list.map(mechRowHtml).join("")}</div>
+    <div class="mxadd"><select class="mx-addk" aria-label="Add an effect"><option value="">+ Add an effect…</option>${MECH_KINDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select><button type="button" class="linkbtn small" data-act="mxhelp">Formula help</button></div></details>`;
+}
+function readMechEditor(box) {
+  if (!box) return undefined; const rows = [...box.querySelectorAll(":scope .mxrows > .mxrow")]; const v = (r, s) => { const el = r.querySelector(s); return el ? (el.type === "checkbox" ? el.checked : el.value.trim()) : ""; };
+  const out = rows.map(r => { const k = r.dataset.k, e = { k };
+    if (k === "ac") Object.assign(e, { f: v(r, ".mx-f"), shield: v(r, ".mx-shield") });
+    else if (k === "res") Object.assign(e, { n: v(r, ".mx-n"), f: v(r, ".mx-f"), reset: v(r, ".mx-reset") });
+    else if (k === "bonus" || k === "set") Object.assign(e, { t: v(r, ".mx-t"), f: v(r, ".mx-f") });
+    else if (k === "prof") Object.assign(e, { c: v(r, ".mx-c"), v: v(r, ".mx-v") });
+    else if (k === "ability") Object.assign(e, { a: v(r, ".mx-a"), f: v(r, ".mx-f"), max: Number(v(r, ".mx-max")) || undefined });
+    else if (k === "rest") Object.assign(e, { n: v(r, ".mx-n"), reset: v(r, ".mx-reset") });
+    return e; }).filter(e => (e.f !== undefined ? e.f : e.v || e.n));
+  return out;
+}
+// A sample character to show what a formula comes to while it's written: level 5, every ability 14 (+2).
+const MECH_SAMPLE = { level: 5, abilities: { str: 14, dex: 14, con: 14, int: 14, wis: 14, cha: 14 }, classes: "" };
+function mechPreview(input) {
+  const out = input.parentElement.querySelector(".mx-out"); if (!out) return; const src = input.value.trim(); if (!src) { out.textContent = ""; return; }
+  const P = mechParse(src); if (!P.ok) { out.textContent = "⚠ " + P.error; out.classList.add("bad"); return; }
+  out.classList.remove("bad"); const cls = (document.getElementById("sc-cls") || {}).value || (document.querySelector("#e-title") || {}).value || "";
+  const c = Object.assign({}, MECH_SAMPLE, cls ? { classList: [{ name: cls, level: 5 }] } : {});
+  out.textContent = "= " + mechVal(src, { c, cls: cls.toLowerCase() }) + " at level 5, abilities 14";
+}
+document.addEventListener("input", ev => { if (ev.target.matches && ev.target.matches(".mxrow .mx-f")) mechPreview(ev.target); });
+document.addEventListener("change", ev => {
+  if (!ev.target.matches || !ev.target.matches(".mx-addk") || !ev.target.value) return; const box = ev.target.closest(".mxbox");
+  box.querySelector(".mxrows").insertAdjacentHTML("beforeend", mechRowHtml({ k: ev.target.value })); ev.target.value = ""; const f = box.querySelector(".mxrows > .mxrow:last-child input"); if (f) f.focus();
+});
+document.addEventListener("click", ev => {
+  const d = ev.target.closest && ev.target.closest("[data-act=mxdel]"); if (d) { d.closest(".mxrow").remove(); return; }
+  const h = ev.target.closest && ev.target.closest("[data-act=mxhelp]"); if (h) { ev.preventDefault(); mechHelp(); }
+});
+// The help opens over whatever's open (the entry editor is itself a dialog, so it can't replace it).
+function mechHelp() {
+  const row = (a, b, plain) => `<tr><td>${plain ? `<strong>${a}</strong>` : `<code>${a}</code>`}</td><td>${b}</td></tr>`;
+  document.querySelectorAll(".mxhelpov").forEach(x => x.remove());
+  const ov = document.createElement("div"); ov.className = "mxhelpov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Mechanics and formulas");
+  ov.innerHTML = `<div class="mxhelpbox"><div class="mxhelphead"><h2>Mechanics and formulas</h2><button type="button" class="iconbtn" data-act="mxhelpclose" aria-label="Close">✕</button></div>
+    <p class="muted">A feature's mechanics change the numbers on the sheets of characters who have it. Formulas are worked out for each character.</p>
+    <h3>In a formula</h3><table class="mxhelp"><tbody>
+      ${row("STR DEX CON INT WIS CHA", "Ability modifiers")}
+      ${row("level", "Character level")}
+      ${row("class level", "Level in the class this feature comes from")}
+      ${row("monk level", "Level in a named class")}
+      ${row("PB", "Proficiency bonus")}
+      ${row("+ − * /  ( )", "Arithmetic. Results round down.")}
+      ${row("min(a, b)  max(a, b)", "The smaller or larger")}
+      ${row("half(x)", "Half, rounded down")}
+      ${row("steps(x, 1=2, 3=3, 6=4)", "A value by level: the last step x has reached (2 from 1, 3 from 3, 4 from 6)")}
+    </tbody></table>
+    <h3>Effects</h3><table class="mxhelp"><tbody>
+      ${row("Armour class", "An AC formula used when no armour is worn. The sheet uses the best one.", 1)}
+      ${row("Resource", "A resource added to the sheet, with its maximum from the formula.", 1)}
+      ${row("Bonus", "Added to a number: AC, speed, initiative, HP, attacks, saves, checks, spell DC.", 1)}
+      ${row("At least", "Sets speed or darkvision to at least this. The biggest wins.", 1)}
+      ${row("Proficiency", "A save, skill, expertise, armour, weapon, tool or language. List several with commas.", 1)}
+      ${row("Ability score", "Added to a score, up to a maximum (20 unless set).", 1)}
+      ${row("Resource rest", "Changes when another resource comes back, such as Font of Inspiration.", 1)}
+    </tbody></table>
+    <h3>Examples</h3><table class="mxhelp"><tbody>
+      ${row("10 + DEX + CON", "Barbarian Unarmored Defense")}
+      ${row("monk level", "Ki points")}
+      ${row("max(1, CHA)", "Bardic Inspiration uses")}
+      ${row("steps(class level, 1=2, 3=3, 6=4, 12=5, 17=6)", "Rages")}
+      ${row("5 * class level", "Lay on Hands pool")}
+      ${row("steps(class level, 2=10, 6=15, 10=20, 14=25, 18=30)", "Unarmored Movement")}
+      ${row("half(PB)", "Jack of All Trades")}
+    </tbody></table></div>`;
+  document.body.appendChild(ov); ov.querySelector("[data-act=mxhelpclose]").focus();
+  const close = () => { ov.remove(); document.removeEventListener("keydown", key, true); }, key = ev => { if (ev.key === "Escape") { ev.stopPropagation(); close(); } };
+  ov.addEventListener("click", ev => { if (ev.target === ov || ev.target.closest("[data-act=mxhelpclose]")) close(); }); document.addEventListener("keydown", key, true);
+}
+
+// ----- The rules' own mechanics -----
+// What the SRD and Player's Handbook features do, as mechanics. Class features in the library get a copy to edit
+// (bookmigrate.js); the rest (SRD subclass features, the built-in races, fighting styles) use these as they are, unless
+// the library's own copy says otherwise.
+const MECH_DEFAULTS = {
+  "class:barbarian|rage": [{ k: "res", n: "Rage", f: "steps(class level, 1=2, 3=3, 6=4, 12=5, 17=6, 20=99)", reset: "long" }],
+  "class:barbarian|unarmoreddefense": [{ k: "ac", f: "10 + DEX + CON", shield: true }],
+  "class:barbarian|fastmovement": [{ k: "bonus", t: "speed", f: "10" }],
+  "class:barbarian|primalchampion": [{ k: "ability", a: "str", f: "4", max: 24 }, { k: "ability", a: "con", f: "4", max: 24 }],
+  "class:bard|bardicinspiration": [{ k: "res", n: "Bardic Inspiration", f: "max(1, CHA)", reset: "long" }],
+  "class:bard|fontofinspiration": [{ k: "rest", n: "Bardic Inspiration", reset: "short" }],
+  "class:bard|jackofalltrades": [{ k: "bonus", t: "checks.unproficient", f: "half(PB)" }, { k: "bonus", t: "init", f: "half(PB)" }],
+  "class:cleric|channeldivinity": [{ k: "res", n: "Channel Divinity", f: "steps(class level, 2=1, 6=2, 18=3)", reset: "short" }],
+  "class:druid|wildshape": [{ k: "res", n: "Wild Shape", f: "2", reset: "short" }],
+  "class:fighter|secondwind": [{ k: "res", n: "Second Wind", f: "1", reset: "short" }],
+  "class:fighter|actionsurge": [{ k: "res", n: "Action Surge", f: "steps(class level, 2=1, 17=2)", reset: "short" }],
+  "class:fighter|indomitable": [{ k: "res", n: "Indomitable", f: "steps(class level, 9=1, 13=2, 17=3)", reset: "long" }],
+  "class:fighter|superioritydice": [{ k: "res", n: "Superiority Dice", f: "steps(class level, 3=4, 7=5, 15=6)", reset: "short" }],
+  "class:fighter|combatsuperiority": [{ k: "res", n: "Superiority Dice", f: "steps(class level, 3=4, 7=5, 15=6)", reset: "short" }],
+  "class:monk|unarmoreddefense": [{ k: "ac", f: "10 + DEX + WIS", shield: false }],
+  "class:monk|ki": [{ k: "res", n: "Ki", f: "class level", reset: "short" }],
+  "class:monk|unarmoredmovement": [{ k: "bonus", t: "speed", f: "steps(class level, 2=10, 6=15, 10=20, 14=25, 18=30)" }],
+  "class:paladin|divinesense": [{ k: "res", n: "Divine Sense", f: "1 + CHA", reset: "long" }],
+  "class:paladin|layonhands": [{ k: "res", n: "Lay on Hands", f: "5 * class level", reset: "long" }],
+  "class:paladin|channeldivinity": [{ k: "res", n: "Channel Divinity", f: "1", reset: "short" }],
+  "class:sorcerer|fontofmagic": [{ k: "res", n: "Sorcery Points", f: "class level", reset: "long" }],
+  "class:sorcerer|draconicresilience": [{ k: "ac", f: "13 + DEX", shield: true }, { k: "bonus", t: "hp", f: "class level" }],
+  "class:wizard|arcanerecovery": [{ k: "res", n: "Arcane Recovery", f: "1", reset: "long" }],
+  "race:darkvision": [{ k: "set", t: "darkvision", f: "60" }],
+  "race:dwarventoughness": [{ k: "bonus", t: "hp", f: "level" }],
+  "race:dwarvencombattraining": [{ k: "prof", c: "weapon", v: "Battleaxe, handaxe, light hammer, warhammer" }],
+  "race:keensenses": [{ k: "prof", c: "skill", v: "Perception" }],
+  "race:elfweapontraining": [{ k: "prof", c: "weapon", v: "Longsword, shortsword, shortbow, longbow" }],
+  "race:menacing": [{ k: "prof", c: "skill", v: "Intimidation" }],
+  "race:relentlessendurance": [{ k: "res", n: "Relentless Endurance", f: "1", reset: "long" }],
+  "race:breathweapon": [{ k: "res", n: "Breath Weapon", f: "1", reset: "short" }],
+  "feat:alert": [{ k: "bonus", t: "init", f: "PB" }],
+  "feat:archery": [{ k: "bonus", t: "attack.ranged", f: "2" }],
+  "feat:defense": [{ k: "bonus", t: "ac.armoured", f: "1" }],
+  "opt:archery": [{ k: "bonus", t: "attack.ranged", f: "2" }],
+  "opt:defense": [{ k: "bonus", t: "ac.armoured", f: "1" }],
+};
+MECH_TARGETS.splice(1, 0, ["ac.armoured", "AC while wearing armour"]);
+// A feature's own mechanics, or the rules' for it (a race trait: the library race's copy first).
+function mechDefaults(f) {
+  if (!f || !f.name) return null; const n = featKey(f.name);
+  if (f.source === "Race") { const r = [...S.entries.values()].find(e => e.type === "race" && e.title && String(f.note || "").toLowerCase().includes(String(e.title).toLowerCase()));
+    const t = r && ((r.race || {}).traits || []).find(x => featKey(x.n) === n); if (t && Array.isArray(t.mech)) return t.mech; return MECH_DEFAULTS["race:" + n] || null; }
+  if (f.source === "Feat") { const e = f.featRef && S.entries.get(f.featRef); if (e && e.feat && Array.isArray(e.feat.mech)) return e.feat.mech; return MECH_DEFAULTS["feat:" + n] || null; }
+  if (f.source === "Background") return null;
+  return MECH_DEFAULTS["class:" + featKey(f.cls || "") + "|" + n] || null;
+}
+
+// ---------- Backgrounds: a library type, picked on the character sheet ----------
+// e.bg = { skills, tools, langs, equip, asi, featRef, traits: [{ n, d, mech }] }. A character picks one (c.bgRef) and
+// gets its features, with its skill and tool proficiencies and languages as mechanics (mechanics.js). For 2024-style
+// backgrounds, an ability score increase (written, chosen on the sheet as an ASI) and an origin feat from the library.
+const SRD_BACKGROUNDS = [{ title: "Acolyte", bg: { skills: "Insight, Religion", tools: "", langs: "Two of your choice",
+  equip: "A holy symbol, a prayer book or prayer wheel, 5 sticks of incense, vestments, a set of common clothes, and a pouch containing 15 gp",
+  traits: [{ n: "Shelter of the Faithful", d: "As an acolyte, you command the respect of those who share your faith, and you can perform the religious ceremonies of your deity. You and your adventuring companions can expect to receive free healing and care at a temple, shrine, or other established presence of your faith, though you must provide any material components needed for spells. Those who share your religion will support you (but only you) at a modest lifestyle.\n\nYou might also have ties to a specific temple dedicated to your chosen deity or pantheon, and you have a residence there. While near your temple, you can call upon the priests for assistance, provided the assistance you ask for is not hazardous and you remain in good standing with your temple." }] },
+  body: "You have spent your life in the service of a temple to a specific god or pantheon of gods. You act as an intermediary between the realm of the holy and the mortal world, performing sacred rites and offering sacrifices in order to conduct worshipers into the presence of the divine.", src: "SRD 5.1 (2014)" }];
+
+const bgList = () => [...S.entries.entries()].filter(([, e]) => e.type === "background" && e.title && !(PLAYER && e.hidden)).sort((a, b) => byName(a[1].title, b[1].title));
+const raceList = () => [...S.entries.entries()].filter(([, e]) => e.type === "race" && e.title && !(PLAYER && e.hidden)).sort((a, b) => byName(a[1].title, b[1].title));
+const bgSplit = s => String(s || "").split(/\s*[,;]\s*|\s+and\s+/).map(x => x.trim()).filter(x => x && !/choice|of your/i.test(x));
+// A background's features as the sheet gets them: proficiencies first (as mechanics), then its own features.
+function bgFeatures(e) {
+  const b = e.bg || {}, out = [], prof = [];
+  bgSplit(b.skills).forEach(v => prof.push({ k: "prof", c: "skill", v }));
+  bgSplit(b.tools).forEach(v => prof.push({ k: "prof", c: "tool", v }));
+  bgSplit(b.langs).forEach(v => prof.push({ k: "prof", c: "lang", v }));
+  const txt = [b.skills && `Skills: ${b.skills}`, b.tools && `Tools: ${b.tools}`, b.langs && `Languages: ${b.langs}`].filter(Boolean).join(". ");
+  if (txt) out.push({ n: "Background proficiencies", d: txt + ".", mech: prof });
+  if ((b.asi || "").trim()) out.push({ n: "Background ability scores", d: b.asi.trim(), mech: [] });
+  if ((b.equip || "").trim()) out.push({ n: "Background equipment", d: b.equip.trim(), mech: [] });
+  (b.traits || []).forEach(t => out.push(t));
+  return out;
+}
+function bgHtml(id, e, noTitle) {
+  const b = e.bg || {}, line = (l, v) => v ? `<p><strong>${l}.</strong> ${esc(v)}</p>` : "";
+  const ft = b.featRef && S.entries.get(b.featRef);
+  return `<div class="hbbox"><p class="hbkind">Background${e.src || b.src ? ` <span class="srcpill">${esc(e.src || b.src)}</span>` : ""}</p>${noTitle ? "" : `<h2 class="hbtitle">${esc(e.title)}</h2>`}
+    ${e.body && e.body.trim() ? `<div class="prose hbdesc">${md(e.body, { entryId: id, noEmbed: true })}</div>` : ""}
+    <div class="prose">${line("Skill proficiencies", b.skills)}${line("Tool proficiencies", b.tools)}${line("Languages", b.langs)}${line("Ability scores", b.asi)}${ft ? `<p><strong>Origin feat.</strong> <a href="#entry-${esc(b.featRef)}">${esc(ft.title)}</a></p>` : ""}${line("Equipment", b.equip)}</div>
+    ${(b.traits || []).map(t => `<div class="prose hbtrait">${md(`***${String(t.n || "").replace(/\.$/, "")}.*** ${t.d || ""}`, { entryId: id, noEmbed: true })}</div>`).join("")}</div>`;
+}
+function bgFields(e) {
+  const b = e.bg || {}, feats = [...S.entries.entries()].filter(([, x]) => x.type === "feat").sort((x, y) => byName(x[1].title, y[1].title));
+  return `<div class="frow"><label class="grow"><span>Skill proficiencies</span><input id="bg-skills" type="text" value="${esc(b.skills || "")}" placeholder="Insight, Religion"></label>
+      <label class="grow"><span>Tool proficiencies</span><input id="bg-tools" type="text" value="${esc(b.tools || "")}" placeholder="e.g. Thieves' tools"></label>
+      <label class="grow"><span>Languages</span><input id="bg-langs" type="text" value="${esc(b.langs || "")}" placeholder="e.g. Elvish, or Two of your choice"></label></div>
+    <div class="frow"><label class="grow"><span>Equipment</span><input id="bg-equip" type="text" value="${esc(b.equip || "")}" placeholder="What a character starts with"></label></div>
+    <div class="frow"><label class="grow"><span>Ability scores <small class="muted">optional (2024)</small></span><input id="bg-asi" type="text" value="${esc(b.asi || "")}" placeholder="e.g. Wisdom, Intelligence, Charisma"></label>
+      <label class="grow"><span>Origin feat <small class="muted">optional (2024)</small></span><select id="bg-feat"><option value="">None</option>${feats.map(([id, f]) => `<option value="${esc(id)}"${id === b.featRef ? " selected" : ""}>${esc(f.title)}</option>`).join("")}</select></label></div>
+    <p class="muted small">Named skills, tools and languages become proficiencies on the sheet. Ones "of your choice" are left for the player to add.</p>
+    <div id="bg-rows" class="hbrows">${((b.traits || []).length ? b.traits : [{}]).map(t => hbRow("bg", t)).join("")}</div>
+    <button type="button" class="btn ghost small" data-act="hbadd" data-v="bg">+ Add a feature</button>`;
+}
+function readBgFields() { const v = id => (($("#" + id) || {}).value || "").trim();
+  return { skills: v("bg-skills"), tools: v("bg-tools"), langs: v("bg-langs"), equip: v("bg-equip"), asi: v("bg-asi"), featRef: v("bg-feat") || undefined, traits: readHbRows("bg") }; }
+// One-time: the SRD's background in the library.
+async function migrateBackgrounds() {
+  if (migrating || MIG_DONE.bg) return; migrating = true; MIG_DONE.bg = true;
+  try { const now = new Date().toISOString();
+    for (const b of SRD_BACKGROUNDS) { if ([...S.entries.values()].some(e => e.type === "background" && e.title === b.title)) continue;
+      const id = newId(), doc = { type: "background", title: b.title, bg: b.bg, body: b.body, src: b.src, tags: [], srd: "SRD 5.1", created: now, updated: now }; await S.db.doc("entries/" + id).set(doc); S.entries.set(id, doc); }
+    await S.db.doc("settings/imports").set(Object.assign({}, S.imports, { bg: now }));
+  } catch (e) { console.warn(e); } finally { migrating = false; }
+}
+
+// ----- On the sheet: race and background picked from the library -----
+// A race with subraces (traits named "… (subrace)") offers them as a second choice; the sheet's race is the subrace's name.
+function raceSubs(e) { return ((e && e.race && e.race.traits) || []).map(t => (String(t.n || "").match(/^(.+?)\s*\(subrace\)$/i) || [])[1]).filter(Boolean); }
+function racePickHtml(c, id) {
+  const list = raceList(), cur = c.raceRef && S.entries.get(c.raceRef) ? c.raceRef : (list.find(([, e]) => String(c.race || "").toLowerCase().includes(e.title.toLowerCase())) || [])[0] || "";
+  const e = cur && S.entries.get(cur), subs = raceSubs(e), known = !!cur || !c.race;
+  return `<label><span>Race</span><select data-cpick="race" data-id="${esc(id)}"><option value="">Choose…</option>${list.map(([rid, r]) => `<option value="${esc(rid)}"${rid === cur ? " selected" : ""}>${esc(r.title)}</option>`).join("")}${known ? "" : `<option value="" selected>${esc(c.race)} (written)</option>`}</select></label>
+    ${subs.length ? `<label><span>Subrace</span><select data-cpick="subrace" data-id="${esc(id)}"><option value="">None</option>${subs.map(s => `<option${String(c.race || "").toLowerCase().includes(s.toLowerCase()) ? " selected" : ""}>${esc(s)}</option>`).join("")}</select></label>` : ""}`;
+}
+function bgPickHtml(c, id) {
+  const list = bgList(), cur = c.bgRef && S.entries.get(c.bgRef) ? c.bgRef : (list.find(([, e]) => String(c.background || "").toLowerCase() === e.title.toLowerCase()) || [])[0] || "";
+  return `<label><span>Background</span><select data-cpick="bg" data-id="${esc(id)}"><option value="">Choose…</option>${list.map(([bid, b]) => `<option value="${esc(bid)}"${bid === cur ? " selected" : ""}>${esc(b.title)}</option>`).join("")}${cur || !c.background ? "" : `<option value="" selected>${esc(c.background)} (written)</option>`}</select></label>`;
+}
+document.addEventListener("change", ev => {
+  const t = ev.target; if (!t.matches || !t.matches("[data-cpick]")) return; const id = t.dataset.id, k = t.dataset.cpick, v = t.value;
+  // (A speed left at the usual 30 ft is cleared, so the race's own speed is used.)
+  if (k === "race") charChange(id, x => { const e = v && S.entries.get(v); x.raceRef = v || undefined; x.race = e ? e.title : ""; if (/^\s*30\s*(ft\.?|feet)?\s*$/i.test(String(x.speed || ""))) x.speed = ""; });
+  else if (k === "subrace") charChange(id, x => { const e = x.raceRef && S.entries.get(x.raceRef); x.race = v || (e ? e.title : x.race); });
+  else if (k === "bg") charChange(id, x => { const e = v && S.entries.get(v); x.bgRef = v || undefined; x.background = e ? e.title : ""; });
+});
+// The background's features for autoFeatures (multiclass.js), and its origin feat.
+function bgAutoFeatures(c) {
+  const e = c.bgRef ? S.entries.get(c.bgRef) : bgList().map(x => x[1]).find(b => String(c.background || "").toLowerCase() === b.title.toLowerCase());
+  if (!e || e.type !== "background") return [];
+  const out = bgFeatures(e).map(f => Object.assign({ name: f.n, source: "Background", note: e.title, desc: f.d || "", auto: 1 }, Array.isArray(f.mech) ? { mech: f.mech } : {}));
+  const ft = e.bg && e.bg.featRef && S.entries.get(e.bg.featRef); if (ft) out.push({ name: ft.title, source: "Feat", note: "Origin feat · " + e.title, desc: ft.body || "", auto: 1, featRef: e.bg.featRef });
+  return out;
+}
+
+// ---------- Things to do: the bar at the top of a sheet, and the level-up dialog ----------
+// Nothing pops up by itself: a slim bar lists what's waiting (a level reached on XP, a subclass or Ability Score
+// Improvement not chosen, a feature's choices not made, no race or background); clicking it opens the dialog.
+const XP_LEVELS = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
+const xpLevel = xp => { const n = Number(String(xp || "").replace(/[^\d]/g, "")); if (!n) return 0; let l = 1; XP_LEVELS.forEach((t, i) => { if (n >= t) l = i + 1; }); return l; };
+function charTodo(c) {
+  const out = [], L = typeof charClasses === "function" ? charClasses(c) : [];
+  const xl = xpLevel(c.xp); if (xl > (Number(c.level) || 1)) out.push({ k: "level", t: `Level ${xl} reached` });
+  if (!String(c.race || "").trim()) out.push({ k: "race", t: "Race" });
+  if (!String(c.background || "").trim()) out.push({ k: "bg", t: "Background" });
+  L.forEach((x, i) => { const cls = i === 0 && typeof detectSrdClass === "function" ? detectSrdClass(c) || x.name : x.name, d = classFeats(cls); if (!d) return; const lvl = L.length > 1 ? Number(x.level) || 1 : Number(c.level) || 1;
+    if (lvl >= d.subLv && !String((i === 0 ? c.subclass : x.subclass) || "").trim()) out.push({ k: "sub", t: d.flavor || "Subclass" });
+    d.asi.filter(v => v <= lvl).forEach(v => { const p = (c.asi || {})[i === 0 ? String(v) : cls + ":" + v] || {}; if (!p.type || (p.type === "one" && !p.a) || (p.type === "two" && !(p.a && p.b)) || (p.type === "feat" && !p.feat)) out.push({ k: "asi", t: `Ability Score Improvement (${L.length > 1 ? cls + " " : ""}level ${v})` }); }); });
+  (typeof charFeatList === "function" ? charFeatList(c) : []).forEach(f => { if (!Array.isArray(f.opts) || !f.opts.length) return; const n = Math.min(Number(f.pick) || 1, f.opts.length), got = ((c.featPicks || {})[featKey(f.name)] || []).filter(Boolean).length;
+    if (got < n) out.push({ k: "pick", t: `${f.name}: choose ${n - got}` }); });
+  return out;
+}
+function todoBarHtml(c, id) {
+  const t = charTodo(c); if (!t.length) return "";
+  const lv = t.find(x => x.k === "level"), rest = t.filter(x => x.k !== "level");
+  return `<button class="todobar" data-act="ludlg" data-id="${esc(id)}"><span class="todoic">${lv ? "⬆" : "●"}</span><span class="todotxt"><strong>${lv ? esc(lv.t) : `${rest.length} thing${rest.length === 1 ? "" : "s"} to choose`}</strong>${lv && rest.length ? ` · ${rest.length} thing${rest.length === 1 ? "" : "s"} to choose` : ""}<span class="muted"> · ${esc(rest.slice(0, 3).map(x => x.t).join(", "))}${rest.length > 3 ? "…" : ""}</span></span><span class="todogo">Continue →</span></button>`;
+}
+// The dialog: adding a level (to which class, and its hit points), then every choice still open, using the sheet's own controls.
+function luDlgHtml(id) {
+  const c = S.chars.get(id); if (!c) return ""; const L = charClasses(c), t = charTodo(c), P = canPlay();
+  const names = allClassNames ? allClassNames() : L.map(x => x.name), xl = xpLevel(c.xp), lvl = Number(c.level) || 1;
+  const first = L[0] && hpDie ? hpDie(L[0].name) : 8;
+  const addLv = lvl < 20 ? `<section class="lusec"><h3>Add a level <span class="muted small">now level ${lvl}${xl > lvl ? `, XP says ${xl}` : ""}</span></h3>
+      <div class="frow tight"><label><span>Class</span><select id="lu-cls">${L.map(x => `<option value="${esc(x.name)}">${esc(x.name)} ${(Number(x.level) || 0) + 1}</option>`).join("")}<option disabled>──────</option>${names.filter(n => !L.some(x => x.name === n)).map(n => `<option value="${esc(n)}">${esc(n)} 1 (multiclass)</option>`).join("")}</select></label>
+        <label><span>Hit points</span><select id="lu-hp"><option value="avg">Take the average</option><option value="roll">I rolled…</option></select></label><label id="lu-rollw" hidden><span>Roll</span><input id="lu-roll" type="number" min="1" max="12" class="mini"></label>
+        <button class="btn" data-act="luadd" data-id="${esc(id)}">Add level</button></div>
+      <p class="muted small" id="lu-note"></p></section>` : "";
+  const pick = t.filter(x => x.k !== "level" && x.k !== "race" && x.k !== "bg");
+  const feats = charFeatList(c).filter(f => Array.isArray(f.opts) && f.opts.length && ((c.featPicks || {})[featKey(f.name)] || []).filter(Boolean).length < Math.min(Number(f.pick) || 1, f.opts.length));
+  const choices = pick.length ? `<section class="lusec"><h3>Choices</h3>${typeof levelupHtml === "function" && pick.some(x => x.k === "sub" || x.k === "asi") ? levelupHtml(c, id, false, P) : ""}
+      ${feats.map(f => `<div class="lufeat"><strong>${esc(f.name)}</strong>${featPicksHtml(c, f, P)}</div>`).join("")}</section>` : "";
+  const who = t.some(x => x.k === "race" || x.k === "bg") ? `<section class="lusec"><h3>Race and background</h3><div class="frow">${!String(c.race || "").trim() ? racePickHtml(c, id) : ""}${!String(c.background || "").trim() ? bgPickHtml(c, id) : ""}</div></section>` : "";
+  return `<div class="sheet ludlg" data-id="${esc(id)}"><h2>${esc(c.name)}: level up and choices</h2>${addLv}${who}${choices}${!pick.length && !who ? `<p class="muted">Nothing else to choose.</p>` : ""}
+    <div class="acts"><button class="btn ghost" data-act="closemodal">Done</button></div></div>`;
+}
+function luOpen(id) { openModal(luDlgHtml(id), m => luWire(m, id)); }
+function luWire(m, id) { const hp = m.querySelector("#lu-hp"), cl = m.querySelector("#lu-cls");
+  const note = () => { const die = hpDie(cl.value), con = cMod(S.chars.get(id), "con"); m.querySelector("#lu-note").textContent = `d${die} hit die: average ${hpAvg(die)} + CON ${signed(con)} = ${Math.max(1, hpAvg(die) + con)} hit points.`; };
+  if (hp) { hp.onchange = () => { m.querySelector("#lu-rollw").hidden = hp.value !== "roll"; }; cl.onchange = note; note(); } }
+// After a change from inside the dialog, it's drawn again with what's left.
+function luRefresh(id) { const box = document.querySelector("#modal .ludlg"); if (!box || box.dataset.id !== id) return; const m = box.parentElement; const keep = m.scrollTop;
+  box.outerHTML = luDlgHtml(id); luWire(m, id); m.scrollTop = keep; }
+document.addEventListener("click", ev => {
+  const b = ev.target.closest && ev.target.closest("[data-act=ludlg],[data-act=luadd]"); if (!b) return; const id = b.dataset.id;
+  if (b.dataset.act === "ludlg") { luOpen(id); return; }
+  const cls = document.getElementById("lu-cls").value, mode = document.getElementById("lu-hp").value, roll = Number(document.getElementById("lu-roll").value) || 0;
+  if (mode === "roll" && !(roll >= 1 && roll <= hpDie(cls))) { toast(`Enter what you rolled on the d${hpDie(cls)}.`, "bad"); return; }
+  charChange(id, x => { const L = charClasses(x).map(q => Object.assign({}, q)); let e = L.find(q => q.name === cls); if (!e) { e = { name: cls, level: 0 }; L.push(e); }
+    e.level = (Number(e.level) || 0) + 1; if (mode === "roll") e.rolls = Object.assign({}, e.rolls, { [e.level]: roll }); x.classList = L; x.level = L.reduce((s, q) => s + (Number(q.level) || 0), 0); x.classes = L.map(q => q.name + " " + q.level).join(" / "); });
+  toast(`${cls} level added.`);
+});
 
 // ---------- Spellbook: SRD spells plus your own, each with its own page ----------
 // Homebrew spells are codex entries of type "spell": e.spell = { level, school, time, range, comp, dur, conc, ritual, classes,
@@ -6761,7 +7203,7 @@ function classFeats(name) {
   const c = ce[1].cls || {};
   return { id: ce[0], hd: Number(c.hd) || 8, subs: srd ? srd.subs : [], flavor: c.subTitle || (srd || {}).flavor || "Subclass", subLv: Number(c.subLv) || (srd || {}).subLv || 3,
     asi: (Array.isArray(c.asi) && c.asi.length ? c.asi : (srd || {}).asi || [4, 8, 12, 16, 19]).map(Number),
-    f: [...(c.features || []).filter(f => (f.n || "").trim()).map(f => Object.assign({ n: f.n, lv: Number(f.lv) || 1, d: f.d || "" }, Array.isArray(f.opts) && f.opts.length ? { opts: f.opts, pick: Number(f.pick) || 1, pickLv: f.pickLv } : {})), ...(srd ? srd.f.filter(f => f.sub) : [])], basics: c };
+    f: [...(c.features || []).filter(f => (f.n || "").trim()).map(f => Object.assign({ n: f.n, lv: Number(f.lv) || 1, d: f.d || "" }, Array.isArray(f.opts) && f.opts.length ? { opts: f.opts, pick: Number(f.pick) || 1, pickLv: f.pickLv } : {}, Array.isArray(f.mech) ? { mech: f.mech } : {})), ...(srd ? srd.f.filter(f => f.sub) : [])], basics: c };
 }
 // A class entry built from the SRD (or the Artificer summary), for the one-time move into the library.
 function srdClassDoc(name, now) {
@@ -6944,15 +7386,16 @@ function raceHtml(id, e, noTitle) {
 // ----- Editor fields (inside the entry editor) -----
 // A class or subclass feature can be a choice (Fighting Style, Favoured Enemy): f.opts = [{ n, d }], players pick f.pick
 // of them on their sheet.
-function hbOptRow(o) { o = o || {}; return `<div class="hbopt"><div class="frow tight"><label class="grow"><span>Choice</span><input type="text" class="hbo-n" value="${esc(o.n || "")}" placeholder="e.g. Archery"></label><button type="button" class="btn ghost small" data-act="hboptdel" title="Remove this choice">✕</button></div><textarea class="hbo-d" rows="2" placeholder="What it does">${esc(o.d || "")}</textarea></div>`; }
+function hbOptRow(o) { o = o || {}; return `<div class="hbopt"><div class="frow tight"><label class="grow"><span>Choice</span><input type="text" class="hbo-n" value="${esc(o.n || "")}" placeholder="e.g. Archery"></label><button type="button" class="btn ghost small" data-act="hboptdel" title="Remove this choice">✕</button></div><textarea class="hbo-d" rows="2" placeholder="What it does">${esc(o.d || "")}</textarea>${mechEditorHtml(o.mech)}</div>`; }
 function hbRow(kind, f) {
   f = f || {}; const on = Array.isArray(f.opts) && f.opts.length > 0;
   return `<div class="hbrow" data-hbrow="${kind}">
-    <div class="frow tight">${kind !== "rc" ? `<label class="lvin"><span>Level</span><input type="number" min="1" max="20" class="hb-lv" value="${esc(f.lv || "")}"></label>` : ""}
+    <div class="frow tight">${!["rc", "bg"].includes(kind) ? `<label class="lvin"><span>Level</span><input type="number" min="1" max="20" class="hb-lv" value="${esc(f.lv || "")}"></label>` : ""}
       <label class="grow"><span>${kind !== "rc" ? "Feature" : "Trait"}</span><input type="text" class="hb-n" value="${esc(f.n || "")}" placeholder="${kind === "sc" ? "e.g. Dragon Binding" : kind === "cl" ? "e.g. Extra Attack" : "e.g. Darkvision"}"></label>
       <button type="button" class="btn ghost small hbdel" data-act="hbdel" title="Remove">✕</button></div>
     <div class="field"><textarea class="hb-d" rows="3" placeholder="What it does">${esc(f.d || "")}</textarea></div>
-    ${kind !== "rc" ? `<label class="check small hboptson"><input type="checkbox" class="hb-optson"${on ? " checked" : ""}> A list to choose from <small class="muted">(like Fighting Style: players pick on their sheet)</small></label>
+    ${mechEditorHtml(f.mech)}
+    ${!["rc", "bg"].includes(kind) ? `<label class="check small hboptson"><input type="checkbox" class="hb-optson"${on ? " checked" : ""}> A list to choose from <small class="muted">(like Fighting Style: players pick on their sheet)</small></label>
     <div class="hbopts"${on ? "" : " hidden"}${Array.isArray(f.pickLv) && f.pickLv.length ? ` data-picklv="${esc(JSON.stringify(f.pickLv))}"` : ""}><label class="small">Players pick <input type="number" min="1" max="20" class="hb-pick mini" value="${esc(Array.isArray(f.pickLv) && f.pickLv.length ? f.pickLv[0][1] : f.pick || 1)}"></label>${Array.isArray(f.pickLv) && f.pickLv.length > 1 ? `<span class="muted small"> more as they level: ${f.pickLv.map(([L, k]) => `${k} at ${lvOrd(L)}`).join(", ")} (set the first number to start over)</span>` : ""}
       <div class="hboptlist">${(on ? f.opts : [{}]).map(hbOptRow).join("")}</div><button type="button" class="btn ghost small" data-act="hboptadd">+ Add a choice</button></div>` : ""}
   </div>`;
@@ -6984,9 +7427,10 @@ function hbAddRow(kind) {
 function readHbRows(kind) {
   return [...document.querySelectorAll(`#${kind}-rows .hbrow`)].map(r => {
     const o = { n: r.querySelector(".hb-n").value.trim(), d: r.querySelector("textarea.hb-d").value.trim() };
-    if (kind !== "rc") o.lv = Math.max(1, Math.min(20, Number(r.querySelector(".hb-lv").value) || 1));
+    const mech = readMechEditor(r.querySelector(":scope > .mxbox")); if (mech && mech.length) o.mech = mech; else if (r.querySelector(":scope > .mxbox[data-had]")) o.mech = []; // ([]: none, even where the rules have some)
+    if (!["rc", "bg"].includes(kind)) o.lv = Math.max(1, Math.min(20, Number(r.querySelector(".hb-lv").value) || 1));
     const on = r.querySelector(".hb-optson");
-    if (on && on.checked) { const opts = [...r.querySelectorAll(".hbopt")].map(x => ({ n: x.querySelector(".hbo-n").value.trim(), d: x.querySelector(".hbo-d").value.trim() })).filter(x => x.n);
+    if (on && on.checked) { const opts = [...r.querySelectorAll(".hbopt")].map(x => { const m = readMechEditor(x.querySelector(".mxbox")); return Object.assign({ n: x.querySelector(".hbo-n").value.trim(), d: x.querySelector(".hbo-d").value.trim() }, m && m.length ? { mech: m } : {}); }).filter(x => x.n);
       if (opts.length) { o.opts = opts; o.pick = Math.max(1, Math.min(opts.length, Number(r.querySelector(".hb-pick").value) || 1));
         const pl = r.querySelector(".hbopts").dataset.picklv; if (pl) { try { const a = JSON.parse(pl); if (a[0] && a[0][1] === o.pick) o.pickLv = a; } catch (e) {} } } }
     return o;
@@ -7245,7 +7689,8 @@ function featFields(e) {
     </div>
     <label class="check"><input type="checkbox" id="ft-rep"${f.repeatable ? " checked" : ""}> Can be taken more than once</label>
     <div class="field"><span class="flabel">Lore <small class="muted">optional flavour, shown in italics</small></span><textarea id="ft-lore" rows="3" placeholder="Where the technique comes from, who teaches it…">${esc(f.lore || "")}</textarea></div>
-    <div class="field"><span class="flabel">Features</span><div id="ftsections" class="sbsections">${featDraft(e)}</div></div>`;
+    <div class="field"><span class="flabel">Features</span><div id="ftsections" class="sbsections">${featDraft(e)}</div></div>
+    <div id="ft-mech">${mechEditorHtml(f.mech)}</div>`;
 }
 // The feat's text as a list of features (a name and what it does); text with no name stays as an unnamed paragraph.
 // SRD feats write their parts as **Name.** (bold) rather than ***Name.***; those keep their style when saved.
@@ -7262,6 +7707,7 @@ function readFeatFields() {
   const out = { kind: v("ft-kind") || "General", prereq: v("ft-prereq"), src: v("ft-src") };
   if (v("ft-lore")) out.lore = v("ft-lore");
   if (($("#ft-rep") || {}).checked) out.repeatable = true;
+  const m = readMechEditor($("#ft-mech .mxbox")); if (m && m.length) out.mech = m; else if ($("#ft-mech .mxbox[data-had]")) out.mech = [];
   return out;
 }
 // Reads a pasted feat: name, "Prerequisite: …", "Origin Feat (Prerequisite: …)" style lines, "Repeatable", and the text.
@@ -8596,6 +9042,30 @@ async function migrateTemplateParts() {
     if (made.length) toast(`Added ${made.length} harvested parts: ${made.join(", ")}.`);
   } catch (err) { console.warn("Template parts failed", err); }
   finally { migrating = false; setTimeout(maybeMigrate, 800); }
+}
+// One-time: the rules' mechanics (mechanics.js MECH_DEFAULTS) written into the library's own class features (and their
+// choices), SRD race traits and SRD feats, so they can be seen and changed in the editor. Anything with mechanics
+// already is left as it is.
+async function migrateMechanics() {
+  if (migrating || MIG_DONE.mech) return;
+  migrating = true; MIG_DONE.mech = true;
+  try {
+    const now = new Date().toISOString(); let n = 0;
+    const optMech = o => Array.isArray(o.mech) || !MECH_DEFAULTS["opt:" + featKey(o.n)] ? o : (n++, Object.assign({}, o, { mech: MECH_DEFAULTS["opt:" + featKey(o.n)] }));
+    for (const [id, e] of [...S.entries]) {
+      const doc = JSON.parse(JSON.stringify(e)); let hit = 0;
+      const fix = (list, key) => (list || []).map(f => { let g = f; const d = MECH_DEFAULTS[key(f.n)]; if (!Array.isArray(f.mech) && d) { g = Object.assign({}, g, { mech: d }); hit++; n++; }
+        if (Array.isArray(g.opts)) { const was = n; g = Object.assign({}, g, { opts: g.opts.map(optMech) }); if (n > was) hit++; } return g; });
+      if (e.type === "class" && e.cls) doc.cls.features = fix(e.cls.features, nm => "class:" + featKey(e.title) + "|" + featKey(nm));
+      else if (e.type === "subclass" && e.subclass) doc.subclass.features = fix(e.subclass.features, nm => "class:" + featKey(e.subclass.cls) + "|" + featKey(nm));
+      else if (e.type === "race" && e.race && e.srd) doc.race.traits = fix(e.race.traits, nm => "race:" + featKey(nm));
+      else if (e.type === "feat" && e.feat && /SRD/i.test(e.feat.src || "") && !Array.isArray(e.feat.mech) && MECH_DEFAULTS["feat:" + featKey(e.title)]) { doc.feat.mech = MECH_DEFAULTS["feat:" + featKey(e.title)]; hit++; n++; }
+      if (!hit) continue; doc.updated = now;
+      await S.db.doc("entries/" + id).set(doc); S.entries.set(id, doc);
+    }
+    await S.db.doc("settings/imports").set(Object.assign({}, S.imports, { mech: now }));
+    if (n) toast(`Added mechanics to ${n} feature${n === 1 ? "" : "s"} from the rules (Unarmored Defense, Rage, Ki and the like). See them in each class's editor.`);
+  } catch (e) { console.warn(e); } finally { migrating = false; }
 }
 
 // ---------- Creature stat block form: size/type/alignment, hit dice, speeds ----------
@@ -10941,7 +11411,7 @@ function vTokSideHtml(id, t) {
   let body = "";
   if (c) {
     const cid = t.ref.slice(2), P = canPlay(), eq = equippedParts(c, cid), xa = attacksPerAction(c);
-    body = `<div class="vschips"><span><b>AC</b>${esc(cAC(c))}</span><span><b>Speed</b>${esc(c.speed || "—")}</span><span><b>Init</b>${esc(cInit(c))}</span><span><b>Prof</b>${signed(cPB(c))}</span></div>
+    body = `<div class="vschips"><span><b>AC</b>${esc(cAC(c))}</span><span><b>Speed</b>${esc(cSpeed(c))}</span><span><b>Init</b>${esc(cInit(c))}</span><span><b>Prof</b>${signed(cPB(c))}</span></div>
       <div class="vsabil">${ABILS.map(([a, l]) => `<div><span>${esc(l.slice(0, 3))}</span><strong>${signed(cMod(c, a))}</strong><small>${cScore(c, a)}</small></div>`).join("")}</div>
       ${eq.rows.length || (c.attacks || []).length ? `<h3 class="fgh">Attacks${xa.n > 1 ? ` <small class="muted">×${xa.n} per Attack action</small>` : ""}</h3><table class="atktab vsatk"><tbody>${eq.rows.join("")}${(c.attacks || []).map(a => `<tr><td>${esc(a.name)}</td><td class="num">${esc(a.bonus || "")}</td><td>${esc(a.damage || "")} ${esc(a.type || "")}</td><td></td></tr>`).join("")}</tbody></table>` : ""}
       <h3 class="fgh">Resources</h3>${resourcesSectionHtml(c, cid, false, P)}
@@ -11741,7 +12211,7 @@ function vDvText(text) { const m = String(text || "").match(/darkvision[\s\S]{0,
 function vDarkvisionAuto(t) {
   const ref = t.ref || "";
   try {
-    if (ref.startsWith("c:")) { const c = S.chars.get(ref.slice(2)); if (!c) return 0; const n = vDvText(JSON.stringify([typeof charFeatList === "function" ? charFeatList(c) : c.features, c.senses, c.race, c.notes, c.traits])); if (n) return n; const r = VDV_RACES.find(([re]) => re.test(c.race || "")); return r ? r[1] : 0; }
+    if (ref.startsWith("c:")) { const c = S.chars.get(ref.slice(2)); if (!c) return 0; const mdv = typeof mechMax === "function" ? mechMax(c, "darkvision") : 0; if (mdv) return mdv; const n = vDvText(JSON.stringify([typeof charFeatList === "function" ? charFeatList(c) : c.features, c.senses, c.race, c.notes, c.traits])); if (n) return n; const r = VDV_RACES.find(([re]) => re.test(c.race || "")); return r ? r[1] : 0; }
     if (ref.startsWith("s:")) { const sm = vSummonOf(ref); return sm ? vDvText(JSON.stringify(smView(sm).sb || {})) : 0; }
     if (ref.startsWith("e:")) { const e = S.entries.get(t.form || ref.slice(2)) || S.entries.get(ref.slice(2)); return e ? vDvText(JSON.stringify(e.statblock || {}) + " " + (e.body || "").slice(0, 3000)) : 0; }
   } catch (e) {}
@@ -18554,6 +19024,7 @@ const TYPES = [
   { id: "spell", label: "Spell", plural: "Spells", subject: true },
   { id: "subclass", label: "Subclass", plural: "Subclasses", subject: true },
   { id: "race", label: "Race", plural: "Races", subject: true },
+  { id: "background", label: "Background", plural: "Backgrounds", subject: true },
   { id: "class", label: "Class", plural: "Classes", subject: true },
   { id: "feat", label: "Feat", plural: "Feats", subject: true },
   { id: "partset", label: "Part set", plural: "Part sets", subject: true }
@@ -19546,6 +20017,7 @@ function viewEntry(id) {
       : e.type === "spell" ? spellCardHtml(spellFromEntry(id, e), "", true)
       : e.type === "subclass" ? subclassHtml(id, e, true)
       : e.type === "race" ? raceHtml(id, e, true)
+      : e.type === "background" ? bgHtml(id, e, true)
       : e.type === "class" ? classHtml(id, e, true)
       : e.type === "feat" ? featHtml(id, e, true)
       : e.type === "partset" ? partsetHtml(id, e)
@@ -20035,6 +20507,8 @@ async function maybeMigrate() {
   if (!S.imports.bookLib && S.loaded.books && (S.imports.srdFeatsRaces || MIG_DONE.srdFeatsRaces)) { await migrateBookLib(); return; }
   if (!S.imports.classLevelSplit && S.loaded.chars && (S.imports.noActionImages || MIG_DONE.noActionImages)) { await migrateClassLevel(); return; }
   if (!S.imports.featOpts && (S.imports.classEntries || MIG_DONE.classEntries)) { await migrateFeatOpts(); return; }
+  if (!S.imports.mech && (S.imports.featOpts || MIG_DONE.featOpts)) { await migrateMechanics(); return; }
+  if (!S.imports.bg && (S.imports.mech || MIG_DONE.mech)) { await migrateBackgrounds(); return; }
   if (S.imports.imageLinks) return;
   migrating = true;
   try {
@@ -20243,6 +20717,9 @@ function openEditor(id, preset, embedMode) {
       </fieldset>
       <fieldset class="typefields" data-for="race"${e.type === "race" ? "" : " hidden"}><legend>Racial traits</legend>
         ${raceFields(e)}
+      </fieldset>
+      <fieldset class="typefields" data-for="background"${e.type === "background" ? "" : " hidden"}><legend>Background</legend>
+        ${bgFields(e)}
       </fieldset>
       <fieldset class="typefields" data-for="feat"${e.type === "feat" ? "" : " hidden"}><legend>Feat</legend>
         ${featFields(e)}
@@ -20676,6 +21153,7 @@ async function saveEntry(form) {
   if (type === "spell") doc.spell = readSpellFields(); else delete doc.spell;
   if (type === "subclass") doc.subclass = readSubclassFields(); else delete doc.subclass;
   if (type === "race") doc.race = readRaceFields(); else delete doc.race;
+  if (type === "background") doc.bg = readBgFields(); else delete doc.bg;
   if (type === "feat") { doc.feat = readFeatFields(); syncSections("ft"); doc.body = serializeFeatures(DRAFT.ft); } else delete doc.feat;
   if (type === "class") doc.cls = readClassFields(); else delete doc.cls;
   if (type === "creature") { const loot = readLootFields(); if (loot.length) doc.loot = loot; else delete doc.loot; const ls = ($("#loot-size") || {}).value; if (ls) doc.lootSize = ls; else delete doc.lootSize; const ssr = readSsFields(id ? S.entries.get(id) : null); if (ssr) doc.shapeshift = ssr; else delete doc.shapeshift; if (creatureSize(doc) === "Gargantuan" && $("#loot-garg")) doc.lootGarg = Number($("#loot-garg").value); else delete doc.lootGarg; }

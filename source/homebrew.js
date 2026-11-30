@@ -49,15 +49,16 @@ function raceHtml(id, e, noTitle) {
 // ----- Editor fields (inside the entry editor) -----
 // A class or subclass feature can be a choice (Fighting Style, Favoured Enemy): f.opts = [{ n, d }], players pick f.pick
 // of them on their sheet.
-function hbOptRow(o) { o = o || {}; return `<div class="hbopt"><div class="frow tight"><label class="grow"><span>Choice</span><input type="text" class="hbo-n" value="${esc(o.n || "")}" placeholder="e.g. Archery"></label><button type="button" class="btn ghost small" data-act="hboptdel" title="Remove this choice">✕</button></div><textarea class="hbo-d" rows="2" placeholder="What it does">${esc(o.d || "")}</textarea></div>`; }
+function hbOptRow(o) { o = o || {}; return `<div class="hbopt"><div class="frow tight"><label class="grow"><span>Choice</span><input type="text" class="hbo-n" value="${esc(o.n || "")}" placeholder="e.g. Archery"></label><button type="button" class="btn ghost small" data-act="hboptdel" title="Remove this choice">✕</button></div><textarea class="hbo-d" rows="2" placeholder="What it does">${esc(o.d || "")}</textarea>${mechEditorHtml(o.mech)}</div>`; }
 function hbRow(kind, f) {
   f = f || {}; const on = Array.isArray(f.opts) && f.opts.length > 0;
   return `<div class="hbrow" data-hbrow="${kind}">
-    <div class="frow tight">${kind !== "rc" ? `<label class="lvin"><span>Level</span><input type="number" min="1" max="20" class="hb-lv" value="${esc(f.lv || "")}"></label>` : ""}
+    <div class="frow tight">${!["rc", "bg"].includes(kind) ? `<label class="lvin"><span>Level</span><input type="number" min="1" max="20" class="hb-lv" value="${esc(f.lv || "")}"></label>` : ""}
       <label class="grow"><span>${kind !== "rc" ? "Feature" : "Trait"}</span><input type="text" class="hb-n" value="${esc(f.n || "")}" placeholder="${kind === "sc" ? "e.g. Dragon Binding" : kind === "cl" ? "e.g. Extra Attack" : "e.g. Darkvision"}"></label>
       <button type="button" class="btn ghost small hbdel" data-act="hbdel" title="Remove">✕</button></div>
     <div class="field"><textarea class="hb-d" rows="3" placeholder="What it does">${esc(f.d || "")}</textarea></div>
-    ${kind !== "rc" ? `<label class="check small hboptson"><input type="checkbox" class="hb-optson"${on ? " checked" : ""}> A list to choose from <small class="muted">(like Fighting Style: players pick on their sheet)</small></label>
+    ${mechEditorHtml(f.mech)}
+    ${!["rc", "bg"].includes(kind) ? `<label class="check small hboptson"><input type="checkbox" class="hb-optson"${on ? " checked" : ""}> A list to choose from <small class="muted">(like Fighting Style: players pick on their sheet)</small></label>
     <div class="hbopts"${on ? "" : " hidden"}${Array.isArray(f.pickLv) && f.pickLv.length ? ` data-picklv="${esc(JSON.stringify(f.pickLv))}"` : ""}><label class="small">Players pick <input type="number" min="1" max="20" class="hb-pick mini" value="${esc(Array.isArray(f.pickLv) && f.pickLv.length ? f.pickLv[0][1] : f.pick || 1)}"></label>${Array.isArray(f.pickLv) && f.pickLv.length > 1 ? `<span class="muted small"> more as they level: ${f.pickLv.map(([L, k]) => `${k} at ${lvOrd(L)}`).join(", ")} (set the first number to start over)</span>` : ""}
       <div class="hboptlist">${(on ? f.opts : [{}]).map(hbOptRow).join("")}</div><button type="button" class="btn ghost small" data-act="hboptadd">+ Add a choice</button></div>` : ""}
   </div>`;
@@ -89,9 +90,10 @@ function hbAddRow(kind) {
 function readHbRows(kind) {
   return [...document.querySelectorAll(`#${kind}-rows .hbrow`)].map(r => {
     const o = { n: r.querySelector(".hb-n").value.trim(), d: r.querySelector("textarea.hb-d").value.trim() };
-    if (kind !== "rc") o.lv = Math.max(1, Math.min(20, Number(r.querySelector(".hb-lv").value) || 1));
+    const mech = readMechEditor(r.querySelector(":scope > .mxbox")); if (mech && mech.length) o.mech = mech; else if (r.querySelector(":scope > .mxbox[data-had]")) o.mech = []; // ([]: none, even where the rules have some)
+    if (!["rc", "bg"].includes(kind)) o.lv = Math.max(1, Math.min(20, Number(r.querySelector(".hb-lv").value) || 1));
     const on = r.querySelector(".hb-optson");
-    if (on && on.checked) { const opts = [...r.querySelectorAll(".hbopt")].map(x => ({ n: x.querySelector(".hbo-n").value.trim(), d: x.querySelector(".hbo-d").value.trim() })).filter(x => x.n);
+    if (on && on.checked) { const opts = [...r.querySelectorAll(".hbopt")].map(x => { const m = readMechEditor(x.querySelector(".mxbox")); return Object.assign({ n: x.querySelector(".hbo-n").value.trim(), d: x.querySelector(".hbo-d").value.trim() }, m && m.length ? { mech: m } : {}); }).filter(x => x.n);
       if (opts.length) { o.opts = opts; o.pick = Math.max(1, Math.min(opts.length, Number(r.querySelector(".hb-pick").value) || 1));
         const pl = r.querySelector(".hbopts").dataset.picklv; if (pl) { try { const a = JSON.parse(pl); if (a[0] && a[0][1] === o.pick) o.pickLv = a; } catch (e) {} } } }
     return o;

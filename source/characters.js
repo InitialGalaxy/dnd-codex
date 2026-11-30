@@ -8,12 +8,15 @@ const CS = { edit: false, tab: "play", view: "sheet", timers: {}, amt: "" };
 const signed = n => (n >= 0 ? "+" : "−") + Math.abs(n);
 function cMod(c, a) { return Math.floor((cScore(c, a) - 10) / 2); }
 function cPB(c) { const o = String(c.pbOverride || "").trim(); if (o) return parseInt(o, 10) || 0; const l = Number(c.level) || 1; return 2 + Math.floor((Math.max(1, l) - 1) / 4); }
-function cSave(c, a) { return cMod(c, a) + ((c.saves || {})[a] ? cPB(c) : 0); }
-function cSkill(c, k) { const sk = SKILLS.find(s => s[0] === k); return cMod(c, sk[2]) + cPB(c) * (Number((c.skills || {})[k]) || 0); }
-function cInit(c) { const o = String(c.initOverride || "").trim(); return o ? o.replace(/^(\d)/, "+$1") : signed(cMod(c, "dex")); }
+// (Saves, skills and initiative take in what the character's features do: mechanics.js.)
+const cSaveProf = (c, a) => !!(c.saves || {})[a] || mechHasProf(c, "save", a);
+function cSave(c, a) { return cMod(c, a) + (cSaveProf(c, a) ? cPB(c) : 0) + mechSum(c, "saves"); }
+const cSkillLv = (c, k) => { const sk = SKILLS.find(s => s[0] === k); return Math.max(Number((c.skills || {})[k]) || 0, sk ? mechSkillLv(c, k, sk[1].toLowerCase()) : 0); };
+function cSkill(c, k) { const sk = SKILLS.find(s => s[0] === k), lv = cSkillLv(c, k); return cMod(c, sk[2]) + cPB(c) * lv + (lv ? 0 : mechSum(c, "checks.unproficient")); }
+function cInit(c) { const o = String(c.initOverride || "").trim(); return o ? o.replace(/^(\d)/, "+$1") : signed(cMod(c, "dex") + mechSum(c, "init")); }
 function blankCharacter(name) {
   const now = new Date().toISOString();
-  return { name: name || "New character", player: "", race: "", classes: "", level: 1, background: "", alignment: "", xp: "", ac: "10", speed: "30ft", initOverride: "", pbOverride: "", inspiration: false,
+  return { name: name || "New character", player: "", race: "", classes: "", level: 1, background: "", alignment: "", xp: "", ac: "10", speed: "", initOverride: "", pbOverride: "", inspiration: false,
     hp: { max: 10, cur: 10, temp: 0 }, hd: { die: "1d8", total: 1, used: 0 }, death: { s: 0, f: 0 },
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, saves: {}, skills: {}, attacks: [], combatNotes: "", resources: [], features: [],
     profs: { armour: [], weapons: [], tools: [], languages: "" }, equipment: "", money: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
@@ -31,6 +34,7 @@ function charChange(id, mutate, rerender) {
   if (moved) setTimeout(() => toast(`${moved} item${moved === 1 ? "" : "s"} from a storage item went back to the pack.`));
   S.chars.set(id, c);
   if (rerender !== false) render();
+  if (typeof luRefresh === "function") setTimeout(() => luRefresh(id), 0); // (the level-up dialog, if it's open)
   clearTimeout(CS.timers[id]);
   CS.timers[id] = setTimeout(async () => { await safeWrite(() => S.db.doc("characters/" + id).set(S.chars.get(id))); delete CS.timers[id]; }, 600);
 }
@@ -86,6 +90,8 @@ function viewCharacter(id) {
   const c = S.chars.get(id);
   if (!c) return S.loaded.chars ? `<div class="empty">That character no longer exists. <a href="#characters">Back to characters</a></div>` : loadingOr(false);
   const E = CS.edit && canPlay(), P = canPlay();
+  // A feature's resources follow the library (a class edited since): brought up to date on the sheet when it's opened.
+  if (P && typeof mechSyncRes === "function") { const cp = JSON.parse(JSON.stringify(c)); if (mechSyncRes(cp)) setTimeout(() => charChange(id, x => mechSyncRes(x)), 0); }
   const pb = cPB(c), hp = c.hp || {}, hd = c.hd || {}, death = c.death || {};
   const sec = (tab, cls, title, body, extra) => `<section class="csec ${cls || ""}" data-tab="${tab}"><h2 class="csh">${title}${extra || ""}</h2>${body}</section>`;
   const val = (path, v, o) => (E ? cField(path, v, o) : `<span class="cv">${esc(v == null || v === "" ? "—" : v)}</span>`);
@@ -95,19 +101,19 @@ function viewCharacter(id) {
         ${E && S.assets ? `<button class="btn ghost small" data-act="charimg" data-id="${esc(id)}">${c.image ? "Change" : "Add picture"}</button><button class="btn ghost small" data-act="chartok" data-id="${esc(id)}" title="The picture used on the tabletop">${c.token ? "Change token" : "Add token picture"}</button>${c.token ? `<img class="ctokprev" src="${esc(c.token)}" alt="Token">` : ""}` : ""}</div>
       <div class="cident">
         ${E ? `<div class="frow"><label class="grow"><span>Name</span>${cField("name", c.name)}</label><label><span>Player</span>${cField("player", c.player)}</label></div>
-          <div class="frow"><label><span>Race</span>${cField("race", c.race)}</label></div>${classPickHtml(c)}<div class="frow">
-          <div class="frow"><label><span>Background</span>${cField("background", c.background)}</label><label><span>Alignment</span>${cField("alignment", c.alignment)}</label><label><span>XP</span>${cField("xp", c.xp)}</label></div>
+          <div class="frow">${racePickHtml(c, id)}</div>${classPickHtml(c)}<div class="frow">
+          <div class="frow">${bgPickHtml(c, id)}<label><span>Alignment</span>${cField("alignment", c.alignment)}</label><label><span>XP</span>${cField("xp", c.xp)}</label></div>
           ${casterEditHtml(c)}`
         : `<h1>${esc(c.name)}</h1><p class="csub">${esc(charSub(c)) || "—"}${c.alignment ? ` · ${esc(c.alignment)}` : ""}</p>${c.player ? `<p class="muted small">Played by ${esc(c.player)}</p>` : ""}${charRidingHtml(id)}`}
       </div>
-      <div class="cacts">${P ? `<button class="btn ghost" data-act="crest" data-v="short" data-id="${esc(id)}">Short rest</button><button class="btn ghost" data-act="crest" data-v="long" data-id="${esc(id)}">Long rest</button><button class="btn${E ? "" : " ghost"}" data-act="cedit">${E ? "Done editing" : "Edit sheet"}</button>` : ""}${!READONLY ? `<button class="btn ghost hidebtn${c.hidden ? " on" : ""}" data-act="togglecharhide" data-id="${esc(id)}" aria-pressed="${!!c.hidden}" title="${c.hidden ? "Players can't see this character" : "Players can see this character"}">${c.hidden ? "👁 Hidden from players" : "Hide from players"}</button>` : ""}</div>
+      <div class="cacts">${P ? `${!E && (Number(c.level) || 1) < 20 && charClasses(c).length ? `<button class="btn ghost" data-act="ludlg" data-id="${esc(id)}" title="Add a level, and make any choices still open">⬆ Level up</button>` : ""}<button class="btn ghost" data-act="crest" data-v="short" data-id="${esc(id)}">Short rest</button><button class="btn ghost" data-act="crest" data-v="long" data-id="${esc(id)}">Long rest</button><button class="btn${E ? "" : " ghost"}" data-act="cedit">${E ? "Done editing" : "Edit sheet"}</button>` : ""}${!READONLY ? `<button class="btn ghost hidebtn${c.hidden ? " on" : ""}" data-act="togglecharhide" data-id="${esc(id)}" aria-pressed="${!!c.hidden}" title="${c.hidden ? "Players can't see this character" : "Players can see this character"}">${c.hidden ? "👁 Hidden from players" : "Hide from players"}</button>` : ""}</div>
     </header>`;
 
   const vit = (label, inner, sub) => `<div class="vit"><span class="vl">${label}</span><strong>${inner}</strong>${sub ? `<span class="vs">${sub}</span>` : ""}</div>`;
   const vitals = `<div class="vitals">
       ${vit("Armour Class", E ? cField("ac", c.ac, { cls: "mid", ph: String(acCalc(c).total) }) : esc(cAC(c)), E ? "blank = auto" : String(c.ac == null ? "" : c.ac).trim() ? "" : "auto")}
       ${vit("Initiative", E ? cField("initOverride", c.initOverride, { cls: "mid", ph: cInit(Object.assign({}, c, { initOverride: "" })) }) : esc(cInit(c)), E ? "blank = Dex" : "")}
-      ${vit("Speed", E ? cField("speed", c.speed, { cls: "mid" }) : esc(c.speed || "—"))}
+      ${vit("Speed", E ? cField("speed", c.speed, { cls: "mid", ph: cSpeed(Object.assign({}, c, { speed: "" })) }) : esc(cSpeed(c)))}
       ${vit("Proficiency", E ? cField("pbOverride", c.pbOverride, { cls: "mid", ph: signed(2 + Math.floor((Math.max(1, Number(c.level) || 1) - 1) / 4)) }) : signed(pb), E ? "blank = by level" : "")}
       ${vit("Passive Perception", 10 + cSkill(c, "perception"))}
       <button class="vit insp${c.inspiration ? " on" : ""}" data-act="cinsp" data-id="${esc(id)}"${P ? "" : " disabled"} aria-pressed="${!!c.inspiration}"><span class="vl">Inspiration</span><strong>${c.inspiration ? "★" : "☆"}</strong></button>
@@ -147,9 +153,9 @@ function viewCharacter(id) {
   const abil = sec("stats", "cabil", "Abilities", `<div class="abilgrid">${ABILS.map(([a, label]) => `<div class="abox">
         <span class="al">${label}</span><strong>${signed(cMod(c, a))}</strong>
         ${E ? cField("abilities." + a, (c.abilities || {})[a], { num: 1, cls: "score", label: label + " score" }) : `<span class="score">${cScore(c, a)}</span>`}${asiDeltas(c)[a] ? `<span class="vs">${E ? `base, +${asiDeltas(c)[a]} from level-ups = ${cScore(c, a)}` : `+${asiDeltas(c)[a]} from level-ups`}</span>` : ""}
-        <button class="save${(c.saves || {})[a] ? " on" : ""}" data-act="csave" data-v="${a}" data-id="${esc(id)}"${E ? "" : " disabled"} aria-pressed="${!!(c.saves || {})[a]}" title="${E ? "Tap to toggle saving throw proficiency" : ""}"><i></i>Save ${signed(cSave(c, a))}</button>
+        <button class="save${cSaveProf(c, a) ? " on" : ""}${!(c.saves || {})[a] && cSaveProf(c, a) ? " auto" : ""}" data-act="csave" data-v="${a}" data-id="${esc(id)}"${E && !(!(c.saves || {})[a] && cSaveProf(c, a)) ? "" : " disabled"} aria-pressed="${cSaveProf(c, a)}" title="${!(c.saves || {})[a] && cSaveProf(c, a) ? "From a feature" : E ? "Tap to toggle saving throw proficiency" : ""}"><i></i>Save ${signed(cSave(c, a))}</button>
       </div>`).join("")}</div>`);
-  const skills = sec("stats", "cskills", "Skills", `<ul class="skilllist">${SKILLS.map(([k, label, ab]) => { const lv = Number((c.skills || {})[k]) || 0; return `<li class="lv${lv}">
+  const skills = sec("stats", "cskills", "Skills", `<ul class="skilllist">${SKILLS.map(([k, label, ab]) => { const lv = cSkillLv(c, k); return `<li class="lv${lv}">
       <button class="prof" data-act="cskill" data-v="${k}" data-id="${esc(id)}"${E ? "" : " disabled"} aria-label="${label}: ${["not proficient", "proficient", "expertise"][lv]}" title="${E ? "Tap: none → proficient → expertise" : ["", "Proficient", "Expertise"][lv]}"></button>
       <span class="sk">${label} <small>${ab.toUpperCase()}</small></span><strong>${signed(cSkill(c, k))}</strong></li>`; }).join("")}</ul>
       ${E ? `<p class="muted small">Tap the circles to cycle: none, proficient, expertise.</p>` : ""}`);
@@ -167,7 +173,8 @@ function viewCharacter(id) {
       : `<div class="fitem plain">${lv ? `<span class="flv" title="Level ${lv}">${lv}</span>` : ""}<strong>${esc(f.name)}</strong>${f.note ? ` <span class="muted">${esc(f.note)}</span>` : ""}</div>`) + featPicksHtml(c, f, P)).join("")}</div>`).join("") : `<p class="muted small">No features yet.</p>`));
 
   const pr = c.profs || {};
-  const profs = sec("features", "cprof", "Proficiencies &amp; languages", profSectionHtml(c, E));
+  const fromFeat = typeof mechOf === "function" ? MECH_PROFS.map(([k, l]) => { const v = mechProfs(c, k); return v.length ? `${l}${/s$/.test(l) ? "" : "s"}: ${v.map(x => x.replace(/\b\w/g, m => m.toUpperCase())).join(", ")}` : ""; }).filter(Boolean) : [];
+  const profs = sec("features", "cprof", "Proficiencies &amp; languages", profSectionHtml(c, E) + (fromFeat.length ? `<p class="muted small">From features · ${esc(fromFeat.join(" · "))}</p>` : ""));
 
 
   const nt = c.notes || {}, ap = c.appearance || {};
@@ -180,6 +187,7 @@ function viewCharacter(id) {
   return `<article class="sheet${E ? " editing" : ""}" data-tab="${CS.tab}" data-id="${esc(id)}">
     <div class="crumbs"><a href="#characters">← Characters</a></div>
     ${head}
+    ${P && !E ? todoBarHtml(c, id) : ""}
     <div class="cview seg kindseg" role="group" aria-label="Sheet, inventory or summons">${[["sheet", "Sheet"], ["inv", "Inventory"], ["sum", "Summons"]].map(([k, l]) => `<button class="${CS.view === k ? "on" : ""}" data-act="cview" data-v="${k}" aria-pressed="${CS.view === k}">${l}${k === "inv" ? ` <span>${Object.keys(invOf(c).slots).length}</span>` : k === "sum" && smList(c).length ? ` <span>${smList(c).length}</span>` : ""}</button>`).join("")}</div>
     ${CS.view === "inv" ? invViewHtml(c, id) : CS.view === "sum" ? summonsViewHtml(c, id) : `<nav class="ctabs" aria-label="Sheet sections">${[...CHAR_TABS, ...(casterOf(c) ? [["spells", "Spells"]] : [])].map(([k, l]) => `<button class="${CS.tab === k ? "on" : ""}" data-act="ctab" data-v="${k}" aria-pressed="${CS.tab === k}">${l}</button>`).join("")}</nav>
     <div class="cgrid">

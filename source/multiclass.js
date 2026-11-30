@@ -25,10 +25,11 @@ function hpAutoMax(c) {
   const con = cMod(c, "con"), bonus = Number(c.hpBonus) || 0; let t = 0;
   L.forEach((x, i) => { const die = hpDie(x.name), rolls = x.rolls || {};
     for (let lv = 1; lv <= (Number(x.level) || 1); lv++) { const r = i === 0 && lv === 1 ? die : Math.min(die, Math.max(1, Number(rolls[lv]) || hpAvg(die))); t += Math.max(1, r + con) + bonus; } });
-  return t;
+  return t + (typeof mechSum === "function" ? mechSum(c, "hp") : 0); // (features: Dwarven Toughness, Draconic Resilience…)
 }
 // Run on every change to a sheet (from charChange).
 function charDerive(c) {
+  if (typeof mechSyncRes === "function") try { mechSyncRes(c); } catch (e) { console.warn(e); } // (features' resources onto the sheet)
   if (Array.isArray(c.classList) && c.classList.length) {
     c.classList = c.classList.map(x => Object.assign({}, x, { level: Math.max(1, Math.min(20, Math.round(Number(x.level) || 1))) }));
     c.level = c.classList.reduce((a, x) => a + x.level, 0);
@@ -124,7 +125,7 @@ function withOpts(f, cls, lvl) { let o = f; if (!(Array.isArray(f.opts) && f.opt
 function fillAllClassFeatures(c, withSub) {
   return charClasses(c).flatMap((x, i) => { const hb = i === 0 ? charSubclassEntry(c) : subEntryOf(x.name, x.subclass, x.subclassRef), d = classFeats(x.name);
     const srdSub = !hb && d && (i === 0 ? c.subclass : x.subclass) && (i === 0 ? c.subclass : x.subclass) === d.subs[0];
-    const own = hb && withSub ? subclassFeatures(hb[1], x.level).map(f => Object.assign({ n: f.n, lv: Number(f.lv) || 1, d: f.d || "", sub: hb[1].title }, Array.isArray(f.opts) && f.opts.length ? { opts: f.opts, pick: f.pick, pickLv: f.pickLv } : {})) : [];
+    const own = hb && withSub ? subclassFeatures(hb[1], x.level).map(f => Object.assign({ n: f.n, lv: Number(f.lv) || 1, d: f.d || "", sub: hb[1].title }, Array.isArray(f.opts) && f.opts.length ? { opts: f.opts, pick: f.pick, pickLv: f.pickLv } : {}, Array.isArray(f.mech) ? { mech: f.mech } : {})) : [];
     return [...srdClassFeatures(x.name, x.level, withSub && srdSub), ...own].map(f => withOpts(Object.assign({}, f, { cls: x.name }), x.name, x.level)); });
 }
 // ---------- Features from the books, automatically ----------
@@ -136,11 +137,12 @@ function autoFeatures(c) {
   const out = [];
   try {
     const multi = charMulti(c);
-    if (charClasses(c).length) fillAllClassFeatures(c, true).forEach(f => out.push(Object.assign({ name: f.n, source: "Class", note: (f.sub ? f.sub + " · " : "") + (multi ? f.cls + " " : "") + "level " + f.lv, desc: f.d || "", auto: 1 }, f.opts ? { opts: f.opts, pick: f.pick, optNote: f.optNote } : {})));
+    if (charClasses(c).length) fillAllClassFeatures(c, true).forEach(f => out.push(Object.assign({ name: f.n, source: "Class", note: (f.sub ? f.sub + " · " : "") + (multi ? f.cls + " " : "") + "level " + f.lv, desc: f.d || "", auto: 1, cls: f.cls }, f.opts ? { opts: f.opts, pick: f.pick, optNote: f.optNote } : {}, Array.isArray(f.mech) ? { mech: f.mech } : {})));
     const race = detectRaceChoice(c);
     if (race) { const rd = !race.startsWith("hb:") && SRD_RACE_TRAITS[race], t = String(c.race || "").toLowerCase(), sub = rd ? Object.keys(rd.sub).find(s => t.includes(s.toLowerCase())) || "" : "";
       const rn = race.startsWith("hb:") ? ((S.entries.get(race.slice(3)) || {}).title || "Race") : race;
-      fillRaceTraits(race, sub).forEach(f => out.push({ name: f.n, source: "Race", note: rn, desc: f.d || "", auto: 1 })); }
+      fillRaceTraits(race, sub).forEach(f => out.push(Object.assign({ name: f.n, source: "Race", note: rn, desc: f.d || "", auto: 1 }, Array.isArray(f.mech) ? { mech: f.mech } : {}))); }
+    if (typeof bgAutoFeatures === "function") bgAutoFeatures(c).forEach(f => out.push(f)); // the background's (backgrounds.js)
     // Feats added with + Feat (c.feats = [{ ref, name }]): the library's feat, not editable on the sheet.
     (c.feats || []).forEach(ft => { const e = ft.ref && S.entries.get(ft.ref); out.push({ name: e ? e.title : ft.name || "Feat", source: "Feat", note: e && e.feat ? [e.feat.kind, e.feat.prereq].filter(Boolean).join(" · ") : "", desc: e ? e.body || "" : "", auto: 1, featRef: ft.ref }); });
   } catch (e) { console.warn(e); }
