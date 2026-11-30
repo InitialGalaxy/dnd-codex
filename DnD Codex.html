@@ -9823,11 +9823,11 @@ function vApplyView() { const st = document.getElementById("vstage"); if (st) { 
 // at the current zoom, full detail only when zoomed right in. Pictures more than a screen away from the view aren't
 // loaded at all (their image is dropped once they're two screens away, so a big map doesn't fill memory as you pan).
 function vViewRect(pad) { const vw = document.getElementById("vview"); if (!vw) return null; const k = VCELL * VTT.zoom, w = vw.clientWidth / k, h = vw.clientHeight / k, x = -VTT.panX / k, y = -VTT.panY / k; pad = pad || 0; return [x - w * pad, y - h * pad, w * (1 + 2 * pad), h * (1 + 2 * pad)]; }
-function vLodSrc(o) { if (!o.lod || !o.lod.length) return o.img; const need = VCELL * VTT.zoom * (window.devicePixelRatio || 1) * 0.85; let best = o.img;
+function vLodSrc(o) { if (!o.lod || !o.lod.length) return vObjSrc(o); const need = VCELL * VTT.zoom * (window.devicePixelRatio || 1) * 0.85; let best = o.img;
   for (const [px, url] of o.lod) { if (px >= need) best = url; else break; } return best; }
 const vObjIn = (o, R) => { const m = o.rot ? Math.max(o.w, o.h) / 2 : 0, cx = o.x + o.w / 2, cy = o.y + o.h / 2, hw = o.rot ? m : o.w / 2, hh = o.rot ? m : o.h / 2; return cx + hw >= R[0] && cx - hw <= R[0] + R[2] && cy + hh >= R[1] && cy - hh <= R[1] + R[3]; };
 const vFarOn = () => { const cur = vPageNow(); return VTT.zoom < 0.3 && !!(cur && cur.p && (cur.p.objs || []).some(o => o.far)); };
-function vImgAttr(o) { if (!o.lod && !(o.w * o.h > 64)) return `src="${esc(o.img)}"`; if (vFarOn() && (o.lod || o.roof)) return `data-lazy="1"`; const R = vViewRect(1); if (!R || vObjIn(o, R)) return `src="${esc(vLodSrc(o))}"`; return `data-lazy="1"`; }
+function vImgAttr(o) { if (!o.lod && !(o.w * o.h > 64)) return `src="${esc(vObjSrc(o))}"`; if (vFarOn() && (o.lod || o.roof)) return `data-lazy="1"`; const R = vViewRect(1); if (!R || vObjIn(o, R)) return `src="${esc(vLodSrc(o))}"`; return `data-lazy="1"`; }
 let vCullRaf = 0; const vCullSoon = () => { if (!vCullRaf) vCullRaf = requestAnimationFrame(() => { vCullRaf = 0; vCull(); vWallsPaint(); }); };
 // The GM's wall lines: drawn on a canvas just the size of the screen, only the walls in view, again on each pan or zoom
 // (thousands of lines as one drawing made every zoom step slow). Same colours as before: doors, windows, secret, other floors.
@@ -14845,7 +14845,7 @@ function genPage(o, opt) {
   B.levels.forEach(L => {
     objs.push({ id: id(), layer: "map", level: L.level, x: ox - GEN_PAD, y: oy - GEN_PAD, w: B.W + GEN_PAD * 2, h: B.H + GEN_PAD * 2, img: genUrl(genFloorSvg(B, L, false, o.seed)) });
     // The furniture: each piece its own object on the map layer, on the grid, so you can move, turn or delete it.
-    genFurnBoxes(L).forEach(f => objs.push(Object.assign({ id: id(), layer: "map", level: L.level, x: ox + f.x, y: oy + f.y, w: f.w, h: f.h, img: f.src, name: f.a.name, furn: 1 }, f.rot ? { rot: f.rot } : {})));
+    genFurnBoxes(L).forEach(f => { const ob = Object.assign({ id: id(), layer: "map", level: L.level, x: ox + f.x, y: oy + f.y, w: f.w, h: f.h, img: f.src, name: f.a.name, furn: 1 }, f.rot ? { rot: f.rot } : {}); objs.push(ob); if (opt && opt.live) (genFurnBoxes.last || (genFurnBoxes.last = new WeakMap())).set(ob, f.a.id); });
     objs.push({ id: id(), layer: "gm", level: L.level, x: ox, y: oy, w: B.W, h: B.H, img: genUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${B.W * P} ${B.H * P}" width="${B.W * P}" height="${B.H * P}">${L.rooms.map(rm => `<text x="${(rm.x + rm.w / 2) * P}" y="${(rm.y + rm.h / 2) * P}" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" text-anchor="middle" dominant-baseline="central">${esc(rm.n)}${rm.secret ? " (secret)" : ""}</text>`).join("")}</svg>`) });
     const gt = L.gates || new Set();
     genEdges(L, B.W, B.H).forEach(e => { if (gt.has(e.k)) return; const meta = L.doors.has(e.k) ? Object.assign({ k: "door", id: vid("d"), open: false }, L.secret.has(e.k) ? { secret: true } : {}) : L.wins.has(e.k) ? { k: "window", id: vid("d") } : null;
@@ -14863,6 +14863,10 @@ function genPage(o, opt) {
   // One stairs link per staircase: each joins its two floors only.
   (B.stairs || []).forEach(t => links.push({ id: vid("l"), kind: "stairs", x: ox + t.x, y: oy + t.y, w: t.w, h: t.h, levels: [t.lo, t.lo + 1] }));
   objs.forEach(x => { x.gb = 1; }); // (made by the generator: rebuilding the map replaces these, and keeps anything added since)
+  // A live map (live.js): no pictures kept, only which part of the plan each is (rc) or which piece of furniture (fa).
+  if (opt && opt.live) { let n = 0; objs.forEach(x => { if (!String(x.img).startsWith(LIVE_SVG) || x.layer === "gm") return;
+    if (x.furn) { const f = genFurnBoxes.last && genFurnBoxes.last.get(x); if (f) { x.fa = f; x.img = ""; } return; }
+    x.rc = "r" + n++; x._svg = decodeURIComponent(x.img.slice(LIVE_SVG.length)); x.img = ""; }); }
   if (opt && opt.split) return { B, walls, ext, page: { objs, areas, links, roofLvl } }; // a town loads a building's inside on its own (town.js)
   return { B, page: { w: W, h: H, bg: "#6f8f4f", grid: true, light: false, fogMem: true, objs, walls: genMergeWalls(walls), areas, links, levelNames: names, minLevel: B.cellar ? -1 : 0, maxLevel: roofLvl } };
 }
@@ -14906,7 +14910,7 @@ function viewGen(camp, kind, type) {
       <h2 class="sect">Your buildings <span>${saved.length}</span></h2>
       ${tagSet.size ? `<div class="gentags">${["", ...[...tagSet].sort()].map(t => `<button class="chip${tf === t ? " on" : ""}" data-act="gentagf" data-v="${esc(t)}">${t ? esc(t) : "All"}</button>`).join("")}</div>` : ""}
       ${shown.length ? `<div class="gensaved">${shown.map(([pid, p]) => { const g = p.gen, T = genType(g.type), plan = (p.objs || []).find(x => x.layer === "map" && (x.level || 0) === 0 && x.x > 0);
-        return `<article class="gensave"><div class="genthumb">${plan ? `<img src="${esc(plan.img)}" alt="">` : ""}</div><div class="gensavebody"><strong>${esc(p.name)}</strong><span class="muted small">${T.icon} ${esc(T.name)}${g.custom ? "" : ` · ${esc(g.size)}`}</span>${(g.tags || []).length ? `<span class="gentaglist">${g.tags.map(t => `<span class="chip small">${esc(t)}</span>`).join("")}</span>` : ""}
+        return `<article class="gensave"><div class="genthumb">${plan ? `<img src="${esc(vObjSrc(plan, p))}" alt="">` : ""}</div><div class="gensavebody"><strong>${esc(p.name)}</strong><span class="muted small">${T.icon} ${esc(T.name)}${g.custom ? "" : ` · ${esc(g.size)}`}</span>${(g.tags || []).length ? `<span class="gentaglist">${g.tags.map(t => `<span class="chip small">${esc(t)}</span>`).join("")}</span>` : ""}
           <div class="acts"><button class="btn small" data-act="genplace" data-id="${esc(pid)}" data-camp="${esc(camp)}">Place in the campaign</button><a class="btn ghost small" href="#gen-${esc(camp)}/building/${esc(g.type)}" data-act="genedit" data-id="${esc(pid)}">Edit</a><button class="btn ghost small danger" data-act="gendel" data-id="${esc(pid)}">Delete</button></div></div></article>`; }).join("")}</div>`
         : `<p class="muted small">${saved.length ? "None with that tag." : "None yet. Generate one and press Save."}</p>`}</section>`;
   }
@@ -14985,13 +14989,13 @@ async function genStoreImages(page, msg) {
 }
 async function genSaveLib(o) {
   if (!S.vttCamps.has(VGEN)) await vSave("vttcamps/" + VGEN, { name: "Generated buildings", workshop: true, genlib: true, created: new Date().toISOString() });
-  const { page } = genPage(o), T = genType(o.type), pid = o.pid && S.vttPages.has(o.pid) ? o.pid : vid("p"); await genStoreImages(page);
+  const T = genType(o.type), { page } = genPage(o, { live: true }), pid = o.pid && S.vttPages.has(o.pid) ? o.pid : vid("p"); liveStrip(page);
   await vSave("vttpages/" + pid, Object.assign(page, { camp: VGEN, name: o.name || T.name, order: 0, folder: "", open: false, gen: genKeep(o), created: new Date().toISOString() }));
   return pid;
 }
 async function genPlace(camp, o) {
-  const { page } = genPage(o), T = genType(o.type), pid = vid("p"), order = vPages(camp).length; await genStoreImages(page);
-  await vSave("vttpages/" + pid, Object.assign(page, { camp, name: o.name || T.name, order, folder: "Buildings", open: false, gen: genKeep(o), created: new Date().toISOString() },
+  const T = genType(o.type), gen = liveGen(o), { page } = genPage(gen, { live: true }), pid = vid("p"), order = vPages(camp).length; liveStrip(page);
+  await vSave("vttpages/" + pid, Object.assign(page, { camp, name: o.name || T.name, order, folder: "Buildings", open: false, gen, created: new Date().toISOString() },
     o._base ? { kind: "base", playerEdit: true, open: true, folder: o._folder || "" } : { kind: "live" }));
   for (let i = 0; i < 40 && !S.vttPages.has(pid); i++) await new Promise(res => setTimeout(res, 50)); // wait for the new map to arrive
   VTT.camp = camp; VTT.page = pid; if (location.hash === "#vtt-" + camp) render(); else location.hash = "vtt-" + camp; toast(`${o.name || T.name} is a new map in ${(S.vttCamps.get(camp) || {}).name || "the campaign"}. The players stay where they are.`);
@@ -16432,7 +16436,7 @@ async function gedSaveMap(btn) {
   if (probs.length && !(await confirmBox(`There ${probs.length === 1 ? "is 1 thing" : `are ${probs.length} things`} to fix before it plays right (listed under the plan). Save to the map anyway?`, "Save anyway"))) return;
   btn.disabled = true; btn.textContent = "Drawing the map…";
   try {
-    const { page } = genPage(o); await genStoreImages(page, "Drawing the map");
+    const { page } = genPage(o, { live: true }); liveStrip(page);
     // Anything added to the map since it was made stays (tokens' own pictures, the GM's notes); what the building made is replaced.
     const marked = p.genMarked || (p.objs || []).some(x => x.gb), keep = (p.objs || []).filter(x => x.layer === "token" || (marked && !x.gb));
     // Doors where they were keep their state (open, locked).
@@ -16753,6 +16757,60 @@ document.addEventListener("keydown", ev => { if (ev.code !== "Space" || !documen
 document.addEventListener("keyup", ev => { if (ev.code !== "Space") return; GEDP.space = false; const vp = document.getElementById("ged-vp"); if (vp) vp.classList.remove("canpan"); });
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=gedzoom]"); if (!b) return; const vp = document.getElementById("ged-vp"); if (!vp) return;
   const v = Number(b.dataset.v); if (v === 0) gedViewSet(1, 0, 0); else gedZoomAt(v > 0 ? 1.25 : 0.8, vp.clientWidth / 2, vp.clientHeight / 2); });
+
+// ===== Live maps: pictures drawn on this device from the map's plan, only for what's on screen =====
+// A live map (a building from the generators, a player base) stores its plan (page.gen) and, for each of its pictures,
+// which part of the plan it is: obj.rc (the yard, a floor, the roof) or obj.fa (a piece of furniture, by its id in the
+// furniture library). Nothing is drawn ahead of time or uploaded: syncing moves only the plan.
+//
+// How it's drawn (the way tiled map engines and games do it):
+// - Culling: the board only asks for pictures near the screen (vCull, vImgAttr); the rest have no picture at all.
+// - Vector rasterising: each picture goes to the browser as an SVG, which its compositor rasterises in tiles on its own
+//   threads at whatever zoom the board is at, so it's crisp zoomed in and costs nothing until it's seen.
+// - Caching: a plan is turned into pictures once (genPage) and the SVGs kept, least recently used let go past a budget.
+// - Players get a copy of the plan without room names or secret doors (server.js genPublic): it draws the same pictures.
+const LIVE = { plans: new Map(), bytes: 0, furl: new Map(), lib: null, libMap: null };
+const LIVE_SVG = "data:image/svg+xml;charset=utf-8,";
+const liveBudget = () => ((navigator.deviceMemory || 8) <= 4 ? 24 : 80) * 1048576; // SVG text kept in memory
+function liveHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ":" + s.length; }
+
+// A plan's pictures, by rc: drawn once, kept while there's room.
+function livePlan(gen) {
+  const k = liveHash(JSON.stringify(gen)); let e = LIVE.plans.get(k);
+  if (e) { LIVE.plans.delete(k); LIVE.plans.set(k, e); return e; }
+  e = { k, svg: new Map(), url: new Map(), bytes: 0 };
+  try { const { page } = genPage(gen, { live: true }); page.objs.forEach(o => { if (o.rc && o._svg) { e.svg.set(o.rc, o._svg); e.bytes += o._svg.length; } }); }
+  catch (err) { console.warn("Couldn't draw the map's plan", err); }
+  LIVE.plans.set(k, e); LIVE.bytes += e.bytes;
+  for (const [ok, old] of LIVE.plans) { if (LIVE.bytes <= liveBudget() || LIVE.plans.size <= 2) break; if (ok === k) continue; old.url.forEach(u => URL.revokeObjectURL(u)); LIVE.bytes -= old.bytes; LIVE.plans.delete(ok); }
+  return e;
+}
+// The furniture library by id (it changes rarely: looked up again when it does).
+function liveFurn(id) {
+  const lib = genFurnLib(); if (LIVE.lib !== lib) { LIVE.lib = lib; LIVE.libMap = new Map(lib.map(a => [a.id, a])); }
+  const a = LIVE.libMap.get(id); if (!a) return "";
+  if (!String(a.src).startsWith(LIVE_SVG)) return a.src || ""; // (an uploaded picture: as it is)
+  const was = LIVE.furl.get(id); if (was && was.src === a.src) return was.url; if (was) URL.revokeObjectURL(was.url);
+  const url = URL.createObjectURL(new Blob([decodeURIComponent(a.src.slice(LIVE_SVG.length))], { type: "image/svg+xml" })); LIVE.furl.set(id, { src: a.src, url }); return url;
+}
+// What an object on the board shows: its own picture, or one drawn from the plan.
+function vObjSrc(o, p) {
+  if (o.img) return o.img;
+  if (o.fa) return liveFurn(o.fa);
+  if (o.rc) { if (!p) { const cur = typeof vPageNow === "function" && vPageNow(); p = cur && cur.p; } if (!p || !p.gen) return "";
+    const e = livePlan(p.gen); let u = e.url.get(o.rc); if (u) return u; const svg = e.svg.get(o.rc); if (!svg) return "";
+    u = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })); e.url.set(o.rc, u); return u; }
+  return "";
+}
+const vIsLive = p => !!(p && (p.objs || []).some(o => o.rc));
+// A generated building as it's kept on a live map: its plan written out (so players can be given it without its secrets,
+// and so it's the same however the generator changes later), from whatever the generator made.
+function liveGen(o) {
+  const g = genKeep(o); if (g.custom) return g;
+  const B = genBuilding(o); return Object.assign(g, { type: "custom", from: o.type, size: "custom", custom: gedFromB(B) });
+}
+// (What's kept of a live page's objects: the plan's own drawings aren't.)
+function liveStrip(page) { (page.objs || []).forEach(o => { delete o._svg; }); return page; }
 
 // ===== Villages =====
 // After the research on medieval villages: most people lived in nucleated villages — houses along a street (a "row" or street

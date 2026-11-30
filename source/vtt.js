@@ -603,11 +603,11 @@ function vApplyView() { const st = document.getElementById("vstage"); if (st) { 
 // at the current zoom, full detail only when zoomed right in. Pictures more than a screen away from the view aren't
 // loaded at all (their image is dropped once they're two screens away, so a big map doesn't fill memory as you pan).
 function vViewRect(pad) { const vw = document.getElementById("vview"); if (!vw) return null; const k = VCELL * VTT.zoom, w = vw.clientWidth / k, h = vw.clientHeight / k, x = -VTT.panX / k, y = -VTT.panY / k; pad = pad || 0; return [x - w * pad, y - h * pad, w * (1 + 2 * pad), h * (1 + 2 * pad)]; }
-function vLodSrc(o) { if (!o.lod || !o.lod.length) return o.img; const need = VCELL * VTT.zoom * (window.devicePixelRatio || 1) * 0.85; let best = o.img;
+function vLodSrc(o) { if (!o.lod || !o.lod.length) return vObjSrc(o); const need = VCELL * VTT.zoom * (window.devicePixelRatio || 1) * 0.85; let best = o.img;
   for (const [px, url] of o.lod) { if (px >= need) best = url; else break; } return best; }
 const vObjIn = (o, R) => { const m = o.rot ? Math.max(o.w, o.h) / 2 : 0, cx = o.x + o.w / 2, cy = o.y + o.h / 2, hw = o.rot ? m : o.w / 2, hh = o.rot ? m : o.h / 2; return cx + hw >= R[0] && cx - hw <= R[0] + R[2] && cy + hh >= R[1] && cy - hh <= R[1] + R[3]; };
 const vFarOn = () => { const cur = vPageNow(); return VTT.zoom < 0.3 && !!(cur && cur.p && (cur.p.objs || []).some(o => o.far)); };
-function vImgAttr(o) { if (!o.lod && !(o.w * o.h > 64)) return `src="${esc(o.img)}"`; if (vFarOn() && (o.lod || o.roof)) return `data-lazy="1"`; const R = vViewRect(1); if (!R || vObjIn(o, R)) return `src="${esc(vLodSrc(o))}"`; return `data-lazy="1"`; }
+function vImgAttr(o) { if (!o.lod && !(o.w * o.h > 64)) return `src="${esc(vObjSrc(o))}"`; if (vFarOn() && (o.lod || o.roof)) return `data-lazy="1"`; const R = vViewRect(1); if (!R || vObjIn(o, R)) return `src="${esc(vLodSrc(o))}"`; return `data-lazy="1"`; }
 let vCullRaf = 0; const vCullSoon = () => { if (!vCullRaf) vCullRaf = requestAnimationFrame(() => { vCullRaf = 0; vCull(); vWallsPaint(); }); };
 // The GM's wall lines: drawn on a canvas just the size of the screen, only the walls in view, again on each pan or zoom
 // (thousands of lines as one drawing made every zoom step slow). Same colours as before: doors, windows, secret, other floors.

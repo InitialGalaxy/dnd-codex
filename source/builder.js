@@ -139,7 +139,7 @@ async function gedSaveMap(btn) {
   if (probs.length && !(await confirmBox(`There ${probs.length === 1 ? "is 1 thing" : `are ${probs.length} things`} to fix before it plays right (listed under the plan). Save to the map anyway?`, "Save anyway"))) return;
   btn.disabled = true; btn.textContent = "Drawing the map…";
   try {
-    const { page } = genPage(o); await genStoreImages(page, "Drawing the map");
+    const { page } = genPage(o, { live: true }); liveStrip(page);
     // Anything added to the map since it was made stays (tokens' own pictures, the GM's notes); what the building made is replaced.
     const marked = p.genMarked || (p.objs || []).some(x => x.gb), keep = (p.objs || []).filter(x => x.layer === "token" || (marked && !x.gb));
     // Doors where they were keep their state (open, locked).

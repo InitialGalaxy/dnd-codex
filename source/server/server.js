@@ -101,7 +101,7 @@ function playerCopy(p, doc) {
   if (!doc || !p.startsWith("vttpages/")) return doc;
   // (A generated building's plan names every room and marks its secret doors: players only get it on a map they may edit.)
   const out = Object.assign({}, doc, { objs: (doc.objs || []).filter(o => o && o.layer !== "gm"), walls: (doc.walls || []).map(w => Array.isArray(w) && w[5] && w[5].secret ? w.slice(0, 5) : w) });
-  if (!doc.playerEdit) delete out.gen;
+  if (!doc.playerEdit) { const pub = genPublic(doc.gen); if (pub) out.gen = pub; else delete out.gen; }
   return out;
 }
 const PLAYER_COLS = ["entries", "books", "tags", "characters", "map", "maptowns", "settings", "vttcamps", "vttpages", "vtttokens", "vttfog", "vttlive", "vttdraw"];
@@ -190,6 +190,15 @@ function playerJourney(old, j) {
   return { stops: j.stops || [], pace: ["slow", "normal", "fast"].includes(j.pace) ? j.pace : "normal", veh: typeof j.veh === "string" ? j.veh.slice(0, 80) : "",
     party: j.party && typeof j.party === "object" ? j.party : {}, mph: j.mph && typeof j.mph === "object" ? j.mph : {},
     ...(Array.isArray(j.who) ? { who: j.who.filter(x => typeof x === "string").slice(0, 60) } : {}) };
+}
+// A live map's plan as players get it: what draws the same pictures, without room names, secret rooms or secret doors
+// (a secret door is drawn as the wall it looks like). Only a plan written out (custom) can be cleaned: others aren't sent.
+function genPublic(gen) {
+  if (!gen || typeof gen !== "object" || !gen.custom || !Array.isArray(gen.custom.levels)) return null;
+  const g = JSON.parse(JSON.stringify(gen)); delete g.name; delete g.tags; delete g.from;
+  g.custom.levels.forEach(L => { const sec = new Set(L.secret || []); L.doors = (L.doors || []).filter(k => !sec.has(k)); L.secret = []; delete L.name;
+    (L.rooms || []).forEach(r => { r.n = ""; delete r.secret; delete r.rt; }); });
+  return g;
 }
 // Players rebuilding a map the GM lets them edit (a base, a bag of holding): the building's plan and what it makes (pictures,
 // walls, raised floors, stairs). The GM's own GM-layer pictures stay; nothing else about the page changes.
