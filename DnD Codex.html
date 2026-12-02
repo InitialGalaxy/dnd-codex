@@ -16691,7 +16691,7 @@ function genRoomInfo(type, rm) { const t = GEN_ROOM_TYPE_INFO[type + ":" + rm.n]
 
 // Find the rooms of a building type: generate a few of each size and keep, for each room name, a handful of examples,
 // the floors it turns up on and every piece of furniture it was given.
-const GENR = { type: "*", q: "", floor: "", furn: "", kind: "", limit: 48, cache: new Map(), pick: {}, bld: new Map(), all: null };
+const GENR = { type: "*", q: "", floor: "", mat: "", furn: "", kind: "", limit: 48, cache: new Map(), pick: {}, bld: new Map(), all: null };
 function genRoomsOf(type) { if (GENR.cache.has(type)) return GENR.cache.get(type);
   const rooms = new Map(); let quiet = 0;
   for (let sd = 1; sd <= 14 && quiet < 3; sd++) { let fresh = 0;
@@ -16740,6 +16740,9 @@ function genRoomPieces(ex) { const B = genRoomsBuilding(ex.o).B, L = B.levels.fi
 const genRoomFloorName = lv => lv < 0 ? "cellar" : lv === 0 ? "ground floor" : lv === 1 ? "upper floor" : `floor ${lv + 1}`;
 const GENR_GROUPS = [["village", "Village"], ["", "Town"], ["magic", "Magic"], ["city", "City"], ["castle", "Castle"]];
 const GENR_FLOORS = [["", "Any floor"], ["ground", "Ground floor"], ["upper", "Upstairs"], ["cellar", "Cellar"]];
+// What the floor is made of (the drawing follows the kind of room).
+const GENR_MATS = { wood: "Wooden boards", stone: "Stone flags", earth: "Packed earth", straw: "Straw and hay", tile: "Tiles", water: "Water", masonry: "Masonry", cobble: "Cobbles", rug: "Rugs and carpet" };
+const genRoomMat = e => GEN_KIND[e.k] || "wood", genRoomMatName = m => GENR_MATS[m] || String(m).replace(/^./, c => c.toUpperCase());
 const genRoomOnFloor = (e, f) => !f || (f === "ground" ? e.floors.includes(0) : f === "upper" ? e.floors.some(l => l > 0) : e.floors.some(l => l < 0));
 // The example to show: the one picked with 🎲, among those that have the furniture being filtered for.
 function genRoomEx(t, e) { const pool = GENR.furn ? e.ex.filter(x => (x.fa || []).includes(GENR.furn)) : []; const list = pool.length ? pool : e.ex; return list[(GENR.pick[t + ":" + e.n] || 0) % list.length]; }
@@ -16749,17 +16752,19 @@ function genRoomsView(camp, back) {
   const lib = genFurnLib(), byId = new Map(lib.map(a => [a.id, a])), fname = id => (byId.get(id) || { name: id }).name;
   // Filters: words (room, building, description or furniture), floor, kind of room, a piece of furniture.
   const words = GENR.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const hay = ({ t, e }) => [e.n, t.name, genRoomInfo(t.id, e), ...e.fa.map(fname)].join(" ").toLowerCase();
+  const hay = ({ t, e }) => [e.n, t.name, genRoomInfo(t.id, e), genRoomMatName(genRoomMat(e)), ...e.fa.map(fname)].join(" ").toLowerCase();
   const base = pool.filter(x => words.every(w => hay(x).includes(w)) && genRoomOnFloor(x.e, GENR.floor));
-  const shown = base.filter(({ e }) => (!GENR.kind || e.k === GENR.kind) && (!GENR.furn || e.fa.includes(GENR.furn)));
+  const fits = (e, skip) => (skip === "kind" || !GENR.kind || e.k === GENR.kind) && (skip === "furn" || !GENR.furn || e.fa.includes(GENR.furn)) && (skip === "mat" || !GENR.mat || genRoomMat(e) === GENR.mat);
+  const shown = base.filter(({ e }) => fits(e));
   const count = (list, f) => { const m = new Map(); list.forEach(x => f(x).forEach(k => m.set(k, (m.get(k) || 0) + 1))); return m; };
-  const furnN = count(base.filter(({ e }) => !GENR.kind || e.k === GENR.kind), x => x.e.fa), kindN = count(base.filter(({ e }) => !GENR.furn || e.fa.includes(GENR.furn)), x => [x.e.k]);
+  const furnN = count(base.filter(({ e }) => fits(e, "furn")), x => x.e.fa), kindN = count(base.filter(({ e }) => fits(e, "kind")), x => [x.e.k]), matN = count(base.filter(({ e }) => fits(e, "mat")), x => [genRoomMat(x.e)]);
+  if (GENR.mat && !matN.has(GENR.mat)) matN.set(GENR.mat, 0);
   if (GENR.furn && !furnN.has(GENR.furn)) furnN.set(GENR.furn, 0); if (GENR.kind && !kindN.has(GENR.kind)) kindN.set(GENR.kind, 0);
   const kindName = k => String(k || "other").replace(/^./, m => m.toUpperCase());
   const card = ({ t, e }) => { const ex = genRoomEx(t.id, e), more = e.ex.length > 1;
     return `<article class="gfcard grmcard"><button type="button" class="grmpic" data-act="grmbig" data-t="${esc(t.id)}" data-n="${esc(e.n)}" data-lazy="1" title="See it bigger"><div class="grmph"></div></button><div class="gfbody">
       <div class="grmhead"><strong>${esc(e.n)}</strong>${more ? `<button type="button" class="btn ghost small" data-act="grmroll" data-t="${esc(t.id)}" data-n="${esc(e.n)}" title="Another example">🎲</button>` : ""}</div>
-      <span class="muted small">${all ? `${t.icon || ""} ${esc(t.name)} · ` : ""}${esc(kindName(e.k))} · ${e.floors.map(genRoomFloorName).join(", ")} · up to ${e.area} squares</span>
+      <span class="muted small">${all ? `${t.icon || ""} ${esc(t.name)} · ` : ""}${esc(kindName(e.k))} · ${esc(genRoomMatName(genRoomMat(e)).toLowerCase())} floor · ${e.floors.map(genRoomFloorName).join(", ")} · up to ${e.area} squares</span>
       <p class="grmdesc">${esc(genRoomInfo(t.id, e)) || `<span class="muted">No description yet.</span>`}</p>
       <p class="small grmpcs">${e.fa.length ? `<b>Can have:</b> ${e.fa.map(id => `<button type="button" class="linkbtn${id === GENR.furn ? " on" : ""}" data-act="grmfurn" data-v="${esc(id)}" title="Show rooms with this">${esc(fname(id).toLowerCase())}</button>`).join(", ")}` : `<span class="muted">No furniture.</span>`}</p></div></article>`; };
   const chip = (id, label, on) => `<button class="chip${on ? " on" : ""}" data-act="grmtype" data-v="${esc(id)}">${label}</button>`;
@@ -16772,9 +16777,10 @@ function genRoomsView(camp, back) {
     ${GENR_GROUPS.map(([g, label]) => { const ts = types.filter(t => (t.group || "") === g); return ts.length ? `<div class="grmgroup"><span class="muted small">${label}</span><div class="gentags">${ts.map(t => chip(t.id, `${t.icon || ""} ${esc(t.name)}`, !all && t.id === T.id)).join("")}</div></div>` : ""; }).join("")}
     <div class="gftools grmtools"><input type="search" id="grm-q" placeholder="Search ${all ? "all rooms" : `the ${esc(T.name.toLowerCase())}`}: room, building or furniture…" value="${esc(GENR.q)}" class="grow">
       <select id="grm-floor" aria-label="Floor">${opts(GENR_FLOORS, GENR.floor)}</select>
+      <select id="grm-mat" aria-label="Floor made of"><option value="">Any floor material</option>${opts([...matN].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, `${genRoomMatName(k)} (${n})`]), GENR.mat)}</select>
       <select id="grm-kind" aria-label="Kind of room"><option value="">Any kind of room</option>${opts([...kindN].sort((a, b) => kindName(a[0]).localeCompare(kindName(b[0]))).map(([k, n]) => [k, `${kindName(k)} (${n})`]), GENR.kind)}</select>
       <select id="grm-furn" aria-label="Furniture"><option value="">Any furniture</option>${opts([...furnN].sort((a, b) => fname(a[0]).localeCompare(fname(b[0]))).map(([k, n]) => [k, `${fname(k)} (${n})`]), GENR.furn)}</select>
-      ${GENR.q || GENR.floor || GENR.kind || GENR.furn ? `<button class="btn ghost small" data-act="grmclear">Clear filters</button>` : ""}</div>
+      ${GENR.q || GENR.floor || GENR.mat || GENR.kind || GENR.furn ? `<button class="btn ghost small" data-act="grmclear">Clear filters</button>` : ""}</div>
     ${busy ? `<div class="grmbusy"><span class="muted small">Gathering rooms from every building: ${A.done} of ${A.types.length}. You can search while it works; this is only slow the first time.</span><div class="rbar mini"><i style="width:${(A.done / A.types.length * 100).toFixed(0)}%"></i></div></div>` : ""}
     ${all ? "" : `<p class="grmabout"><strong>${T.icon || ""} ${esc(T.name)}</strong> <span class="muted">${esc(T.blurb || "")}</span></p>`}
     <p class="muted small">${shown.length} room${shown.length === 1 ? "" : "s"}${busy ? " so far" : ""}</p>
@@ -16796,7 +16802,7 @@ function grmDrain() { if (GRM_BUSY) return; GRM_BUSY = true;
 document.addEventListener("click", ev => {
   const b = ev.target.closest && ev.target.closest("[data-act^=grm]"); if (!b) return; const a = b.dataset.act;
   if (a === "grmtype") { GENR.type = b.dataset.v; GENR.limit = 48; render(); return; }
-  if (a === "grmclear") { Object.assign(GENR, { q: "", floor: "", kind: "", furn: "", limit: 48 }); render(); return; }
+  if (a === "grmclear") { Object.assign(GENR, { q: "", floor: "", mat: "", kind: "", furn: "", limit: 48 }); render(); return; }
   if (a === "grmmore") { GENR.limit += 48; grmRefresh(); return; }
   if (a === "grmfurn") { GENR.furn = GENR.furn === b.dataset.v ? "" : b.dataset.v; GENR.limit = 48; render(); return; }
   if (a === "grmroll") { const k = b.dataset.t + ":" + b.dataset.n; GENR.pick[k] = (GENR.pick[k] || 0) + 1; grmRefresh(); return; }
@@ -16804,7 +16810,7 @@ document.addEventListener("click", ev => {
     openModal(`<h2>${esc(e.n)} <small class="muted">${esc(T.name)}</small></h2>${genRoomCrop(ex, true)}<p class="grmdesc">${esc(genRoomInfo(T.id, e))}</p>${pcs ? `<p class="small"><b>In this example:</b> ${esc(pcs)}</p>` : ""}<div class="acts"><button class="btn ghost" type="button" data-act="closemodal">Close</button></div>`); return; }
 });
 document.addEventListener("input", ev => { if (ev.target && ev.target.id === "grm-q") { GENR.q = ev.target.value; GENR.limit = 48; grmRefresh(); } });
-document.addEventListener("change", ev => { const id = ev.target && ev.target.id, k = { "grm-floor": "floor", "grm-kind": "kind", "grm-furn": "furn" }[id]; if (!k) return; GENR[k] = ev.target.value; GENR.limit = 48; render(); });
+document.addEventListener("change", ev => { const id = ev.target && ev.target.id, k = { "grm-floor": "floor", "grm-mat": "mat", "grm-kind": "kind", "grm-furn": "furn" }[id]; if (!k) return; GENR[k] = ev.target.value; GENR.limit = 48; render(); });
 
 // Every room the building generator makes, building by building (made from genRoomsOf; regenerate if the buildings change):
 // [type, group, [[name, floor kind, furniture list (when not the name), flags]]]. The custom building maker offers them all.
