@@ -221,22 +221,39 @@ function genRoomInfo(type, rm) { const t = GEN_ROOM_TYPE_INFO[type + ":" + rm.n]
   if (rm.n === "Wall") return "The thickness of the curtain wall: solid stone.";
   for (const [re, d] of GEN_ROOM_INFO) if (d && re.test(rm.n)) return d; return GEN_ROOM_KIND_INFO[rm.k] || ""; }
 
-// Find the rooms of a building type: generate a few of each size and keep, for each room name, a handful of examples.
-const GENR = { type: "guildbranch", q: "", cache: new Map(), pick: {}, bld: new Map() };
+// Find the rooms of a building type: generate a few of each size and keep, for each room name, a handful of examples,
+// the floors it turns up on and every piece of furniture it was given.
+const GENR = { type: "*", q: "", floor: "", furn: "", kind: "", limit: 48, cache: new Map(), pick: {}, bld: new Map(), all: null };
 function genRoomsOf(type) { if (GENR.cache.has(type)) return GENR.cache.get(type);
-  const T = genType(type), rooms = new Map(); let quiet = 0;
+  const rooms = new Map(); let quiet = 0;
   for (let sd = 1; sd <= 14 && quiet < 3; sd++) { let fresh = 0;
     for (const size of ["medium", "large", "small"]) { const o = { type, seed: sd * 101 + 7, size, floors: "auto", cellar: sd % 2 ? "yes" : "auto", shape: "auto", porch: "auto" }; let B;
       try { B = genBuilding(o); } catch (e) { continue; } if (!B || B.ok === false) continue;
       B.levels.forEach(L => L.rooms.forEach((rm, i) => { if (rm.porch || (rm.circ && rm.n !== "Cellar stairs") || rm.n === "Landing" || rm.n === "Cellar stairs") return;
-        if (!rooms.has(rm.n)) { rooms.set(rm.n, { n: rm.n, k: rm.k, ex: [], floors: new Set(), entry: 0, area: 0 }); fresh++; } const e = rooms.get(rm.n); e.floors.add(L.level); if (rm.entry && L.level === 0) e.entry = 1; e.area = Math.max(e.area, rm.w * rm.h);
-        if (e.ex.length < 8) e.ex.push({ o, level: L.level, i, furn: (L.furn || []).filter(f => f.room === i).length }); })); }
+        if (!rooms.has(rm.n)) { rooms.set(rm.n, { n: rm.n, k: rm.k, ex: [], floors: new Set(), fa: new Set(), entry: 0, area: 0 }); fresh++; } const e = rooms.get(rm.n); e.floors.add(L.level); if (rm.entry && L.level === 0) e.entry = 1; e.area = Math.max(e.area, rm.w * rm.h);
+        const fa = [...new Set((L.furn || []).filter(f => f.room === i).map(f => f.a))]; fa.forEach(a => e.fa.add(a));
+        if (e.ex.length < 8 || fa.some(a => !e.ex.some(x => x.fa.includes(a)))) e.ex.push({ o, level: L.level, i, furn: fa.length, fa }); })); }
     quiet = fresh ? 0 : quiet + 1; }
-  // Best examples first: furnished, then by a medium size.
-  // (Ground floor first, then upstairs, then the cellar.)
-  const fk = e => { const f = Math.min(...[...e.floors].map(l => l < 0 ? 99 : l)); return f; };
-  const list = [...rooms.values()].map(e => Object.assign(e, { ex: e.ex.sort((a, b) => (b.furn > 0) - (a.furn > 0)) })).map((e, i) => [e, i]).sort((a, b) => fk(a[0]) - fk(b[0]) || b[0].entry - a[0].entry || b[0].area - a[0].area || a[1] - b[1]).map(x => x[0]);
+  // Best examples first: furnished. Rooms: ground floor first, then upstairs, then the cellar.
+  const fk = e => Math.min(...[...e.floors].map(l => l < 0 ? 99 : l));
+  const list = [...rooms.values()].map(e => Object.assign(e, { ex: e.ex.sort((a, b) => (b.furn > 0) - (a.furn > 0)).slice(0, 12) })).map((e, i) => [e, i]).sort((a, b) => fk(a[0]) - fk(b[0]) || b[0].entry - a[0].entry || b[0].area - a[0].area || a[1] - b[1])
+    .map(x => Object.assign(x[0], { floors: [...x[0].floors].sort((a, b) => a - b), fa: [...x[0].fa] }));
   GENR.cache.set(type, list); return list; }
+const genRoomTypes = () => GEN_BUILDINGS.filter(t => t.id !== "custom" && (t.plan || t.ground));
+// All buildings' rooms, gathered a building at a time in the background (it takes a few seconds) and kept on this
+// device until the generator or the furniture changes.
+function genRoomsSig() { const src = genBuilding.toString() + JSON.stringify(genFurnStore()) + GEN_FURN.length + JSON.stringify(GEN_ROOM_CATALOG); let h = 0; for (let i = 0; i < src.length; i++) h = (h * 31 + src.charCodeAt(i)) | 0; return String(h); }
+function genRoomsAll() {
+  if (GENR.all) return GENR.all; const types = genRoomTypes(), sig = genRoomsSig();
+  try { const c = JSON.parse(localStorage.getItem("codex.rooms") || "null"); if (c && c.sig === sig && c.data) { Object.entries(c.data).forEach(([t, l]) => GENR.cache.set(t, l)); } } catch (e) { }
+  const A = GENR.all = { types, done: types.filter(t => GENR.cache.has(t.id)).length, sig };
+  const step = () => { const t = types.find(t => !GENR.cache.has(t.id));
+    if (!t) { A.done = types.length; try { localStorage.setItem("codex.rooms", JSON.stringify({ sig, data: Object.fromEntries(types.map(t => [t.id, GENR.cache.get(t.id)])) })); } catch (e) { } grmRefresh(); return; }
+    try { genRoomsOf(t.id); } catch (e) { console.warn(e); GENR.cache.set(t.id, []); } A.done++; grmRefresh(); setTimeout(step, 30); };
+  if (A.done < types.length) setTimeout(step, 50); return A; }
+// Re-draws the rooms page if it's still open, keeping the search box's cursor.
+function grmRefresh() { if (!document.getElementById("grm-page")) return; const f = document.activeElement, id = f && f.id, pos = f && f.selectionStart; render();
+  const el = id && document.getElementById(id); if (el) { el.focus(); try { if (pos != null) el.setSelectionRange(pos, pos); } catch (e) { } } }
 function genRoomsBuilding(o) { const k = JSON.stringify(o); if (!GENR.bld.has(k)) { if (GENR.bld.size > 40) GENR.bld.clear(); GENR.bld.set(k, { B: genBuilding(o), img: new Map() }); } return GENR.bld.get(k); }
 // One example, cut out of its building: the floor (and walls on top), the room's furniture, a little of the walls round it.
 function genRoomCrop(ex, big) {
@@ -254,28 +271,69 @@ function genRoomPieces(ex) { const B = genRoomsBuilding(ex.o).B, L = B.levels.fi
   return [...n.entries()].map(([nm, c]) => c > 1 ? `${c} × ${nm.toLowerCase()}` : nm.toLowerCase()).join(", "); }
 const genRoomFloorName = lv => lv < 0 ? "cellar" : lv === 0 ? "ground floor" : lv === 1 ? "upper floor" : `floor ${lv + 1}`;
 const GENR_GROUPS = [["village", "Village"], ["", "Town"], ["magic", "Magic"], ["city", "City"], ["castle", "Castle"]];
+const GENR_FLOORS = [["", "Any floor"], ["ground", "Ground floor"], ["upper", "Upstairs"], ["cellar", "Cellar"]];
+const genRoomOnFloor = (e, f) => !f || (f === "ground" ? e.floors.includes(0) : f === "upper" ? e.floors.some(l => l > 0) : e.floors.some(l => l < 0));
+// The example to show: the one picked with 🎲, among those that have the furniture being filtered for.
+function genRoomEx(t, e) { const pool = GENR.furn ? e.ex.filter(x => (x.fa || []).includes(GENR.furn)) : []; const list = pool.length ? pool : e.ex; return list[(GENR.pick[t + ":" + e.n] || 0) % list.length]; }
 function genRoomsView(camp, back) {
-  const types = GEN_BUILDINGS.filter(t => t.id !== "custom" && (t.plan || t.ground)), T = genType(GENR.type);
-  let rooms = []; try { rooms = genRoomsOf(T.id); } catch (e) { console.warn(e); }
-  const q = GENR.q.trim().toLowerCase(), shown = rooms.filter(e => !q || e.n.toLowerCase().includes(q) || genRoomInfo(T.id, e).toLowerCase().includes(q));
-  const card = e => { const at = (GENR.pick[T.id + ":" + e.n] || 0) % e.ex.length, ex = e.ex[at], B = genRoomsBuilding(ex.o).B, rm = B.levels.find(l => l.level === ex.level).rooms[ex.i], pcs = genRoomPieces(ex);
-    return `<article class="gfcard grmcard"><button type="button" class="grmpic" data-act="grmbig" data-n="${esc(e.n)}" title="See it bigger">${genRoomCrop(ex)}</button><div class="gfbody">
-      <div class="grmhead"><strong>${esc(e.n)}</strong>${e.ex.length > 1 ? `<button type="button" class="btn ghost small" data-act="grmroll" data-n="${esc(e.n)}" title="Another example">🎲</button>` : ""}</div>
-      <span class="muted small">${rm.w} × ${rm.h} squares · ${[...e.floors].sort((a, b) => a - b).map(genRoomFloorName).join(", ")} · in a ${esc((B.F.shapeName || T.name).toLowerCase())}</span>
-      <p class="grmdesc">${esc(genRoomInfo(T.id, e)) || `<span class="muted">No description yet.</span>`}</p>
-      <p class="small grmpcs">${pcs ? `<b>Furniture:</b> ${esc(pcs)}` : `<span class="muted">Not furnished in this example.</span>`}</p></div></article>`; };
-  return `<section class="page"><a href="#gen-${esc(camp)}" class="vback">← Generator</a>
-    <h1>Rooms</h1><p class="muted">Every room the generator makes, by building, with an example from a generated building. 🎲 shows another example; click a picture to enlarge it. To change what goes in a room, use <a href="#gen-${esc(camp)}/furniture">Furniture</a>.</p>
-    ${GENR_GROUPS.map(([g, label]) => { const ts = types.filter(t => (t.group || "") === g); return ts.length ? `<div class="grmgroup"><span class="muted small">${label}</span><div class="gentags">${ts.map(t => `<button class="chip${t.id === T.id ? " on" : ""}" data-act="grmtype" data-v="${esc(t.id)}">${t.icon || ""} ${esc(t.name)}</button>`).join("")}</div></div>` : ""; }).join("")}
-    <div class="gftools"><input type="search" id="grm-q" placeholder="Find a room in the ${esc(T.name.toLowerCase())}…" value="${esc(GENR.q)}" class="grow"></div>
-    <p class="grmabout"><strong>${T.icon || ""} ${esc(T.name)}</strong> <span class="muted">${esc(T.blurb || "")}</span></p>
-    <div class="gfgrid grmgrid">${shown.map(card).join("") || `<p class="muted">No rooms match.</p>`}</div></section>`;
+  const types = genRoomTypes(), all = GENR.type === "*", T = all ? null : genType(GENR.type), A = all ? genRoomsAll() : null;
+  let pool = []; try { pool = all ? types.flatMap(t => (GENR.cache.get(t.id) || []).map(e => ({ t, e }))) : genRoomsOf(T.id).map(e => ({ t: T, e })); } catch (e) { console.warn(e); }
+  const lib = genFurnLib(), byId = new Map(lib.map(a => [a.id, a])), fname = id => (byId.get(id) || { name: id }).name;
+  // Filters: words (room, building, description or furniture), floor, kind of room, a piece of furniture.
+  const words = GENR.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const hay = ({ t, e }) => [e.n, t.name, genRoomInfo(t.id, e), ...e.fa.map(fname)].join(" ").toLowerCase();
+  const base = pool.filter(x => words.every(w => hay(x).includes(w)) && genRoomOnFloor(x.e, GENR.floor));
+  const shown = base.filter(({ e }) => (!GENR.kind || e.k === GENR.kind) && (!GENR.furn || e.fa.includes(GENR.furn)));
+  const count = (list, f) => { const m = new Map(); list.forEach(x => f(x).forEach(k => m.set(k, (m.get(k) || 0) + 1))); return m; };
+  const furnN = count(base.filter(({ e }) => !GENR.kind || e.k === GENR.kind), x => x.e.fa), kindN = count(base.filter(({ e }) => !GENR.furn || e.fa.includes(GENR.furn)), x => [x.e.k]);
+  if (GENR.furn && !furnN.has(GENR.furn)) furnN.set(GENR.furn, 0); if (GENR.kind && !kindN.has(GENR.kind)) kindN.set(GENR.kind, 0);
+  const kindName = k => String(k || "other").replace(/^./, m => m.toUpperCase());
+  const card = ({ t, e }) => { const ex = genRoomEx(t.id, e), more = e.ex.length > 1;
+    return `<article class="gfcard grmcard"><button type="button" class="grmpic" data-act="grmbig" data-t="${esc(t.id)}" data-n="${esc(e.n)}" data-lazy="1" title="See it bigger"><div class="grmph"></div></button><div class="gfbody">
+      <div class="grmhead"><strong>${esc(e.n)}</strong>${more ? `<button type="button" class="btn ghost small" data-act="grmroll" data-t="${esc(t.id)}" data-n="${esc(e.n)}" title="Another example">🎲</button>` : ""}</div>
+      <span class="muted small">${all ? `${t.icon || ""} ${esc(t.name)} · ` : ""}${esc(kindName(e.k))} · ${e.floors.map(genRoomFloorName).join(", ")} · up to ${e.area} squares</span>
+      <p class="grmdesc">${esc(genRoomInfo(t.id, e)) || `<span class="muted">No description yet.</span>`}</p>
+      <p class="small grmpcs">${e.fa.length ? `<b>Can have:</b> ${e.fa.map(id => `<button type="button" class="linkbtn${id === GENR.furn ? " on" : ""}" data-act="grmfurn" data-v="${esc(id)}" title="Show rooms with this">${esc(fname(id).toLowerCase())}</button>`).join(", ")}` : `<span class="muted">No furniture.</span>`}</p></div></article>`; };
+  const chip = (id, label, on) => `<button class="chip${on ? " on" : ""}" data-act="grmtype" data-v="${esc(id)}">${label}</button>`;
+  const opts = (list, v) => list.map(([a, b]) => `<option value="${esc(a)}"${a === v ? " selected" : ""}>${esc(b)}</option>`).join("");
+  const busy = A && A.done < A.types.length;
+  setTimeout(grmHydrate, 0);
+  return `<section class="page" id="grm-page"><a href="#gen-${esc(camp)}" class="vback">← Generator</a>
+    <h1>Rooms</h1><p class="muted">Every room the generator makes, with an example from a generated building. Use them in the custom building maker by building and room name. 🎲 shows another example; click a picture to enlarge it; click a piece of furniture to see every room that has one. To change what goes in a room, use <a href="#gen-${esc(camp)}/furniture">Furniture</a>.</p>
+    <div class="grmgroup"><span class="muted small">Show</span><div class="gentags">${chip("*", "All buildings", all)}</div></div>
+    ${GENR_GROUPS.map(([g, label]) => { const ts = types.filter(t => (t.group || "") === g); return ts.length ? `<div class="grmgroup"><span class="muted small">${label}</span><div class="gentags">${ts.map(t => chip(t.id, `${t.icon || ""} ${esc(t.name)}`, !all && t.id === T.id)).join("")}</div></div>` : ""; }).join("")}
+    <div class="gftools grmtools"><input type="search" id="grm-q" placeholder="Search ${all ? "all rooms" : `the ${esc(T.name.toLowerCase())}`}: room, building or furniture…" value="${esc(GENR.q)}" class="grow">
+      <select id="grm-floor" aria-label="Floor">${opts(GENR_FLOORS, GENR.floor)}</select>
+      <select id="grm-kind" aria-label="Kind of room"><option value="">Any kind of room</option>${opts([...kindN].sort((a, b) => kindName(a[0]).localeCompare(kindName(b[0]))).map(([k, n]) => [k, `${kindName(k)} (${n})`]), GENR.kind)}</select>
+      <select id="grm-furn" aria-label="Furniture"><option value="">Any furniture</option>${opts([...furnN].sort((a, b) => fname(a[0]).localeCompare(fname(b[0]))).map(([k, n]) => [k, `${fname(k)} (${n})`]), GENR.furn)}</select>
+      ${GENR.q || GENR.floor || GENR.kind || GENR.furn ? `<button class="btn ghost small" data-act="grmclear">Clear filters</button>` : ""}</div>
+    ${busy ? `<div class="grmbusy"><span class="muted small">Gathering rooms from every building: ${A.done} of ${A.types.length}. You can search while it works; this is only slow the first time.</span><div class="rbar mini"><i style="width:${(A.done / A.types.length * 100).toFixed(0)}%"></i></div></div>` : ""}
+    ${all ? "" : `<p class="grmabout"><strong>${T.icon || ""} ${esc(T.name)}</strong> <span class="muted">${esc(T.blurb || "")}</span></p>`}
+    <p class="muted small">${shown.length} room${shown.length === 1 ? "" : "s"}${busy ? " so far" : ""}</p>
+    <div class="gfgrid grmgrid">${shown.slice(0, GENR.limit).map(card).join("") || `<p class="muted">${busy ? "Nothing yet…" : "No rooms match."}</p>`}</div>
+    ${shown.length > GENR.limit ? `<div class="acts"><button class="btn ghost" data-act="grmmore">Show more (${shown.length - GENR.limit} left)</button></div>` : ""}</section>`;
 }
+// Pictures are drawn as they scroll into view, one at a time, so a long list stays quick.
+let GRM_IO = null; const GRM_Q = [];
+function grmHydrate() {
+  if (GRM_IO) GRM_IO.disconnect(); GRM_Q.length = 0;
+  GRM_IO = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { GRM_IO.unobserve(en.target); GRM_Q.push(en.target); grmDrain(); } }), { rootMargin: "300px" });
+  document.querySelectorAll(".grmpic[data-lazy]").forEach(el => GRM_IO.observe(el)); }
+let GRM_BUSY = false;
+function grmDrain() { if (GRM_BUSY) return; GRM_BUSY = true;
+  const next = () => { const el = GRM_Q.shift(); if (!el) { GRM_BUSY = false; return; }
+    if (el.isConnected && el.dataset.lazy) { const e = (GENR.cache.get(el.dataset.t) || []).find(x => x.n === el.dataset.n); if (e) { try { el.innerHTML = genRoomCrop(genRoomEx(el.dataset.t, e)); } catch (er) { console.warn(er); } } delete el.dataset.lazy; }
+    requestAnimationFrame(next); };
+  requestAnimationFrame(next); }
 document.addEventListener("click", ev => {
   const b = ev.target.closest && ev.target.closest("[data-act^=grm]"); if (!b) return; const a = b.dataset.act;
-  if (a === "grmtype") { GENR.type = b.dataset.v; GENR.q = ""; render(); return; }
-  if (a === "grmroll") { const k = GENR.type + ":" + b.dataset.n; GENR.pick[k] = (GENR.pick[k] || 0) + 1; render(); return; }
-  if (a === "grmbig") { const e = genRoomsOf(GENR.type).find(x => x.n === b.dataset.n); if (!e) return; const ex = e.ex[(GENR.pick[GENR.type + ":" + e.n] || 0) % e.ex.length], T = genType(GENR.type), pcs = genRoomPieces(ex);
-    openModal(`<h2>${esc(e.n)} <small class="muted">${esc(T.name)}</small></h2>${genRoomCrop(ex, true)}<p class="grmdesc">${esc(genRoomInfo(T.id, e))}</p>${pcs ? `<p class="small"><b>Furniture:</b> ${esc(pcs)}</p>` : ""}<div class="acts"><button class="btn ghost" type="button" data-act="closemodal">Close</button></div>`); return; }
+  if (a === "grmtype") { GENR.type = b.dataset.v; GENR.limit = 48; render(); return; }
+  if (a === "grmclear") { Object.assign(GENR, { q: "", floor: "", kind: "", furn: "", limit: 48 }); render(); return; }
+  if (a === "grmmore") { GENR.limit += 48; grmRefresh(); return; }
+  if (a === "grmfurn") { GENR.furn = GENR.furn === b.dataset.v ? "" : b.dataset.v; GENR.limit = 48; render(); return; }
+  if (a === "grmroll") { const k = b.dataset.t + ":" + b.dataset.n; GENR.pick[k] = (GENR.pick[k] || 0) + 1; grmRefresh(); return; }
+  if (a === "grmbig") { const t = b.dataset.t, e = (GENR.cache.get(t) || []).find(x => x.n === b.dataset.n); if (!e) return; const ex = genRoomEx(t, e), T = genType(t), pcs = genRoomPieces(ex);
+    openModal(`<h2>${esc(e.n)} <small class="muted">${esc(T.name)}</small></h2>${genRoomCrop(ex, true)}<p class="grmdesc">${esc(genRoomInfo(T.id, e))}</p>${pcs ? `<p class="small"><b>In this example:</b> ${esc(pcs)}</p>` : ""}<div class="acts"><button class="btn ghost" type="button" data-act="closemodal">Close</button></div>`); return; }
 });
-document.addEventListener("input", ev => { if (ev.target && ev.target.id === "grm-q") { GENR.q = ev.target.value; const pos = ev.target.selectionStart; render(); const el = document.getElementById("grm-q"); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { } } } });
+document.addEventListener("input", ev => { if (ev.target && ev.target.id === "grm-q") { GENR.q = ev.target.value; GENR.limit = 48; grmRefresh(); } });
+document.addEventListener("change", ev => { const id = ev.target && ev.target.id, k = { "grm-floor": "floor", "grm-kind": "kind", "grm-furn": "furn" }[id]; if (!k) return; GENR[k] = ev.target.value; GENR.limit = 48; render(); });
