@@ -930,7 +930,7 @@ function genFurnBoxes(L, lib) { const byId = new Map((lib || genFurnLib()).map(a
   return (L.furn || []).map(f => { const a = byId.get(f.a); if (!a) return null; const cx = f.x + f.w / 2, cy = f.y + f.h / 2; return { a, x: cx - a.w / 2, y: cy - a.h / 2, w: a.w, h: a.h, rot: f.k * 90, src: a.src }; }).filter(Boolean); }
 
 // ----- The Furniture tab: #gen-<camp>/furniture -----
-const GENF = { cat: "" };
+const GENF = { cat: "", q: "" };
 const gfRoomLabel = n => { const i = n.indexOf(":"); if (i < 0) return n; const t = n.slice(0, i); return `${n.slice(i + 1)} (${t === "city" ? "city" : genType(t).name})`; };
 // On a catalogue card only the first few rooms, then "+N more" (which opens the piece, with them all).
 const genfRoomsText = (a, max) => { const all = Object.entries(a.rooms || {}).filter(([, v]) => v[1] > 0).sort((x, y) => x[0].localeCompare(y[0])), e = max && all.length > max ? all.slice(0, max) : all;
@@ -939,12 +939,16 @@ const genfRoomsText = (a, max) => { const all = Object.entries(a.rooms || {}).fi
 const genfPreview = a => { const W = a.w + 1, H = a.h + 1;
   return `<div class="gfprev" style="aspect-ratio:${W} / ${H}"><img src="${esc(a.src)}" alt="" style="left:${(0.5 / W * 100).toFixed(2)}%;top:${(0.5 / H * 100).toFixed(2)}%;width:${(a.w / W * 100).toFixed(2)}%;height:${(a.h / H * 100).toFixed(2)}%"></div>`; };
 function genFurnView(camp, back) {
-  const lib = genFurnLib(), st = genFurnStore(), cats = [...new Set(lib.map(a => a.cat))], shown = lib.filter(a => !GENF.cat || a.cat === GENF.cat), hidden = GEN_FURN.filter(a => (st.hidden || []).includes(a.id));
+  const lib = genFurnLib(), st = genFurnStore(), cats = [...new Set(lib.map(a => a.cat))], words = GENF.q.trim().toLowerCase().split(/\s+/).filter(Boolean),
+    hay = a => [a.name, a.cat, GEN_FURN_PLACES[a.place] || a.place, a.builtin ? "" : "yours", ...Object.entries(a.rooms || {}).filter(([, v]) => v[1] > 0).map(([n]) => gfRoomLabel(n))].join(" ").toLowerCase(),
+    shown = lib.filter(a => (!GENF.cat || a.cat === GENF.cat) && words.every(w => hay(a).includes(w))), hidden = GEN_FURN.filter(a => (st.hidden || []).includes(a.id));
   return `<section class="page"><a href="#gen-${esc(camp)}" class="vback">← Generator</a>
     <h1>Furniture</h1><p class="muted">The pieces the generator places in rooms. Choose which rooms each piece goes in and how many, remove pieces, or add your own. A piece's picture faces down: its back at the top, its front at the bottom.</p>
     <div class="gftools"><button class="btn" data-act="gfxadd">+ Add your own piece</button>
+      <input type="search" id="gfx-q" class="grow" placeholder="Search furniture: name, or a room it goes in…" value="${esc(GENF.q)}" aria-label="Search furniture">
       <div class="gentags">${["", ...cats].map(c => `<button class="chip${GENF.cat === c ? " on" : ""}" data-act="gfxcat" data-v="${esc(c)}">${c ? esc(c) : "All"}</button>`).join("")}</div></div>
-    <div class="gfgrid">${shown.map(a => `<article class="gfcard">${genfPreview(a)}<div class="gfbody"><strong>${esc(a.name)}</strong>
+    ${words.length ? `<p class="muted small">${shown.length} piece${shown.length === 1 ? "" : "s"} found</p>` : ""}
+    <div class="gfgrid">${shown.length ? "" : `<p class="muted">No furniture matches.</p>`}${shown.map(a => `<article class="gfcard">${genfPreview(a)}<div class="gfbody"><strong>${esc(a.name)}</strong>
       <span class="muted small">${a.w} × ${a.h} square${a.w * a.h > 1 ? "s" : ""} · ${esc(GEN_FURN_PLACES[a.place] || a.place)}${a.builtin ? "" : " · yours"}</span>
       <div class="gfrooms">${genfRoomsText(a, 6)}</div>
       <div class="acts"><button class="btn ghost small" data-act="gfxedit" data-id="${esc(a.id)}">Edit</button><button class="btn ghost small danger" data-act="gfxdel" data-id="${esc(a.id)}">${a.builtin ? "Remove" : "Delete"}</button></div></div></article>`).join("")}</div>
@@ -969,10 +973,12 @@ function genfEdit(id) {
       <label><span>Where it goes</span><select id="gf-place">${Object.entries(GEN_FURN_PLACES).filter(([k]) => k !== "gap" && k !== "hearth").map(([k, v]) => `<option value="${k}"${(a ? a.place : "wall") === k ? " selected" : ""}>${v}</option>`).join("")}</select></label></div>` : `<p class="muted small">${a.w} × ${a.h} squares · ${esc(GEN_FURN_PLACES[a.place] || a.place)}</p>`}
     ${a ? `<div class="gfrooms gfall">${genfRoomsText(a)}</div>` : ""}
     <fieldset><legend>Rooms it goes in <small class="muted">how many: least – most (0 – 1 means sometimes)</small></legend>
+      <input type="search" id="gf-rq" placeholder="Find a room…" aria-label="Find a room" class="gfrq">
       <div class="gfroomlist">${GENF_ROOMNAMES().sort((x, y) => (rooms[y] && rooms[y][1] > 0 ? 1 : 0) - (rooms[x] && rooms[x][1] > 0 ? 1 : 0)).map(n => { const v = rooms[n], on = v && v[1] > 0; return `<label class="gfrrow${on ? " on" : ""}"><input type="checkbox" data-room="${esc(n)}"${on ? " checked" : ""}><span>${esc(gfRoomLabel(n))}</span><input type="number" min="0" max="20" data-min="${esc(n)}" value="${on ? v[0] : 0}" aria-label="Least in ${esc(n)}"><span>–</span><input type="number" min="1" max="20" data-max="${esc(n)}" value="${on ? v[1] : 1}" aria-label="Most in ${esc(n)}"></label>`; }).join("")}</div></fieldset>
     <div class="acts"><button class="btn" type="submit">Save</button><button class="btn ghost" type="button" data-act="closemodal">Cancel</button></div></form>`, m => {
     const f = m.querySelector("#gf-file"); if (f) f.addEventListener("change", async () => { const file = f.files[0]; if (!file) return; toast("Uploading…"); try { const res = await S.assets.upload(file); m.querySelector("#gf-img").value = assetPath(res); toast("Uploaded."); } catch (e) { toast("That didn't upload."); } });
     m.querySelectorAll("[data-room]").forEach(c => c.addEventListener("change", () => c.closest(".gfrrow").classList.toggle("on", c.checked)));
+    const rq = m.querySelector("#gf-rq"); if (rq) rq.addEventListener("input", () => { const ws = rq.value.trim().toLowerCase().split(/\s+/).filter(Boolean); m.querySelectorAll(".gfrrow").forEach(r => { r.hidden = !ws.every(w => r.textContent.toLowerCase().includes(w)); }); });
     m.querySelector("form").addEventListener("submit", async ev => { ev.preventDefault();
       const picked = {}; m.querySelectorAll("[data-room]").forEach(c => { if (!c.checked) return; const n = c.dataset.room, lo = Math.max(0, Number(m.querySelector(`[data-min="${CSS.escape(n)}"]`).value) || 0), hi = Math.max(lo, 1, Number(m.querySelector(`[data-max="${CSS.escape(n)}"]`).value) || 1); picked[n] = [lo, hi]; });
       if (own) { const name = m.querySelector("#gf-name").value.trim(), img = m.querySelector("#gf-img").value.trim(); if (!name || !img) { toast("Give it a name and a picture."); return; }
@@ -981,6 +987,8 @@ function genfEdit(id) {
       else { closeModal(); await genfSave(st => { st.rooms = st.rooms || {}; st.rooms[a.id] = picked; }); toast("Saved. New buildings use it."); } });
   });
 }
+document.addEventListener("input", ev => { if (!ev.target || ev.target.id !== "gfx-q") return; GENF.q = ev.target.value; const pos = ev.target.selectionStart; render();
+  const el = document.getElementById("gfx-q"); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { } } });
 document.addEventListener("click", async ev => {
   const b = ev.target.closest && ev.target.closest("[data-act^=gfx]"); if (!b || !vCanEdit()) return; const a = b.dataset.act;
   if (a === "gfxcat") { GENF.cat = b.dataset.v; render(); return; }
