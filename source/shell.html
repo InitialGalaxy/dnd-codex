@@ -446,14 +446,25 @@ h1.uqtitle { color: #ffb36b; text-shadow: 0 0 14px rgba(255,130,30,.6); }
 .bosscheck input { accent-color: var(--boss) !important; }
 .dladd { display: flex; gap: 6px; margin-bottom: 8px; } .dladd input { flex: 1; min-width: 0; }
 .dllist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.dlrow { display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px; border-radius: 6px; } .dlrow:hover { background: rgba(255,255,255,.04); }
-.dlrow > input { width: auto !important; margin-top: 4px; accent-color: var(--brass); flex: none; }
-.dlopen { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
-.dlt { overflow-wrap: anywhere; } .dlopen:hover .dlt { color: var(--brass); }
-.dld { font-size: .82em; color: var(--muted); overflow-wrap: anywhere; } .dlrel { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: .75em; color: var(--muted); }
-.dlrow.blocked .dlt { color: var(--muted); } .dlrow.done .dlt { text-decoration: line-through; color: var(--muted); }
-.dlx { background: none; border: 0; color: var(--muted); font-size: 1.1rem; line-height: 1; cursor: pointer; padding: 0 4px; opacity: 0; } .dlrow:hover .dlx, .dlx:focus { opacity: 1; } .dlx:hover { color: #e05a4a; }
-@media (hover: none) { .dlx { opacity: .6; } }
+.dlcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.dlcard { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); border-left: 3px solid var(--brass); background: rgba(255,255,255,.03); color: inherit; font: inherit; cursor: pointer; min-width: 0; transition: background .15s, border-color .15s; }
+button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--brass); }
+.dlct { font-weight: 600; overflow-wrap: anywhere; } .dlcd { font-size: .8em; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dlcm { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: .72em; color: var(--muted); margin-top: auto; }
+.dlcard.st-wait { border-left-color: var(--line); opacity: .75; } .dlcard.st-wait .dlct { color: var(--muted); }
+.dlcard.st-done { border-left-color: #5fa86a; opacity: .7; } .dlcard.st-done .dlct { text-decoration: line-through; }
+.dldone .dlcards { margin-top: 8px; }
+.mbox.dlvbox { width: min(980px, 94vw); max-width: none; }
+.dlvgrid { position: relative; display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 10px 56px; align-items: center; margin-bottom: 14px; }
+.dlvcol { display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1; min-width: 0; } .dlvh { font: 700 .7rem var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.dlvnone { padding: 10px; border: 1px dashed var(--line); border-radius: 10px; text-align: center; }
+.dlcard.small { padding: 8px 10px; } .dlcard.small .dlcd { -webkit-line-clamp: 1; }
+.dlcard.big { cursor: default; padding: 14px 16px; border-left-width: 4px; opacity: 1; box-shadow: 0 0 0 1px rgba(232,194,122,.25), 0 6px 24px rgba(0,0,0,.3); } .dlcard.big .dlct { font-size: 1.15rem; text-decoration: none; }
+.dlvstate { font-size: .78em; color: var(--muted); } .dlvdesc { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .92em; max-height: 40vh; overflow: auto; margin-top: 4px; }
+.dlvarrows { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: visible; color: var(--muted); }
+.dlvarrows path { fill: none; stroke: var(--muted); stroke-width: 2; opacity: .7; } .dlvarrows path.ok { stroke: #5fa86a; color: #5fa86a; }
+.dlvarrows path.dlhead { fill: var(--muted); stroke: none; opacity: .9; } .dlvarrows path.dlhead.ok { fill: #5fa86a; }
+@media (max-width: 720px) { .dlvgrid { grid-template-columns: 1fr; gap: 34px; } .dlvcol .dlvh:empty, .dlvcol.mid .dlvh { display: none; } }
 .dledit { display: flex; flex-direction: column; gap: 10px; } .dledit textarea { width: 100%; }
 .dlcols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } @media (max-width: 640px) { .dlcols { grid-template-columns: 1fr; } }
 .dlcols fieldset { min-width: 0; } .dlpick { max-height: 32vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
