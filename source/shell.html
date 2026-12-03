@@ -454,6 +454,10 @@ button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--bra
 .dlcard.st-wait { border-left-color: var(--line); opacity: .75; } .dlcard.st-wait .dlct { color: var(--muted); }
 .dlcard.st-done { border-left-color: #5fa86a; opacity: .7; } .dlcard.st-done .dlct { text-decoration: line-through; }
 .dldone .dlcards { margin-top: 8px; }
+.dlflow { overflow-x: auto; margin: 4px 0 12px; padding: 2px 2px 8px; } .dlflow + .dlflow { border-top: 1px dashed var(--line); padding-top: 12px; }
+.dlflowin { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(170px, 210px); column-gap: 46px; align-items: center; min-width: 100%; justify-content: start; }
+.dlfcol { display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1; }
+.dllone { display: block; margin: 4px 0 6px; }
 .mbox.dlvbox { width: min(980px, 94vw); max-width: none; }
 .dlvgrid { position: relative; display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 10px 56px; align-items: center; margin-bottom: 14px; }
 .dlvcol { display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1; min-width: 0; } .dlvh { font: 700 .7rem var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }

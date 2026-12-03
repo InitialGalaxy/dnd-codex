@@ -455,6 +455,10 @@ button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--bra
 .dlcard.st-wait { border-left-color: var(--line); opacity: .75; } .dlcard.st-wait .dlct { color: var(--muted); }
 .dlcard.st-done { border-left-color: #5fa86a; opacity: .7; } .dlcard.st-done .dlct { text-decoration: line-through; }
 .dldone .dlcards { margin-top: 8px; }
+.dlflow { overflow-x: auto; margin: 4px 0 12px; padding: 2px 2px 8px; } .dlflow + .dlflow { border-top: 1px dashed var(--line); padding-top: 12px; }
+.dlflowin { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(170px, 210px); column-gap: 46px; align-items: center; min-width: 100%; justify-content: start; }
+.dlfcol { display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1; }
+.dllone { display: block; margin: 4px 0 6px; }
 .mbox.dlvbox { width: min(980px, 94vw); max-width: none; }
 .dlvgrid { position: relative; display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 10px 56px; align-items: center; margin-bottom: 14px; }
 .dlvcol { display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1; min-width: 0; } .dlvh { font: 700 .7rem var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
@@ -19910,11 +19914,36 @@ function devCard(G, x, cls) { const st = devState(G, x), w = G.pred(x.id).filter
   return `<button type="button" class="dlcard st-${st}${cls ? " " + cls : ""}" data-act="dlview" data-id="${esc(x.id)}" data-dl="${esc(x.id)}"><span class="dlct">${st === "wait" ? "🔒 " : st === "done" ? "✓ " : ""}${esc(x.t)}</span>${x.d ? `<span class="dlcd">${esc(excerpt(x.d, 120))}</span>` : ""}
     ${w || nx ? `<span class="dlcm">${w ? `<span>Waits on ${w}</span>` : ""}${nx ? `<span>Leads to ${nx}</span>` : ""}</span>` : ""}</button>`; }
 function devListHtml() {
-  const items = devItems(), G = devGraph(items), open = items.filter(x => !x.done).sort((a, b) => (devState(G, a) === "wait") - (devState(G, b) === "wait")), done = items.filter(x => x.done);
+  const items = devItems(), G = devGraph(items), open = items.filter(x => !x.done), done = items.filter(x => x.done);
+  // The flow: open features that are linked, with the done ones they come after (for context); each connected group laid out
+  // in columns by how far along its chain it is, arrows between. Features linked to nothing are cards on their own.
+  const inFlow = new Set(); open.forEach(x => { const pre = G.pred(x.id), suc = (G.succ.get(x.id) || []).filter(id => !G.by.get(id).done);
+    if (pre.length || suc.length) { inFlow.add(x.id); pre.forEach(p => inFlow.add(p)); suc.forEach(q => inFlow.add(q)); } });
+  const nb = id => G.pred(id).concat(G.succ.get(id) || []).filter(n => inFlow.has(n)), groups = [], seen = new Set();
+  items.filter(x => inFlow.has(x.id)).forEach(x => { if (seen.has(x.id)) return; const g = [], st = [x.id]; seen.add(x.id); while (st.length) { const c = st.pop(); g.push(c); nb(c).forEach(n => { if (!seen.has(n)) { seen.add(n); st.push(n); } }); } groups.push(g); });
+  const flow = groups.map(g => { const set = new Set(g), dep = new Map(), d = id => { if (dep.has(id)) return dep.get(id); dep.set(id, 0); const v = Math.max(-1, ...G.pred(id).filter(p => set.has(p)).map(d)) + 1; dep.set(id, v); return v; };
+    g.forEach(d); const cols = []; g.forEach(id => (cols[dep.get(id)] = cols[dep.get(id)] || []).push(id));
+    // Order each column by where its predecessors sit, so the arrows cross less.
+    const pos = new Map(); cols.forEach((c, k) => { if (k) c.sort((a, b) => { const m = id => { const ps = G.pred(id).filter(p => pos.has(p)).map(p => pos.get(p)); return ps.length ? ps.reduce((s, v) => s + v, 0) / ps.length : 0; }; return m(a) - m(b); }); c.forEach((id, n) => pos.set(id, n)); });
+    return `<div class="dlflow"><div class="dlflowin">${cols.map(c => `<div class="dlfcol">${c.map(id => devCard(G, G.by.get(id), "small")).join("")}</div>`).join("")}<svg class="dlvarrows" aria-hidden="true"></svg></div></div>`; }).join("");
+  const lone = open.filter(x => !inFlow.has(x.id));
+  setTimeout(devFlowArrows, 0);
   return `<form class="dladd" data-act="dladd"><input id="dl-new" type="text" placeholder="A feature to add…" maxlength="300" autocomplete="off"><button class="btn small" type="submit">Add</button></form>
-    ${open.length ? `<div class="dlcards">${open.map(x => devCard(G, x)).join("")}</div>` : `<p class="muted small">${done.length ? "All done." : "Nothing yet. Jot down ideas for the app here; only you can see them."}</p>`}
+    ${flow}
+    ${lone.length ? `${flow ? `<span class="dlvh dllone">Not linked</span>` : ""}<div class="dlcards">${lone.map(x => devCard(G, x)).join("")}</div>` : ""}
+    ${open.length ? "" : `<p class="muted small">${done.length ? "All done." : "Nothing yet. Jot down ideas for the app here; only you can see them."}</p>`}
     ${done.length ? `<details class="dldone"><summary class="muted small">Done (${done.length})</summary><div class="dlcards">${done.map(x => devCard(G, x)).join("")}</div><button type="button" class="linkbtn small" data-act="dlclear">Clear done</button></details>` : ""}`;
 }
+// The arrows in each flow on the home page: from every feature to each one it leads to.
+function devArrowSvg(svg, box, lines) { const b = box.getBoundingClientRect(); svg.setAttribute("viewBox", `0 0 ${b.width} ${b.height}`); svg.setAttribute("width", b.width); svg.setAttribute("height", b.height);
+  svg.innerHTML = `<defs>${["", "ok"].map(k => `<marker id="dlah${k}" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="dlhead${k ? " ok" : ""}" d="M0 0L10 5L0 10z"/></marker>`).join("")}</defs>` + lines.map(([d, ok]) => `<path d="${d}" class="${ok ? "ok" : ""}" marker-end="url(#dlah${ok ? "ok" : ""})"/>`).join(""); }
+function devFlowArrows() {
+  const G = devGraph(devItems());
+  document.querySelectorAll(".hdevcard .dlflowin").forEach(box => { const svg = box.querySelector("svg"), g = box.getBoundingClientRect(), at = new Map(), lines = [];
+    box.querySelectorAll(".dlcard").forEach(c => { const b = c.getBoundingClientRect(); at.set(c.dataset.dl, { x: b.left - g.left, y: b.top - g.top, w: b.width, h: b.height }); });
+    at.forEach((a, id) => (G.succ.get(id) || []).forEach(n => { const b = at.get(n); if (!b) return; const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2, c = Math.max(16, (x2 - x1) / 2);
+      lines.push([`M${x1} ${y1} C${x1 + c} ${y1} ${x2 - c} ${y2} ${x2 - 6} ${y2}`, !!G.by.get(id).done]); }));
+    devArrowSvg(svg, box, lines); }); }
 // The relationship view: the feature in the middle, what it comes after on the left, what it leads to on the right, with arrows.
 function devView(id) {
   const items = devItems(), G = devGraph(items), x = G.by.get(id); if (!x) { closeModal(); return; }
@@ -19947,7 +19976,7 @@ function devArrows(m) {
     if (cards(2).length) lines.push([path(M, r(cols[2])), mid.classList.contains("st-done")]); }
   svg.innerHTML = `<defs>${["", "ok"].map(k => `<marker id="dlah${k}" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="dlhead${k ? " ok" : ""}" d="M0 0L10 5L0 10z"/></marker>`).join("")}</defs>` + lines.map(([d, ok]) => `<path d="${d}" class="${ok ? "ok" : ""}" marker-end="url(#dlah${ok ? "ok" : ""})"/>`).join("");
 }
-window.addEventListener("resize", () => { const m = document.querySelector("#modal .dlview"); if (m) devArrows(document.getElementById("modal")); });
+window.addEventListener("resize", () => { const m = document.querySelector("#modal .dlview"); if (m) devArrows(document.getElementById("modal")); if (document.querySelector(".hdevcard .dlflow")) devFlowArrows(); });
 async function devSave(fn) { const items = JSON.parse(JSON.stringify(devItems())); fn(items); S.devlist = { items }; await safeWrite(() => S.db.doc("devlist/main").set({ items, updated: new Date().toISOString() })); if (route().v === "home") render(); if (DEV_VIEW && document.querySelector("#modal .dlview")) devView(DEV_VIEW); }
 let DEV_VIEW = null;
 // One feature: its name, description, what comes before it and what it leads to.
