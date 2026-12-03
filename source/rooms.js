@@ -303,8 +303,8 @@ function genRoomsView(camp, back) {
   const opts = (list, v) => list.map(([a, b]) => `<option value="${esc(a)}"${a === v ? " selected" : ""}>${esc(b)}</option>`).join("");
   const busy = A && A.done < A.types.length;
   setTimeout(grmHydrate, 0);
-  return `<section class="page" id="grm-page"><a href="#gen-${esc(camp)}" class="vback">← Generator</a>
-    <h1>Rooms</h1><p class="muted">Every room the generator makes, with an example from a generated building. Use them in the custom building maker by building and room name. 🎲 shows another example; click a picture to enlarge it; click a piece of furniture to see every room that has one. To change what goes in a room, use <a href="#gen-${esc(camp)}/furniture">Furniture</a>.</p>
+  return `<section class="page" id="grm-page"><a href="${genH(camp)}" class="vback">← Generator</a>
+    <h1>Rooms</h1><p class="muted">Every room the generator makes, with an example from a generated building. Use them in the custom building maker by building and room name. 🎲 shows another example; click a picture to enlarge it; click a piece of furniture to see every room that has one. To change what goes in a room, use <a href="${genH(camp)}/furniture">Furniture</a>.</p>
     <div class="grmgroup"><span class="muted small">Show</span><div class="gentags">${chip("*", "All buildings", all)}</div></div>
     ${GENR_GROUPS.map(([g, label]) => { const ts = types.filter(t => (t.group || "") === g); return ts.length ? `<div class="grmgroup"><span class="muted small">${label}</span><div class="gentags">${ts.map(t => chip(t.id, `${t.icon || ""} ${esc(t.name)}`, !all && t.id === T.id)).join("")}</div></div>` : ""; }).join("")}
     <div class="gftools grmtools"><input type="search" id="grm-q" placeholder="Search ${all ? "all rooms" : `the ${esc(T.name.toLowerCase())}`}: room, building or furniture…" value="${esc(GENR.q)}" class="grow">

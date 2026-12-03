@@ -1573,17 +1573,51 @@ function genMergeWalls(walls) {
 // #gen-<camp>                 what to generate
 // #gen-<camp>/building        building types, and the buildings you've saved
 // #gen-<camp>/building/<type> the building generator
-const GEN = { o: null };
+const GEN = { o: null, owner: "", lastCamp: "" };
 function genDefaults(type) { return { type, seed: genSeed(), size: "medium", floors: "auto", cellar: "auto", shape: "auto", porch: "auto", name: "", tags: [] }; }
 const genKeep = o => ({ type: o.type, seed: o.seed, size: o.size, floors: o.floors, cellar: o.cellar, shape: o.shape || "auto", porch: o.porch || "auto", furn: o.furn !== false, furnRe: o.furnRe || {}, name: o.name, tags: o.tags || [], ...(o.custom ? { custom: o.custom } : {}) });
+// Links within the generator: the Generator tab (#gen/...) or, opened from a campaign's map, that campaign's (#gen-<camp>/...).
+const genH = camp => camp ? "#gen-" + esc(camp) : "#gen";
+const genCamps = () => [...(S.vttCamps || new Map()).entries()].filter(([id, c]) => id !== VGEN && c && !c.workshop && !c.genlib).sort((a, b) => String(a[1].name || "").localeCompare(String(b[1].name || "")));
+const genCampName = id => ((S.vttCamps && S.vttCamps.get(id)) || {}).name || "Campaign";
+// The structures you've saved, each owned by every campaign or by one; the list can be narrowed to one campaign's.
+function genSavedHtml(camp) {
+  const camps = genCamps(), own = GEN.owner || camp || "", saved = vPages(VGEN).filter(([, p]) => p.gen), byOwner = saved.filter(([, p]) => !own || !p.owner || p.owner === own);
+  const tagSet = new Set(byOwner.flatMap(([, p]) => p.gen.tags || [])), tf = GEN.tag || "", shown = byOwner.filter(([, p]) => !tf || (p.gen.tags || []).includes(tf));
+  const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(l)}</option>`;
+  return `<h2 class="sect">Your structures <span>${byOwner.length}</span></h2>
+    ${camps.length ? `<div class="gentags genowners"><span class="muted small">Campaign</span>${[["", "All"], ...camps.map(([id, c]) => [id, c.name || "Campaign"])].map(([v, l]) => `<button class="chip${own === v ? " on" : ""}" data-act="genowner" data-v="${esc(v)}">${esc(l)}</button>`).join("")}</div>` : ""}
+    ${tagSet.size ? `<div class="gentags">${["", ...[...tagSet].sort()].map(t => `<button class="chip${tf === t ? " on" : ""}" data-act="gentagf" data-v="${esc(t)}">${t ? esc(t) : "All tags"}</button>`).join("")}</div>` : ""}
+    ${shown.length ? `<div class="gensaved">${shown.map(([pid, p]) => { const g = p.gen, T = genType(g.type), plan = (p.objs || []).find(x => x.layer === "map" && (x.level || 0) === 0 && x.x > 0);
+      return `<article class="gensave"><div class="genthumb">${plan ? `<img src="${esc(vObjSrc(plan, p))}" alt="">` : ""}</div><div class="gensavebody"><strong>${esc(p.name)}</strong><span class="muted small">${T.icon} ${esc(T.name)}${g.custom ? "" : ` · ${esc(g.size)}`}</span>${(g.tags || []).length ? `<span class="gentaglist">${g.tags.map(t => `<span class="chip small">${esc(t)}</span>`).join("")}</span>` : ""}
+        <label class="genowner"><span class="muted small">Belongs to</span><select data-genowner="${esc(pid)}">${opt("", "All campaigns", p.owner || "")}${camps.map(([id, c]) => opt(id, c.name || "Campaign", p.owner || "")).join("")}${p.owner && !camps.some(([id]) => id === p.owner) ? opt(p.owner, "A deleted campaign", p.owner) : ""}</select></label>
+        <div class="acts"><button class="btn small" data-act="genplace" data-id="${esc(pid)}" data-camp="${esc(camp)}">Place…</button><a class="btn ghost small" href="${genH(camp)}/building/${esc(g.type)}" data-act="genedit" data-id="${esc(pid)}">Edit</a><button class="btn ghost small danger" data-act="gendel" data-id="${esc(pid)}">Delete</button></div></div></article>`; }).join("")}</div>`
+      : `<p class="muted small">${saved.length ? "None for that campaign or tag." : "None yet. Generate a building and press Save."}</p>`}`;
+}
+// Which campaign to place something in: straight there when the generator was opened from one; otherwise a box to choose.
+function genAskCamp(camp, what, pref) {
+  if (camp) return Promise.resolve(camp); const camps = genCamps();
+  if (!camps.length) { toast("Make a campaign first: there's nowhere to place it."); return Promise.resolve(null); }
+  const def = [pref, GEN.lastCamp, GEN.owner].find(id => id && camps.some(([c]) => c === id)) || camps[0][0];
+  return new Promise(res => { let done = false; const fin = v => { if (done) return; done = true; res(v); };
+    openModal(`<h2>Place ${esc(what || "it")}</h2><form class="genaskcamp"><label><span>In which campaign?</span><select id="gen-askcamp">${camps.map(([id, c]) => `<option value="${esc(id)}"${id === def ? " selected" : ""}>${esc(c.name || "Campaign")}</option>`).join("")}</select></label>
+      <p class="muted small">It becomes a new map in that campaign's tabletop. The players stay where they are.</p>
+      <div class="acts"><button class="btn" type="submit">Place it</button><button class="btn ghost" type="button" data-act="closemodal">Cancel</button></div></form>`, m => {
+      m.querySelector("form").addEventListener("submit", ev => { ev.preventDefault(); const v = m.querySelector("#gen-askcamp").value; GEN.lastCamp = v; closeModal(); fin(v); });
+      new MutationObserver((_, ob) => { if (!m.isConnected) { ob.disconnect(); fin(null); } }).observe(document.body, { childList: true, subtree: true }); }); });
+}
 function viewGen(camp, kind, type) {
-  const c = S.vttCamps && S.vttCamps.get(camp); if (!vCanEdit()) return `<section class="page"><p class="muted">Only the GM can use the generators.</p></section>`;
-  if (!c) return `<section class="page"><p class="muted">${S.vttCamps ? "That campaign isn't here any more." : "Opening…"}</p></section>`;
-  const back = `<a href="#camp-${esc(camp)}" class="vback">← ${esc(c.name || "Campaign")}</a>`;
+  const c = camp ? S.vttCamps && S.vttCamps.get(camp) : null; if (!vCanEdit()) return `<section class="page"><p class="muted">Only the GM can use the generators.</p></section>`;
+  if (camp && !c) return `<section class="page"><p class="muted">${S.vttCamps ? "That campaign isn't here any more." : "Opening…"}</p></section>`;
+  const back = camp ? `<a href="#camp-${esc(camp)}" class="vback">← ${esc(c.name || "Campaign")}</a>` : "";
   if (!kind) {
-    const card = (k, icon, t, d, ready) => ready ? `<a class="gencard" href="#gen-${esc(camp)}/${k}"><span class="genicon">${icon}</span><strong>${t}</strong><span class="muted small">${d}</span></a>` : `<div class="gencard soon" aria-disabled="true"><span class="genicon">${icon}</span><strong>${t}</strong><span class="muted small">${d}</span><span class="gensoon">Coming later</span></div>`;
-    return `<section class="page">${back}<h1>Generator</h1><p class="muted">Create maps for ${esc(c.name || "this campaign")}, ready for the tabletop.</p>
-      <div class="gencards">${card("building", "🏠", "Buildings", "Houses, shops, taverns, temples: every floor, room, door and stair.", true)}${card("furniture", "🪑", "Furniture", "The pieces buildings are furnished with: see them, change them, add your own.", true)}${card("rooms", "🚪", "Rooms", "Every room in every building: an example of it furnished, and what it's for.", true)}${card("village", "🏡", "Villages", "Houses along the roads, the church and mill, fields, woods, rivers and mountains.", true)}${card("town", "🏘", "Towns", "Streets from the gates to the market place, burgage plots, lanes, the church, the wall: every building opens up as you come near.", true)}${card("city", "🏰", "Cities", "The old town and its market, the cathedral close, the castle on the wall, the river with its bridges and quays, the suburbs outside the gates: every building opens up as you come near.", true)}${card("dungeon", "🕳", "Dungeons", "Rooms, corridors and caves.")}</div></section>`;
+    const card = (k, icon, t, d, ready) => ready ? `<a class="gencard" href="${genH(camp)}/${k}"><span class="genicon">${icon}</span><strong>${t}</strong><span class="muted small">${d}</span></a>` : `<div class="gencard soon" aria-disabled="true"><span class="genicon">${icon}</span><strong>${t}</strong><span class="muted small">${d}</span><span class="gensoon">Coming later</span></div>`;
+    return `<section class="page">${back}<h1>Generator</h1><p class="muted">${camp ? `Create maps for ${esc(c.name || "this campaign")}, ready for the tabletop.` : "Everything the generators make, for every campaign. Placing something on the tabletop asks which campaign it's for."}</p>
+      <h2 class="sect">Structures</h2>
+      <div class="gencards">${card("building", "🏠", "Buildings", "Houses, shops, taverns, temples, castles, or draw your own: every floor, room, door and stair.", true)}${card("village", "🏡", "Villages", "Houses along the roads, the church and mill, fields, woods, rivers and mountains.", true)}${card("town", "🏘", "Towns", "Streets from the gates to the market place, burgage plots, the church, the wall and its towers.", true)}${card("city", "🏰", "Cities", "A walled city with its districts, river, castle and guild halls.", true)}${card("rooms", "🚪", "Rooms", "Every room in every building: an example of it furnished, and what it's for.", true)}${card("furniture", "🪑", "Furniture", "The pieces buildings are furnished with: see them, change them, add your own.", true)}</div>
+      ${genSavedHtml(camp)}
+      <h2 class="sect">Effects</h2>
+      <div class="gencards">${card("effects", "✨", "Particle effects", "Fire, smoke, magic and weather for the tabletop.", false)}</div></section>`;
   }
   if (kind === "furniture") return genFurnView(camp, back);
   if (kind === "rooms") return genRoomsView(camp, back);
@@ -1591,23 +1625,15 @@ function viewGen(camp, kind, type) {
   if (kind === "town") return viewTownGen(camp, "town");
   if (kind === "city") return viewTownGen(camp, "city");
   if (kind === "building" && !type) {
-    const saved = vPages(VGEN).filter(([, p]) => p.gen), tagSet = new Set(saved.flatMap(([, p]) => p.gen.tags || [])), tf = GEN.tag || "";
-    const shown = saved.filter(([, p]) => !tf || (p.gen.tags || []).includes(tf));
-    return `<section class="page">${back}<h1>Buildings</h1><p class="muted">Choose a building type.</p>
-      <div class="gencards"><a class="gencard gencustom" href="#gen-${esc(camp)}/building/custom" data-act="gednew"><span class="genicon">✏️</span><strong>Custom building</strong><span class="muted small">Draw your own: rooms, doors, windows, stairs and floors. The furniture fills itself in.</span></a></div>
-      ${[["village", "Village buildings"], ["", "Town buildings"], ["city", "City buildings"], ["magic", "Magic buildings"], ["castle", "Castles"]].map(([g, title]) => `<h2 class="sect">${title}</h2><div class="gencards">${GEN_BUILDINGS.filter(b => (b.group || "") === g).map(b => `<a class="gencard" href="#gen-${esc(camp)}/building/${b.id}"><span class="genicon">${b.icon}</span><strong>${esc(b.name)}</strong><span class="muted small">${esc(b.blurb)}</span></a>`).join("")}</div>`).join("")}
-      <h2 class="sect">Your buildings <span>${saved.length}</span></h2>
-      ${tagSet.size ? `<div class="gentags">${["", ...[...tagSet].sort()].map(t => `<button class="chip${tf === t ? " on" : ""}" data-act="gentagf" data-v="${esc(t)}">${t ? esc(t) : "All"}</button>`).join("")}</div>` : ""}
-      ${shown.length ? `<div class="gensaved">${shown.map(([pid, p]) => { const g = p.gen, T = genType(g.type), plan = (p.objs || []).find(x => x.layer === "map" && (x.level || 0) === 0 && x.x > 0);
-        return `<article class="gensave"><div class="genthumb">${plan ? `<img src="${esc(vObjSrc(plan, p))}" alt="">` : ""}</div><div class="gensavebody"><strong>${esc(p.name)}</strong><span class="muted small">${T.icon} ${esc(T.name)}${g.custom ? "" : ` · ${esc(g.size)}`}</span>${(g.tags || []).length ? `<span class="gentaglist">${g.tags.map(t => `<span class="chip small">${esc(t)}</span>`).join("")}</span>` : ""}
-          <div class="acts"><button class="btn small" data-act="genplace" data-id="${esc(pid)}" data-camp="${esc(camp)}">Place in the campaign</button><a class="btn ghost small" href="#gen-${esc(camp)}/building/${esc(g.type)}" data-act="genedit" data-id="${esc(pid)}">Edit</a><button class="btn ghost small danger" data-act="gendel" data-id="${esc(pid)}">Delete</button></div></div></article>`; }).join("")}</div>`
-        : `<p class="muted small">${saved.length ? "None with that tag." : "None yet. Generate one and press Save."}</p>`}</section>`;
+    return `<section class="page"><a href="${genH(camp)}" class="vback">← Generator</a><h1>Buildings</h1><p class="muted">Choose a building type. Buildings you save are on the <a href="${genH(camp)}">Generator</a> page, under Your structures.</p>
+      <div class="gencards"><a class="gencard gencustom" href="${genH(camp)}/building/custom" data-act="gednew"><span class="genicon">✏️</span><strong>Custom building</strong><span class="muted small">Draw your own: rooms, doors, windows, stairs and floors. The furniture fills itself in.</span></a></div>
+      ${[["village", "Village buildings"], ["", "Town buildings"], ["city", "City buildings"], ["magic", "Magic buildings"], ["castle", "Castles"]].map(([g, title]) => `<h2 class="sect">${title}</h2><div class="gencards">${GEN_BUILDINGS.filter(b => (b.group || "") === g).map(b => `<a class="gencard" href="${genH(camp)}/building/${b.id}"><span class="genicon">${b.icon}</span><strong>${esc(b.name)}</strong><span class="muted small">${esc(b.blurb)}</span></a>`).join("")}</div>`).join("")}</section>`;
   }
   if (kind === "building" && type === "custom") return viewGenCustom(camp);
   if (kind === "building") {
     const T = genType(type); if (!GEN.o || GEN.o.type !== T.id || GEN.o.camp !== camp) GEN.o = Object.assign(genDefaults(T.id), { camp });
     const o = GEN.o, seg = (k, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button class="${String(o[k]) === String(v) ? "on" : ""}" data-act="genopt" data-k="${k}" data-v="${v}" aria-pressed="${String(o[k]) === String(v)}">${l}</button>`).join("")}</div>`;
-    return `<section class="page genpage"><a href="#gen-${esc(camp)}/building" class="vback">← Buildings</a>
+    return `<section class="page genpage"><a href="${genH(camp)}/building" class="vback">← Buildings</a>
       <h1>${T.icon} ${esc(T.name)}</h1><p class="muted">${esc(T.blurb)}</p>
       <div class="genlayout"><div class="genopts">
         <label><span>Size</span>${seg("size", [["small", "Small"], ["medium", "Medium"], ["large", "Large"]])}</label>
@@ -1615,7 +1641,7 @@ function viewGen(camp, kind, type) {
         <label><span>Cellar</span>${seg("cellar", [["auto", "Maybe"], ["yes", "Yes"], ["no", "No"]])}</label>
         ${T.plan || T.build ? "" : `<label><span>Shape</span>${seg("shape", [["auto", "Any"], ...Object.keys(T.shapes).map(k => [k, ({ rect: "Box", L: "L", U: "U", long: "Long" })[k]])])}</label>`}
         <label><span>Porch</span>${seg("porch", [["auto", "Maybe"], ["yes", "Yes"], ["no", "No"]])}</label>
-        <label class="genchk"><input type="checkbox" data-act="genchk" data-k="furn"${o.furn !== false ? " checked" : ""}> <span>Furniture <small class="muted">each piece movable on the tabletop · <a href="#gen-${esc(camp)}/furniture">the pieces</a></small></span></label>
+        <label class="genchk"><input type="checkbox" data-act="genchk" data-k="furn"${o.furn !== false ? " checked" : ""}> <span>Furniture <small class="muted">each piece movable on the tabletop · <a href="${genH(camp)}/furniture">the pieces</a></small></span></label>
         <label class="genchk"><input type="checkbox" data-act="genchk" data-k="overlay"${o.overlay ? " checked" : ""}> <span>Show grid, walls, doors &amp; windows <small class="muted">as the tabletop will use them</small></span></label>
         ${genDetailSeg()}
         <button class="btn" data-act="genroll">🎲 New layout</button>
@@ -1623,7 +1649,7 @@ function viewGen(camp, kind, type) {
         <hr>
         <label><span>Name</span><input id="gen-name" type="text" value="${esc(o.name)}" placeholder="${esc(T.name)}"></label>
         <label><span>Tags <small class="muted">comma between, e.g. poor, docks, stone</small></span><input id="gen-tags" type="text" value="${esc((o.tags || []).join(", "))}"></label>
-        <div class="acts"><button class="btn" data-act="gensave">${o.pid ? "Save changes" : "Save to your buildings"}</button><button class="btn ghost" data-act="genplace" data-camp="${esc(camp)}">Place in the campaign</button></div>
+        <div class="acts"><button class="btn" data-act="gensave">${o.pid ? "Save changes" : "Save to your buildings"}</button><button class="btn ghost" data-act="genplace" data-camp="${esc(camp)}">${camp ? "Place in the campaign" : "Place in a campaign…"}</button></div>
         <button class="btn ghost" data-act="gencopy" title="Open this layout in the custom building maker, to move rooms, doors and stairs yourself">✏️ Edit a copy by hand</button>
       </div><div class="genpreview" id="genpreview">${genPreviewHtml(o)}</div></div></section>`;
   }
@@ -1679,7 +1705,8 @@ async function genStoreImages(page, msg) {
 async function genSaveLib(o) {
   if (!S.vttCamps.has(VGEN)) await vSave("vttcamps/" + VGEN, { name: "Generated buildings", workshop: true, genlib: true, created: new Date().toISOString() });
   const T = genType(o.type), { page } = genPage(o, { live: true }), pid = o.pid && S.vttPages.has(o.pid) ? o.pid : vid("p"); liveStrip(page);
-  await vSave("vttpages/" + pid, Object.assign(page, { camp: VGEN, name: o.name || T.name, order: 0, folder: "", open: false, gen: genKeep(o), created: new Date().toISOString() }));
+  const was = o.pid && S.vttPages.get(o.pid), owner = was ? was.owner || "" : o.owner != null ? o.owner : o.camp || ""; // saved from a campaign's generator: that campaign's
+  await vSave("vttpages/" + pid, Object.assign(page, { camp: VGEN, name: o.name || T.name, order: 0, folder: "", open: false, gen: genKeep(o), owner, created: was && was.created || new Date().toISOString() }));
   return pid;
 }
 async function genPlace(camp, o) {
@@ -1689,6 +1716,8 @@ async function genPlace(camp, o) {
   for (let i = 0; i < 40 && !S.vttPages.has(pid); i++) await new Promise(res => setTimeout(res, 50)); // wait for the new map to arrive
   VTT.camp = camp; VTT.page = pid; if (location.hash === "#vtt-" + camp) render(); else location.hash = "vtt-" + camp; toast(`${o.name || T.name} is a new map in ${(S.vttCamps.get(camp) || {}).name || "the campaign"}. The players stay where they are.`);
 }
+document.addEventListener("change", async ev => { const sel = ev.target.closest && ev.target.closest("[data-genowner]"); if (!sel || !vCanEdit()) return; const p = S.vttPages.get(sel.dataset.genowner); if (!p) return;
+  await vSave("vttpages/" + sel.dataset.genowner, Object.assign({}, p, { owner: sel.value })); toast(sel.value ? `${p.name} belongs to ${genCampName(sel.value)} now.` : `${p.name} is for every campaign now.`); });
 document.addEventListener("click", async ev => {
   const b = ev.target.closest && ev.target.closest("[data-act^=gen]"); if (!b) return; const a = b.dataset.act;
   if (!vCanEdit() && !(gedMay() && ["genchk", "genreroom", "genrereset"].includes(a))) return;
@@ -1699,8 +1728,10 @@ document.addEventListener("click", async ev => {
   if (a === "genroll" && GEN.o) { GEN.o.furnRe = {}; GEN.o.seed = genSeed(); const s = document.getElementById("gen-seed"); if (s) s.value = GEN.o.seed; genRefresh(); return; }
   if (a === "gentagf") { GEN.tag = b.dataset.v; render(); return; }
   if (a === "gensave" && GEN.o) { genReadForm(); b.disabled = true; GEN.o.pid = await genSaveLib(GEN.o); b.disabled = false; b.textContent = "Save changes"; toast("Saved to your buildings."); return; }
-  if (a === "genplace") { ev.preventDefault(); let o = GEN.o; if (b.dataset.id) { const p = S.vttPages.get(b.dataset.id); if (!p || !p.gen) return; o = Object.assign({}, p.gen, { name: p.name }); } else genReadForm(); if (o) genPlace(b.dataset.camp, o); return; }
-  if (a === "genedit") { const p = S.vttPages.get(b.dataset.id); if (p && p.gen) GEN.o = Object.assign({}, p.gen, { name: p.name, pid: b.dataset.id, camp: (route() || {}).camp }); return; }
+  if (a === "genplace") { ev.preventDefault(); let o = GEN.o, owner = GEN.o && GEN.o.owner; if (b.dataset.id) { const p = S.vttPages.get(b.dataset.id); if (!p || !p.gen) return; o = Object.assign({}, p.gen, { name: p.name }); owner = p.owner; } else genReadForm(); if (!o) return;
+    const camp = await genAskCamp(b.dataset.camp, o.name || genType(o.type).name, owner); if (camp) genPlace(camp, o); return; }
+  if (a === "genowner") { GEN.owner = b.dataset.v || ""; if (b.tagName === "BUTTON") render(); return; }
+  if (a === "genedit") { const p = S.vttPages.get(b.dataset.id); if (p && p.gen) GEN.o = Object.assign({}, p.gen, { name: p.name, pid: b.dataset.id, owner: p.owner || "", camp: (route() || {}).camp }); return; }
   if (a === "gendel") { const p = S.vttPages.get(b.dataset.id); if (!p) return; if (await confirmBox(`Delete “${p.name}” from your buildings?`, "Delete")) await vDel("vttpages/" + b.dataset.id); return; }
 });
 document.addEventListener("change", ev => { if (ev.target && ev.target.id === "gen-seed" && GEN.o) { GEN.o.furnRe = {}; GEN.o.seed = Math.max(1, Math.round(Number(ev.target.value)) || 1); genRefresh(); } });

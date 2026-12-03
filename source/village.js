@@ -678,7 +678,7 @@ function viewVillageGen(camp) {
   if (!VG.o) VG.o = vgDefaults(); const o = VG.o;
   const seg = (k, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button class="${String(o[k]) === String(v) ? "on" : ""}" data-act="gvopt" data-k="${k}" data-v="${v}" aria-pressed="${String(o[k]) === String(v)}">${l}</button>`).join("")}</div>`;
   setTimeout(() => vgRender(false), 0);
-  return `<section class="page genpage"><a href="#gen-${esc(camp)}" class="vback">← Generator</a>
+  return `<section class="page genpage"><a href="${genH(camp)}" class="vback">← Generator</a>
     <h1>🏡 Village</h1><p class="muted">Houses along the roads, a church and manor, a mill, strip fields, meadow and woods. Every building has a full interior.</p>
     <div class="genlayout"><div class="genopts">
       <label><span>Size</span>${seg("size", [["hamlet", "Hamlet"], ["village", "Village"], ["large", "Large"]])}</label>
@@ -696,7 +696,7 @@ function viewVillageGen(camp) {
       <p class="muted small" id="gv-custom">${o.roads ? "Your own roads: a new seed keeps them and regrows the village round them." : ""}</p>
       <hr>
       <label><span>Name</span><input id="gv-name" type="text" value="${esc(o.name)}" placeholder="Village"></label>
-      <button class="btn" data-act="gvplace" data-camp="${esc(camp)}">Place in the campaign</button>
+      <button class="btn" data-act="gvplace" data-camp="${esc(camp)}">${camp ? "Place in the campaign" : "Place in a campaign…"}</button>
       <p class="muted small">A new map in this campaign, with every building in place to walk into. Big villages take a little while to draw.</p>
     </div><div class="genprev" id="gv-prev"></div></div></section>`;
 }
@@ -719,7 +719,7 @@ document.addEventListener("click", async ev => {
   if (a === "gvloop" && VG.sel) { const rd = o.roads[VG.sel.r]; if (rd) rd.loop = rd.loop ? undefined : true; vgRefresh(); return; }
   if (a === "gvdelroad" && VG.sel) { o.roads.splice(VG.sel.r, 1); VG.sel = null; if (!o.roads.length) o.roads = []; vgRefresh(); return; }
   if (a === "gvreset") { o.roads = null; VG.sel = null; vgCustomNote(); vgRender(true); if (VG.edit) { vgEnsureRoads(); vgRedrawEdit(); } return; }
-  if (a === "gvplace") { ev.preventDefault(); const n = document.getElementById("gv-name"); o.name = n ? n.value.trim() : ""; b.disabled = true; try { await vgPlace(b.dataset.camp, o); } finally { b.disabled = false; } return; }
+  if (a === "gvplace") { ev.preventDefault(); const n = document.getElementById("gv-name"); o.name = n ? n.value.trim() : ""; const camp = await genAskCamp(b.dataset.camp, o.name || "the village"); if (!camp) return; b.disabled = true; try { await vgPlace(camp, o); } finally { b.disabled = false; } return; }
 });
 document.addEventListener("change", ev => { if (ev.target && ev.target.id === "gv-seed" && VG.o) { VG.o.seed = Math.max(1, Math.round(Number(ev.target.value)) || 1); vgRefresh(); } });
 // Zoom with the wheel; drag to pan (or, editing, to move a road point); pinch with two fingers.

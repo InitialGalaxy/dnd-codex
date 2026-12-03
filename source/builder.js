@@ -159,7 +159,7 @@ function viewGenCustom(camp) {
   if (!GEN.o._own) { GEN.o.custom = JSON.parse(JSON.stringify(GEN.o.custom)); GEN.o._own = 1; } // a copy to change, not the saved one
   if (!gedLevel(GED.lv)) GED.lv = 0;
   const o = GEN.o;
-  return `<section class="page genpage">${o.mapPid ? `<a href="#vtt-${esc(camp)}" class="vback">← Back to the table</a>` : `<a href="#gen-${esc(camp)}/building" class="vback">← Buildings</a>`}
+  return `<section class="page genpage">${o.mapPid ? `<a href="#vtt-${esc(camp)}" class="vback">← Back to the table</a>` : `<a href="${genH(camp)}/building" class="vback">← Buildings</a>`}
     <h1>✏️ ${o.mapPid ? "Editing " + esc(o.name || "the map") : "Custom building"}</h1><p class="muted">Draw rooms on the grid, then add doors, windows and stairs. Furniture is placed automatically.${o.mapPid ? " Save to update the map; tokens stay where they are." : ""}</p>
     <div class="genlayout gedlayout"><div class="genopts" id="ged-side">${gedSideHtml()}</div>
     <div class="gedmain"><div id="ged-floors" class="gedfloors">${gedFloorsHtml()}</div><div id="ged-canvas"></div><div id="ged-checks"></div></div></div>
@@ -196,7 +196,7 @@ function gedSideHtml() {
     <hr>
     ${o.mapPid ? `<div class="acts"><button class="btn" data-act="gedmapsave">Save to the map</button><a class="btn ghost" href="#vtt-${esc(o.camp)}">Cancel</a></div>` : `<label><span>Name</span><input id="gen-name" type="text" value="${esc(o.name || "")}" placeholder="Custom building"></label>
     <label><span>Tags <small class="muted">comma between</small></span><input id="gen-tags" type="text" value="${esc((o.tags || []).join(", "))}"></label>
-    <div class="acts"><button class="btn" data-act="gensave">${o.pid ? "Save changes" : "Save to your buildings"}</button><button class="btn ${o._base ? "" : "ghost"}" data-act="genplace" data-camp="${esc(o.camp)}">${o._base ? "🏰 Make the player base" : "Place in the campaign"}</button></div>`}`;
+    <div class="acts"><button class="btn" data-act="gensave">${o.pid ? "Save changes" : "Save to your buildings"}</button><button class="btn ${o._base ? "" : "ghost"}" data-act="genplace" data-camp="${esc(o.camp || "")}">${o._base ? "🏰 Make the player base" : o.camp ? "Place in the campaign" : "Place in a campaign…"}</button></div>`}`;
 }
 function gedFloorsHtml() {
   const C = GEN.o.custom, lvs = C.levels.map(l => l.level).sort((a, b) => b - a), top = Math.max(...lvs), hasCellar = lvs.includes(-1);

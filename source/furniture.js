@@ -942,7 +942,7 @@ function genFurnView(camp, back) {
   const lib = genFurnLib(), st = genFurnStore(), cats = [...new Set(lib.map(a => a.cat))], words = GENF.q.trim().toLowerCase().split(/\s+/).filter(Boolean),
     hay = a => [a.name, a.cat, GEN_FURN_PLACES[a.place] || a.place, a.builtin ? "" : "yours", ...Object.entries(a.rooms || {}).filter(([, v]) => v[1] > 0).map(([n]) => gfRoomLabel(n))].join(" ").toLowerCase(),
     shown = lib.filter(a => (!GENF.cat || a.cat === GENF.cat) && words.every(w => hay(a).includes(w))), hidden = GEN_FURN.filter(a => (st.hidden || []).includes(a.id));
-  return `<section class="page"><a href="#gen-${esc(camp)}" class="vback">← Generator</a>
+  return `<section class="page"><a href="${genH(camp)}" class="vback">← Generator</a>
     <h1>Furniture</h1><p class="muted">The pieces the generator places in rooms. Choose which rooms each piece goes in and how many, remove pieces, or add your own. A piece's picture faces down: its back at the top, its front at the bottom.</p>
     <div class="gftools"><button class="btn" data-act="gfxadd">+ Add your own piece</button>
       <input type="search" id="gfx-q" class="grow" placeholder="Search furniture: name, or a room it goes in…" value="${esc(GENF.q)}" aria-label="Search furniture">

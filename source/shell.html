@@ -786,7 +786,7 @@ body.local [data-nav="backup"]::after { content: ""; }
 body.readonly [data-act="new"], body.readonly [data-act="edit"], body.readonly [data-act="del"], body.readonly [data-act="edittag"],
 body.readonly [data-act="newbook"], body.readonly [data-act="editbook"], body.readonly [data-act="newtown"], body.readonly [data-act="portrait"],
 body.readonly [data-act="imgup"], body.readonly [data-act="export"], body.readonly .importbox, body.readonly .newtag,
-body.readonly [data-nav="backup"], body.readonly [data-nav="encounters"], body.readonly .source, body.readonly .hint, body.readonly .hidebtn, body.readonly:not(.player) label.check { display: none !important; }
+body.readonly [data-nav="backup"], body.readonly [data-nav="encounters"], body.readonly [data-nav="gen"], body.player [data-nav="gen"], body.readonly .source, body.readonly .hint, body.readonly .hidebtn, body.readonly:not(.player) label.check { display: none !important; }
 body.readonly .brand::after { content: "Read-only"; font: 600 .65rem var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; margin-left: 8px; vertical-align: middle; }
 
 /* toasts */
@@ -2381,7 +2381,7 @@ a.gencard:hover { transform:translateY(-2px); border-color:var(--brass); } a.gen
 .genfloors figcaption { text-align:center; font-size:.85rem; margin-top:4px; opacity:.8; }
 .gentags { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 12px; } .gensaved { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px; }
 .gensave { display:flex; gap:12px; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--panel); } .genthumb { width:96px; height:96px; flex:none; background:#7d9a5c; border-radius:8px; display:grid; place-items:center; overflow:hidden; }
-.genthumb img { max-width:90%; max-height:90%; } .gensavebody { display:flex; flex-direction:column; gap:3px; min-width:0; } .gentaglist { display:flex; flex-wrap:wrap; gap:4px; } .gensave .acts { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+.genthumb img { max-width:90%; max-height:90%; } .gensavebody { display:flex; flex-direction:column; gap:3px; min-width:0; } .gentaglist { display:flex; flex-wrap:wrap; gap:4px; } .gensave .acts { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; } .genowner { display:flex !important; flex-direction:row !important; align-items:center; gap:6px; margin:2px 0; } .genowner span { white-space:nowrap; } .genowner select { padding:2px 4px; font-size:.85em; flex:1; min-width:0; } .genowners { align-items:center; }
 </style>
 </head>
 <body>
@@ -2394,6 +2394,7 @@ a.gencard:hover { transform:translateY(-2px); border-color:var(--brass); } a.gen
     <a href="#characters" data-nav="characters">Characters</a>
     <a href="#bestiary" data-nav="bestiary">Bestiary</a>
     <a href="#campaigns" data-nav="campaigns">Campaigns</a>
+    <a href="#gen" data-nav="gen">Generator</a>
     <a href="#items" data-nav="items">Items</a>
     <a href="#spells" data-nav="spells">Spells</a>
     <a href="#books" data-nav="books">Books</a>

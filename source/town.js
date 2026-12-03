@@ -817,7 +817,7 @@ function viewTownGen(camp, mode) {
   if (!TNV.o || TNV.o.camp !== camp || (TNV.o.size === "city") !== city) { TNV.o = Object.assign(tnDefaults(), { camp }, city ? { size: "city", river: "yes", castle: "yes" } : {}); TNV.T = null; TNV.view = null; }
   if (city) return viewCityGen(camp, c);
   const o = TNV.o, seg = (k, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button class="${String(o[k]) === String(v) ? "on" : ""}" data-act="tvopt" data-k="${k}" data-v="${v}" aria-pressed="${String(o[k]) === String(v)}">${l}</button>`).join("")}</div>`;
-  return `<section class="page genpage"><a href="#gen-${esc(camp)}" class="vback">← Generator</a><h1>🏘 Town</h1>
+  return `<section class="page genpage"><a href="${genH(camp)}" class="vback">← Generator</a><h1>🏘 Town</h1>
     <p class="muted">Main streets from the gates to the market place, burgage plots along them with gardens behind, back lanes, the church, the wall and its towers, houses outside the gates and the town fields. On the tabletop each building opens up when someone comes near it.</p>
     <div class="genlayout"><div class="genopts">
       <label><span>Size</span>${seg("size", [["small", "Small"], ["medium", "Medium"], ["large", "Large"]])}</label>
@@ -834,7 +834,7 @@ function viewTownGen(camp, mode) {
       <button class="btn" data-act="tvroll">🎲 New town</button>
       <label><span>Seed</span><input id="tv-seed" type="number" value="${o.seed}"></label><hr>
       <label><span>Name</span><input id="tv-name" type="text" value="${esc(o.name || "")}" placeholder="${esc((TN_SIZES[o.size] || TN_SIZES.medium).name)}"></label>
-      <button class="btn" data-act="tvplace" data-camp="${esc(camp)}">Place in the campaign</button>
+      <button class="btn" data-act="tvplace" data-camp="${esc(camp)}">${camp ? "Place in the campaign" : "Place in a campaign…"}</button>
       <p class="muted small">A medium town takes a minute to draw. Insides open up on the GM's screen as tokens come near, so keep it open while you play.</p>
     </div><div class="genpreview"><div id="tv-stats" class="small"></div><div class="tvview" id="tv-view"><div class="tvstage" id="tv-stage"></div></div><p class="muted small">Scroll or pinch to zoom, drag to look round. Click a building to look inside.</p><div id="tv-look"></div></div></div></section>`;
 }
@@ -842,7 +842,7 @@ const tvKey = () => JSON.stringify([TNV.o.seed, TNV.o.size, TNV.o.walls, TNV.o.g
 // The city page: #gen-<camp>/city (the town generator, a city's size and its own things).
 function viewCityGen(camp, c) {
   const o = TNV.o, seg = (k, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button class="${String(o[k]) === String(v) ? "on" : ""}" data-act="tvopt" data-k="${k}" data-v="${v}" aria-pressed="${String(o[k]) === String(v)}">${l}</button>`).join("")}</div>`;
-  return `<section class="page genpage"><a href="#gen-${esc(camp)}" class="vback">← Generator</a><h1>🏰 City</h1>
+  return `<section class="page genpage"><a href="${genH(camp)}" class="vback">← Generator</a><h1>🏰 City</h1>
     <p class="muted">Laid out as real medieval cities grew: the old town inside the line of its first wall (now a street, two of the old gate towers still standing) with the market, the city hall and the Guild hall, the cathedral in its walled close; the newer wall round the whole with its gates and towers; main streets from the gates to the market, named for where they go or the trade along them; the river with its bridges and quays, warehouses along them; the castle at the edge, part of the wall; a parish church in each quarter; outside the gates the suburbs, the beast market, the leper hospital and Gallows Hill, the tanners and dyers downstream. Every building opens up as someone comes near.</p>
     <div class="genlayout"><div class="genopts">
       <label><span>River <small class="muted">through the city, with bridges and quays</small></span>${seg("river", [["yes", "Yes"], ["no", "No"]])}</label>
@@ -858,7 +858,7 @@ function viewCityGen(camp, c) {
       <button class="btn" data-act="tvroll">🎲 New city</button>
       <label><span>Seed</span><input id="tv-seed" type="number" value="${o.seed}"></label><hr>
       <label><span>Name</span><input id="tv-name" type="text" value="${esc(o.name || "")}" placeholder="City"></label>
-      <button class="btn" data-act="tvplace" data-camp="${esc(camp)}">Place in the campaign</button>
+      <button class="btn" data-act="tvplace" data-camp="${esc(camp)}">${camp ? "Place in the campaign" : "Place in a campaign…"}</button>
       <p class="muted small">A city is about 2,100 × 1,800 ft and takes a few minutes to draw. As in a town, the insides open up on the GM's screen as tokens come near, so keep it open while you play.</p>
     </div><div class="genpreview"><div id="tv-stats" class="small"></div><div class="tvview" id="tv-view"><div class="tvstage" id="tv-stage"></div></div><p class="muted small">Scroll or pinch to zoom, drag to look round. Click a building to look inside.</p><div id="tv-look"></div></div></div></section>`;
 }
@@ -873,7 +873,7 @@ function tnBusy(msg, pct, over) {
   if (!el) { el = document.createElement("div"); el.id = "tnbusy"; el.className = "tnbusy" + (over ? " inside" : ""); el.setAttribute("role", "status"); el.innerHTML = `<div class="tnbox"><div class="tnspin" aria-hidden="true"></div><p></p><div class="tnbar" hidden><i></i></div></div>`; (over || document.body).appendChild(el); }
   el.querySelector("p").textContent = msg; const bar = el.querySelector(".tnbar"); bar.hidden = pct == null; if (pct != null) bar.firstChild.style.width = Math.round(pct * 100) + "%"; }
 // Redraw the options column (keeping the preview as it is).
-function tvSideRefresh() { const box = document.querySelector(".genpage .genopts"), c = TNV.o && TNV.o.camp; if (!box || !c) return; const tmp = document.createElement("div"); tmp.innerHTML = viewTownGen(c, TNV.o.size === "city" ? "city" : "town"); const nb = tmp.querySelector(".genopts"); if (nb) box.innerHTML = nb.innerHTML; }
+function tvSideRefresh() { const box = document.querySelector(".genpage .genopts"), c = TNV.o && (TNV.o.camp || ""); if (!box || !TNV.o) return; const tmp = document.createElement("div"); tmp.innerHTML = viewTownGen(c, TNV.o.size === "city" ? "city" : "town"); const nb = tmp.querySelector(".genopts"); if (nb) box.innerHTML = nb.innerHTML; }
 function tvBuild() { const o = TNV.o, t0 = performance.now(); TNV.T = genTown(o); TNV.ms = Math.round(performance.now() - t0); TNV.sel = null; }
 function tvRender() {
   const st = document.getElementById("tv-stage"); if (!st || !TNV.o) return; if (!TNV.T || TNV.T.o !== TNV.o || TNV.T.key !== tvKey()) { if (!TNV.building) { TNV.building = 1; tnBusy("Laying out the town…", null, document.getElementById("tv-view")); setTimeout(() => { try { tvBuild(); TNV.T.key = tvKey(); } finally { TNV.building = 0; tnBusy(null); } tvRender(); }, 40); } return; }
@@ -915,7 +915,7 @@ document.addEventListener("click", async ev => {
   if (a === "tvpick") { TNV.pick = !TNV.pick; tvSideRefresh(); const g = document.getElementById("tv-ents"); if (g) g.innerHTML = tvEntsSvg(); return; }
   if (a === "tventclear") { o.entries = []; tvSideRefresh(); tvRender(); return; }
   if (a === "tvroll") { o.seed = genSeed(); const s = document.getElementById("tv-seed"); if (s) s.value = o.seed; tvRender(); document.getElementById("tv-look").innerHTML = ""; return; }
-  if (a === "tvplace") { const n = document.getElementById("tv-name"); if (n) o.name = n.value.trim(); el.disabled = true; try { await tnPlace(el.dataset.camp, Object.assign({}, o, { camp: undefined })); } finally { el.disabled = false; } return; }
+  if (a === "tvplace") { const n = document.getElementById("tv-name"); if (n) o.name = n.value.trim(); const camp = await genAskCamp(el.dataset.camp, o.name || (o.size === "city" ? "the city" : "the town")); if (!camp) return; el.disabled = true; try { await tnPlace(camp, Object.assign({}, o, { camp: undefined })); } finally { el.disabled = false; } return; }
 });
 document.addEventListener("change", ev => { if (ev.target && ev.target.id === "tv-seed" && TNV.o) { TNV.o.seed = Math.max(1, Math.round(Number(ev.target.value)) || 1); tvRender(); } });
 // Zoom and look round the preview: wheel, drag, pinch; a click on a building opens its plan below.
