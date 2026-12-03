@@ -484,6 +484,8 @@ function connectDb(db) {
     const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest(".sheet") && document.activeElement.matches("input,textarea,select,[contenteditable]");
     if (!typing) render();
   }, onErr);
+  // The GM's list of features to add to the app (its own collection, so it never reaches players).
+  if (!READONLY) db.doc("devlist/main").onSnapshot(snap => { S.devlist = snap.exists ? snap.data() : null; if (route().v === "home" && !(document.activeElement && document.activeElement.id === "dl-new")) render(); }, () => {});
   db.doc("settings/harvest").onSnapshot(snap => { S.harvestCfg = snap.exists ? snap.data() : {}; }, () => {});
   db.doc("settings/vttlights").onSnapshot(snap => { S.vttLightDoc = snap.exists ? snap.data() : null; if (typeof vRefresh === "function" && document.getElementById("vstage")) vRefresh(); }, () => {});
   db.doc("settings/vttconds").onSnapshot(snap => { S.vttCondDoc = snap.exists ? snap.data() : null; if (typeof vRefresh === "function" && document.getElementById("vstage")) vRefresh(); }, () => {});
@@ -684,6 +686,22 @@ function homeLastCamp() {
   if (!camps.has(id)) id = [...camps.entries()].sort((a, b) => String(b[1].updated || b[1].created || "").localeCompare(String(a[1].updated || a[1].created || "")))[0][0];
   return id;
 }
+// ----- Features to add: the GM's own list of things to build into the app -----
+const devItems = () => (S.devlist && Array.isArray(S.devlist.items) ? S.devlist.items : []);
+function devListHtml() {
+  const items = devItems(), open = items.filter(x => !x.done), done = items.filter(x => x.done);
+  const row = x => `<li class="dlrow${x.done ? " done" : ""}"><label><input type="checkbox" data-act="dltick" data-id="${esc(x.id)}"${x.done ? " checked" : ""}><span>${esc(x.t)}</span></label><button type="button" class="dlx" data-act="dldel" data-id="${esc(x.id)}" title="Delete" aria-label="Delete">×</button></li>`;
+  return `<form class="dladd" data-act="dladd"><input id="dl-new" type="text" placeholder="A feature to add…" maxlength="300" autocomplete="off"><button class="btn small" type="submit">Add</button></form>
+    ${open.length ? `<ul class="dllist">${open.map(row).join("")}</ul>` : `<p class="muted small">${done.length ? "All done." : "Nothing yet. Jot down ideas for the app here; only you can see them."}</p>`}
+    ${done.length ? `<details class="dldone"><summary class="muted small">Done (${done.length})</summary><ul class="dllist">${done.map(row).join("")}</ul><button type="button" class="linkbtn small" data-act="dlclear">Clear done</button></details>` : ""}`;
+}
+async function devSave(fn) { const items = JSON.parse(JSON.stringify(devItems())); fn(items); S.devlist = { items }; await safeWrite(() => S.db.doc("devlist/main").set({ items, updated: new Date().toISOString() })); if (route().v === "home") render(); }
+document.addEventListener("submit", ev => { const f = ev.target.closest && ev.target.closest("form[data-act=dladd]"); if (!f) return; ev.preventDefault(); if (READONLY) return;
+  const i = f.querySelector("#dl-new"), t = i.value.trim(); if (!t) return; i.value = ""; devSave(items => items.push({ id: "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t, at: new Date().toISOString() })).then(() => { const n = document.getElementById("dl-new"); if (n) n.focus(); }); });
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act^=dl]"); if (!b || READONLY || b.tagName === "FORM") return; const a = b.dataset.act, id = b.dataset.id;
+  if (a === "dltick") devSave(items => { const x = items.find(y => y.id === id); if (x) { x.done = !x.done; if (x.done) x.doneAt = new Date().toISOString(); else delete x.doneAt; } });
+  else if (a === "dldel") devSave(items => { const k = items.findIndex(y => y.id === id); if (k >= 0) items.splice(k, 1); });
+  else if (a === "dlclear") devSave(items => { for (let k = items.length - 1; k >= 0; k--) if (items[k].done) items.splice(k, 1); }); });
 function viewHome() {
   if (!S.loaded.entries && !S.offline) return loadingOr(false);
   const GM = !READONLY && !(typeof PLAYER !== "undefined" && PLAYER);
@@ -774,6 +792,7 @@ function viewHome() {
         ${card("", "Recently changed", ["library", "Library"], recentHtml)}
       </div>
       <aside class="hside">
+        ${GM ? card("hdevcard", "Features to add", null, devListHtml()) : ""}
         ${GM && todo ? card("htodocard", "Needs attention", null, `<ul class="htodo">${todo}</ul>`) : ""}
         ${sp ? card("t-creature hspotcard", "Creature of the day", ["bestiary", "Bestiary"], spotHtml) : ""}
         ${books.length ? card("hbookscard", "Books", ["books", "All books"], `<div class="hstack">${books.slice(0, 14).map(([id, b], i) => `<a href="#book-${esc(id)}" class="hbook st-${slugify(b.status || "")} hb${i % 5}" title="${esc(b.title || "Untitled")}${b.status ? " (" + esc(b.status) + ")" : ""}"><span>${esc(b.title || "Untitled")}</span></a>`).join("")}</div>${books.length > 14 ? `<p class="muted small">and ${books.length - 14} more</p>` : ""}`) : ""}
@@ -1565,7 +1584,7 @@ async function migrateAverages() {
 
 // ----- Library file -----
 function libraryData() {
-  return { kind: "lore-codex-backup", version: 2, at: new Date().toISOString(), entries: Object.fromEntries(S.entries), tags: Object.fromEntries(S.tags), books: Object.fromEntries(S.books), characters: Object.fromEntries(S.chars), encounters: Object.fromEntries(S.encs || new Map()), vttcamps: Object.fromEntries(S.vttCamps || new Map()), vttpages: Object.fromEntries(S.vttPages || new Map()), vtttokens: Object.fromEntries(S.vttTokens || new Map()), vttfog: Object.fromEntries(S.vttFog || new Map()), vttdraw: Object.fromEntries(S.vttDraw || new Map()), map: S.meta ? { meta: S.meta, towns: S.towns } : null };
+  return { kind: "lore-codex-backup", version: 2, at: new Date().toISOString(), entries: Object.fromEntries(S.entries), tags: Object.fromEntries(S.tags), books: Object.fromEntries(S.books), characters: Object.fromEntries(S.chars), encounters: Object.fromEntries(S.encs || new Map()), vttcamps: Object.fromEntries(S.vttCamps || new Map()), vttpages: Object.fromEntries(S.vttPages || new Map()), vtttokens: Object.fromEntries(S.vttTokens || new Map()), vttfog: Object.fromEntries(S.vttFog || new Map()), vttdraw: Object.fromEntries(S.vttDraw || new Map()), devlist: S.devlist ? { main: S.devlist } : {}, map: S.meta ? { meta: S.meta, towns: S.towns } : null };
 }
 function itemStatsHtml(it, noCost) {
   const st = it.stats || {}, u = useInfo(it);
@@ -1606,7 +1625,7 @@ async function exportReadOnly() {
   const btn = document.querySelector('[data-act="exportro"]'); if (btn) { btn.disabled = true; btn.textContent = "Packing…"; }
   try {
     const data = libraryData();
-    delete data.kind; delete data.settings;
+    delete data.kind; delete data.settings; delete data.devlist;
     // Anything marked hidden from players stays out of the friends' copy.
     for (const [id, e] of Object.entries(data.entries)) if (e.hidden) delete data.entries[id];
     for (const [id, b] of Object.entries(data.books)) if (b.hidden) delete data.books[id];

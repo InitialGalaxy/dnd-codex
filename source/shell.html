@@ -444,9 +444,17 @@ h1.uqtitle { color: #ffb36b; text-shadow: 0 0 14px rgba(255,130,30,.6); }
 .uqpill.bosspill { background: var(--boss); color: #fff; box-shadow: 0 0 12px rgba(230,40,40,.6); }
 .bosstitle { color: #ff6b5e !important; text-shadow: 0 0 14px rgba(240,50,50,.6) !important; }
 .bosscheck input { accent-color: var(--boss) !important; }
+.dladd { display: flex; gap: 6px; margin-bottom: 8px; } .dladd input { flex: 1; min-width: 0; }
+.dllist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.dlrow { display: flex; align-items: flex-start; gap: 6px; padding: 4px 6px; border-radius: 6px; } .dlrow:hover { background: rgba(255,255,255,.04); }
+.dlrow label { display: flex !important; flex-direction: row !important; align-items: flex-start; gap: 8px; flex: 1; min-width: 0; cursor: pointer; } .dlrow input { width: auto !important; margin-top: 3px; accent-color: var(--brass); }
+.dlrow span { overflow-wrap: anywhere; } .dlrow.done span { text-decoration: line-through; color: var(--muted); }
+.dlx { background: none; border: 0; color: var(--muted); font-size: 1.1rem; line-height: 1; cursor: pointer; padding: 0 4px; opacity: 0; } .dlrow:hover .dlx, .dlx:focus { opacity: 1; } .dlx:hover { color: #e05a4a; }
+@media (hover: none) { .dlx { opacity: .6; } }
+.dldone { margin-top: 8px; } .dldone summary { cursor: pointer; }
 .rankbtns { display: flex; gap: 10px; margin: 10px 0 12px; flex-wrap: wrap; }
 .rankbtn { flex: 1 1 160px; padding: 12px 16px; border-radius: 12px; font: 700 1rem var(--ui); letter-spacing: .04em; cursor: pointer; border: 2px solid var(--line); background: var(--panel); color: var(--muted); transition: background .15s, box-shadow .15s, color .15s; }
-.rankbtn:hover { color: var(--ink); } .rankbtn.uq:hover { border-color: var(--unique); } .rankbtn.boss:hover { border-color: var(--boss); }
+.rankbtn:hover { color: var(--text); } .rankbtn.uq:hover { border-color: var(--unique); } .rankbtn.boss:hover { border-color: var(--boss); }
 .rankbtn.uq.on { border-color: var(--unique); background: rgba(255,154,60,.16); color: #ffb36b; box-shadow: 0 0 18px rgba(255,130,30,.35); }
 .rankbtn.boss.on { border-color: var(--boss); background: rgba(230,40,40,.16); color: #ff8a80; box-shadow: 0 0 18px rgba(230,40,40,.4); }
 .uqcheck { display: flex; align-items: center; gap: 9px; margin: 2px 0 8px; } .uqcheck input { width: auto !important; accent-color: var(--unique); }
