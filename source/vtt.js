@@ -1752,7 +1752,7 @@ function vTokSideHtml(id, t) {
       <details class="smfull"><summary>True form: ${esc(e.title)}</summary><div class="vssb">${statBlockHtml(e.statblock, e.title, "core")}</div></details>`;
   } else if (e && e.statblock) {
     body = vFormCtl(id, t, e, gm);
-    body += `<div class="vssb${typeof isUniqueCreature === "function" && isUniqueCreature(e) ? " sbunique" : ""}">${statBlockHtml(Object.assign({}, e.statblock, t.hpMax ? { hp: `${t.hp != null ? t.hp : t.hpMax} / ${t.hpMax}${t.temp ? ` (+${t.temp} temp)` : ""} · stat block: ${e.statblock.hp || "—"}` } : {}), e.title, "core")}${featuresHtml(e.statblock, t.ref.slice(2), "e:tok-" + id)}</div>
+    body += `<div class="vssb ${typeof sbGlow === "function" ? sbGlow(e) : ""}">${statBlockHtml(Object.assign({}, e.statblock, t.hpMax ? { hp: `${t.hp != null ? t.hp : t.hpMax} / ${t.hpMax}${t.temp ? ` (+${t.temp} temp)` : ""} · stat block: ${e.statblock.hp || "—"}` } : {}), e.title, "core")}${featuresHtml(e.statblock, t.ref.slice(2), "e:tok-" + id)}</div>
       <p><a href="#entry-${esc(t.ref.slice(2))}" target="_blank" rel="noopener">Open the bestiary entry ↗</a></p>`;
   } else if (e) body = `<p><a href="#entry-${esc(t.ref.slice(2))}" target="_blank" rel="noopener">Open the entry ↗</a></p>`;
   else body = gm ? `<p class="muted small">A token with no library link. Use Options to set its name, size and HP.</p>` : "";

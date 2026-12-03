@@ -40,6 +40,7 @@
   --parch: #e8d6ad;
   --parch-ink: #3d2917;
   --unique: #ff9a3c;
+  --boss: #e5383b;
   --divine: #fff1c4;
   --display: "Cinzel", "Trajan Pro", Georgia, serif;
   --body: "Alegreya", Georgia, "Times New Roman", serif;
@@ -435,6 +436,19 @@ figure.img.ext small { font-family: var(--ui); font-size: .75rem; opacity: .75; 
 h1.uqtitle { color: #ffb36b; text-shadow: 0 0 14px rgba(255,130,30,.6); }
 .uqpill { display: inline-block; vertical-align: middle; margin-left: 8px; padding: 2px 10px; border-radius: 999px; font: 700 .72rem var(--ui); letter-spacing: .12em; text-transform: uppercase; color: #1b1408; background: var(--unique); box-shadow: 0 0 12px rgba(255,130,30,.6); text-shadow: none; }
 .brow.uniq { box-shadow: inset 3px 0 0 var(--unique); } .brow.uniq .bname { color: #ffb36b; text-shadow: 0 0 8px rgba(255,140,40,.55); }
+/* Boss creatures: the unique glow, in red */
+.sbboss { border-radius: 10px; box-shadow: 0 0 0 2px var(--boss), 0 0 34px rgba(230,40,40,.55); } .sbboss .statblock { box-shadow: none; }
+.sbboss .sbname { color: #b91c1c; text-shadow: 0 0 12px rgba(240,60,60,.75), 0 0 2px rgba(255,160,160,.9); }
+.brow.boss { box-shadow: inset 3px 0 0 var(--boss); } .brow.boss .bname { color: #ff8a80; text-shadow: 0 0 8px rgba(240,50,50,.55); }
+.card.rar-boss { border-color: var(--boss); box-shadow: 0 0 0 1px rgba(230,50,50,.6), 0 0 22px rgba(220,30,30,.35); } .card.rar-boss h2 { color: #ff8a80; text-shadow: 0 0 10px rgba(220,30,30,.6); } .card.rar-boss::before { background: linear-gradient(180deg, #ff8a80, var(--boss), #7f1d1d); }
+.uqpill.bosspill { background: var(--boss); color: #fff; box-shadow: 0 0 12px rgba(230,40,40,.6); }
+.bosstitle { color: #ff6b5e !important; text-shadow: 0 0 14px rgba(240,50,50,.6) !important; }
+.bosscheck input { accent-color: var(--boss) !important; }
+.rankbtns { display: flex; gap: 10px; margin: 10px 0 12px; flex-wrap: wrap; }
+.rankbtn { flex: 1 1 160px; padding: 12px 16px; border-radius: 12px; font: 700 1rem var(--ui); letter-spacing: .04em; cursor: pointer; border: 2px solid var(--line); background: var(--panel); color: var(--muted); transition: background .15s, box-shadow .15s, color .15s; }
+.rankbtn:hover { color: var(--ink); } .rankbtn.uq:hover { border-color: var(--unique); } .rankbtn.boss:hover { border-color: var(--boss); }
+.rankbtn.uq.on { border-color: var(--unique); background: rgba(255,154,60,.16); color: #ffb36b; box-shadow: 0 0 18px rgba(255,130,30,.35); }
+.rankbtn.boss.on { border-color: var(--boss); background: rgba(230,40,40,.16); color: #ff8a80; box-shadow: 0 0 18px rgba(230,40,40,.4); }
 .uqcheck { display: flex; align-items: center; gap: 9px; margin: 2px 0 8px; } .uqcheck input { width: auto !important; accent-color: var(--unique); }
 .itempage.rar-unique .ititle { color: #c2410c; text-shadow: 0 0 12px rgba(255,140,40,.75), 0 0 2px rgba(255,190,120,.9); }
 .itempage.rar-divine { background: radial-gradient(90% 50% at 50% 0%, #fffdf3 0%, #fbf3dc 45%, #f7f1e3 100%); box-shadow: 0 0 0 2px #f2dc94, 0 0 40px rgba(255,236,160,.75), 0 0 90px rgba(255,248,214,.35), 0 8px 30px rgba(0,0,0,.35); }
@@ -444,9 +458,11 @@ h1.uqtitle { color: #ffb36b; text-shadow: 0 0 14px rgba(255,130,30,.6); }
   .card.rar-divine, .itempage.rar-divine { animation: divine 4s ease-in-out infinite; }
   .card.rar-unique { animation: ember 3s ease-in-out infinite; }
   .sbunique { animation: ember 3s ease-in-out infinite; }
+  .sbboss, .card.rar-boss { animation: bossglow 3s ease-in-out infinite; }
 }
 @keyframes divine { 50% { box-shadow: 0 0 0 1px rgba(255,241,196,.8), 0 0 40px rgba(255,236,170,.6); } }
 @keyframes ember { 50% { box-shadow: 0 0 0 1px rgba(255,154,60,.9), 0 0 30px rgba(255,120,20,.5); } }
+@keyframes bossglow { 50% { box-shadow: 0 0 0 2px rgba(240,60,60,.95), 0 0 38px rgba(230,30,30,.6); } }
 
 /* handouts: the Tattered Note */
 .handout { max-width: 640px; margin: 8px 0 24px; }
