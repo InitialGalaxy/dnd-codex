@@ -688,20 +688,61 @@ function homeLastCamp() {
 }
 // ----- Features to add: the GM's own list of things to build into the app -----
 const devItems = () => (S.devlist && Array.isArray(S.devlist.items) ? S.devlist.items : []);
+// Each feature can come after others (x.after: their ids) — its predecessors; the ones that list it are its successors.
+const devAfter = x => (Array.isArray(x.after) ? x.after : []);
+function devGraph(items) { const by = new Map(items.map(x => [x.id, x])), succ = new Map(items.map(x => [x.id, []]));
+  items.forEach(x => devAfter(x).forEach(p => { if (succ.has(p)) succ.get(p).push(x.id); })); return { by, succ, pred: id => devAfter(by.get(id) || {}).filter(p => by.has(p)) }; }
+// Everything reachable from id going forwards (successors of successors…) or backwards.
+function devReach(G, id, dir) { const seen = new Set(), st = [id]; while (st.length) { const c = st.pop(); (dir > 0 ? G.succ.get(c) || [] : G.pred(c)).forEach(n => { if (!seen.has(n)) { seen.add(n); st.push(n); } }); } return seen; }
 function devListHtml() {
-  const items = devItems(), open = items.filter(x => !x.done), done = items.filter(x => x.done);
-  const row = x => `<li class="dlrow${x.done ? " done" : ""}"><label><input type="checkbox" data-act="dltick" data-id="${esc(x.id)}"${x.done ? " checked" : ""}><span>${esc(x.t)}</span></label><button type="button" class="dlx" data-act="dldel" data-id="${esc(x.id)}" title="Delete" aria-label="Delete">×</button></li>`;
+  const items = devItems(), G = devGraph(items), waits = x => G.pred(x.id).filter(p => !G.by.get(p).done);
+  const open = items.filter(x => !x.done).sort((a, b) => (waits(a).length > 0) - (waits(b).length > 0)), done = items.filter(x => x.done);
+  const names = ids => ids.map(id => esc((G.by.get(id) || {}).t || "")).join(", ");
+  const row = x => { const w = x.done ? [] : waits(x), nx = G.succ.get(x.id) || [];
+    return `<li class="dlrow${x.done ? " done" : ""}${w.length ? " blocked" : ""}"><input type="checkbox" data-act="dltick" data-id="${esc(x.id)}"${x.done ? " checked" : ""}${w.length ? ` title="Waits on: ${names(w)}"` : ""} aria-label="Done">
+      <button type="button" class="dlopen" data-act="dlopen" data-id="${esc(x.id)}"><span class="dlt">${w.length ? "🔒 " : ""}${esc(x.t)}</span>${x.d ? `<span class="dld">${esc(excerpt(x.d, 90))}</span>` : ""}
+        ${w.length || nx.length ? `<span class="dlrel">${w.length ? `<span>Waits on ${names(w)}</span>` : ""}${nx.length ? `<span>Leads to ${nx.length}</span>` : ""}</span>` : ""}</button>
+      <button type="button" class="dlx" data-act="dldel" data-id="${esc(x.id)}" title="Delete" aria-label="Delete">×</button></li>`; };
   return `<form class="dladd" data-act="dladd"><input id="dl-new" type="text" placeholder="A feature to add…" maxlength="300" autocomplete="off"><button class="btn small" type="submit">Add</button></form>
     ${open.length ? `<ul class="dllist">${open.map(row).join("")}</ul>` : `<p class="muted small">${done.length ? "All done." : "Nothing yet. Jot down ideas for the app here; only you can see them."}</p>`}
     ${done.length ? `<details class="dldone"><summary class="muted small">Done (${done.length})</summary><ul class="dllist">${done.map(row).join("")}</ul><button type="button" class="linkbtn small" data-act="dlclear">Clear done</button></details>` : ""}`;
 }
 async function devSave(fn) { const items = JSON.parse(JSON.stringify(devItems())); fn(items); S.devlist = { items }; await safeWrite(() => S.db.doc("devlist/main").set({ items, updated: new Date().toISOString() })); if (route().v === "home") render(); }
+// One feature: its name, description, what comes before it and what it leads to.
+function devEdit(id) {
+  const items = devItems(), G = devGraph(items), x = G.by.get(id); if (!x) return; const others = items.filter(y => y.id !== id);
+  const before = new Set(G.pred(id)), after = new Set(G.succ.get(id) || []);
+  const list = (cls, on) => others.length ? `<div class="dlpick ${cls}">${others.map(y => `<label class="dlpk"><input type="checkbox" value="${esc(y.id)}"${on.has(y.id) ? " checked" : ""}><span${y.done ? ` class="muted"` : ""}>${esc(y.t)}${y.done ? " ✓" : ""}</span></label>`).join("")}</div>` : `<p class="muted small">No other features yet.</p>`;
+  openModal(`<h2>Feature</h2><form class="dledit">
+    <label><span>Name</span><input id="dl-t" type="text" maxlength="300" value="${esc(x.t)}"></label>
+    <label><span>Description</span><textarea id="dl-d" rows="5" placeholder="What it does, how it should work, notes…">${esc(x.d || "")}</textarea></label>
+    <div class="dlcols"><fieldset><legend>Comes after <small class="muted">needs these done first</small></legend>${others.length > 6 ? `<input type="search" class="dlfind" placeholder="Find…">` : ""}${list("pre", before)}</fieldset>
+      <fieldset><legend>Leads to <small class="muted">these come after it</small></legend>${others.length > 6 ? `<input type="search" class="dlfind" placeholder="Find…">` : ""}${list("suc", after)}</fieldset></div>
+    <p class="muted small dlwarn" hidden></p>
+    <div class="acts"><button class="btn" type="submit">Save</button><button class="btn ghost" type="button" data-act="closemodal">Cancel</button><button class="btn ghost danger" type="button" data-act="dldel" data-id="${esc(id)}">Delete</button></div></form>`, m => {
+    const pick = cls => new Set([...m.querySelectorAll(`.dlpick.${cls} input:checked`)].map(i => i.value)), warn = m.querySelector(".dlwarn");
+    // Ticking one side unticks the same feature on the other (it can't be both before and after this one); a loop is refused.
+    const check = () => { const pre = pick("pre"), suc = pick("suc"), trial = items.map(y => y.id === id ? Object.assign({}, y, { after: [...pre] }) : Object.assign({}, y, { after: devAfter(y).filter(p => p !== id).concat(suc.has(y.id) ? [id] : []) }));
+      const T = devGraph(trial), loop = devReach(T, id, 1).has(id); warn.hidden = !loop; warn.textContent = loop ? "That makes a loop: a feature would end up waiting on itself." : ""; return !loop; };
+    m.querySelectorAll(".dlpick").forEach(box => box.addEventListener("change", ev => { const i = ev.target; if (i.checked) { const o = m.querySelector(`.dlpick.${box.classList.contains("pre") ? "suc" : "pre"} input[value="${CSS.escape(i.value)}"]`); if (o) o.checked = false; } check(); }));
+    m.querySelectorAll(".dlfind").forEach(f => f.addEventListener("input", () => { const q = f.value.trim().toLowerCase(); f.parentElement.querySelectorAll(".dlpk").forEach(l => { l.hidden = !!q && !l.textContent.toLowerCase().includes(q); }); }));
+    m.querySelector("form").addEventListener("submit", ev => { ev.preventDefault(); const t = m.querySelector("#dl-t").value.trim(); if (!t) { toast("Give it a name."); return; } if (!check()) return;
+      const pre = pick("pre"), suc = pick("suc"), d = m.querySelector("#dl-d").value.trim(); closeModal();
+      devSave(all => all.forEach(y => { if (y.id === id) { y.t = t; if (d) y.d = d; else delete y.d; y.after = [...pre]; if (!y.after.length) delete y.after; }
+        else { const a = devAfter(y).filter(p => p !== id).concat(suc.has(y.id) ? [id] : []); if (a.length) y.after = a; else delete y.after; } })); });
+  });
+}
 document.addEventListener("submit", ev => { const f = ev.target.closest && ev.target.closest("form[data-act=dladd]"); if (!f) return; ev.preventDefault(); if (READONLY) return;
   const i = f.querySelector("#dl-new"), t = i.value.trim(); if (!t) return; i.value = ""; devSave(items => items.push({ id: "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t, at: new Date().toISOString() })).then(() => { const n = document.getElementById("dl-new"); if (n) n.focus(); }); });
-document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act^=dl]"); if (!b || READONLY || b.tagName === "FORM") return; const a = b.dataset.act, id = b.dataset.id;
-  if (a === "dltick") devSave(items => { const x = items.find(y => y.id === id); if (x) { x.done = !x.done; if (x.done) x.doneAt = new Date().toISOString(); else delete x.doneAt; } });
-  else if (a === "dldel") devSave(items => { const k = items.findIndex(y => y.id === id); if (k >= 0) items.splice(k, 1); });
-  else if (a === "dlclear") devSave(items => { for (let k = items.length - 1; k >= 0; k--) if (items[k].done) items.splice(k, 1); }); });
+document.addEventListener("click", async ev => { const b = ev.target.closest && ev.target.closest("[data-act^=dl]"); if (!b || READONLY || b.tagName === "FORM") return; const a = b.dataset.act, id = b.dataset.id;
+  if (a === "dlopen") devEdit(id);
+  else if (a === "dltick") { const G = devGraph(devItems()), x = G.by.get(id), w = x && !x.done ? G.pred(id).filter(p => !G.by.get(p).done) : [];
+    if (w.length && !(await confirmBox(`“${x.t}” waits on ${w.map(p => `“${G.by.get(p).t}”`).join(", ")}. Mark it done anyway?`, "Mark done"))) { render(); return; }
+    devSave(items => { const y = items.find(z => z.id === id); if (y) { y.done = !y.done; if (y.done) y.doneAt = new Date().toISOString(); else delete y.doneAt; } }); }
+  else if (a === "dldel") { const x = devItems().find(y => y.id === id); if (!x) return; if (document.querySelector(".dledit")) { if (!(await confirmBox(`Delete “${x.t}”?`, "Delete"))) return; closeModal(); }
+    devSave(items => { const k = items.findIndex(y => y.id === id); if (k >= 0) items.splice(k, 1); items.forEach(y => { if (devAfter(y).includes(id)) { y.after = devAfter(y).filter(p => p !== id); if (!y.after.length) delete y.after; } }); }); }
+  else if (a === "dlclear") devSave(items => { const gone = new Set(items.filter(y => y.done).map(y => y.id)); for (let k = items.length - 1; k >= 0; k--) if (items[k].done) items.splice(k, 1);
+    items.forEach(y => { if (devAfter(y).some(p => gone.has(p))) { y.after = devAfter(y).filter(p => !gone.has(p)); if (!y.after.length) delete y.after; } }); }); });
 function viewHome() {
   if (!S.loaded.entries && !S.offline) return loadingOr(false);
   const GM = !READONLY && !(typeof PLAYER !== "undefined" && PLAYER);

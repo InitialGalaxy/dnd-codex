@@ -446,11 +446,19 @@ h1.uqtitle { color: #ffb36b; text-shadow: 0 0 14px rgba(255,130,30,.6); }
 .bosscheck input { accent-color: var(--boss) !important; }
 .dladd { display: flex; gap: 6px; margin-bottom: 8px; } .dladd input { flex: 1; min-width: 0; }
 .dllist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.dlrow { display: flex; align-items: flex-start; gap: 6px; padding: 4px 6px; border-radius: 6px; } .dlrow:hover { background: rgba(255,255,255,.04); }
-.dlrow label { display: flex !important; flex-direction: row !important; align-items: flex-start; gap: 8px; flex: 1; min-width: 0; cursor: pointer; } .dlrow input { width: auto !important; margin-top: 3px; accent-color: var(--brass); }
-.dlrow span { overflow-wrap: anywhere; } .dlrow.done span { text-decoration: line-through; color: var(--muted); }
+.dlrow { display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px; border-radius: 6px; } .dlrow:hover { background: rgba(255,255,255,.04); }
+.dlrow > input { width: auto !important; margin-top: 4px; accent-color: var(--brass); flex: none; }
+.dlopen { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.dlt { overflow-wrap: anywhere; } .dlopen:hover .dlt { color: var(--brass); }
+.dld { font-size: .82em; color: var(--muted); overflow-wrap: anywhere; } .dlrel { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: .75em; color: var(--muted); }
+.dlrow.blocked .dlt { color: var(--muted); } .dlrow.done .dlt { text-decoration: line-through; color: var(--muted); }
 .dlx { background: none; border: 0; color: var(--muted); font-size: 1.1rem; line-height: 1; cursor: pointer; padding: 0 4px; opacity: 0; } .dlrow:hover .dlx, .dlx:focus { opacity: 1; } .dlx:hover { color: #e05a4a; }
 @media (hover: none) { .dlx { opacity: .6; } }
+.dledit { display: flex; flex-direction: column; gap: 10px; } .dledit textarea { width: 100%; }
+.dlcols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } @media (max-width: 640px) { .dlcols { grid-template-columns: 1fr; } }
+.dlcols fieldset { min-width: 0; } .dlpick { max-height: 32vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.dlpk { display: flex !important; flex-direction: row !important; align-items: flex-start; gap: 8px; padding: 2px 4px; cursor: pointer; } .dlpk input { width: auto !important; margin-top: 3px; } .dlpk[hidden] { display: none !important; }
+.dlfind { width: 100%; margin-bottom: 6px; } .dlwarn { color: #e05a4a !important; }
 .dldone { margin-top: 8px; } .dldone summary { cursor: pointer; }
 .rankbtns { display: flex; gap: 10px; margin: 10px 0 12px; flex-wrap: wrap; }
 .rankbtn { flex: 1 1 160px; padding: 12px 16px; border-radius: 12px; font: 700 1rem var(--ui); letter-spacing: .04em; cursor: pointer; border: 2px solid var(--line); background: var(--panel); color: var(--muted); transition: background .15s, box-shadow .15s, color .15s; }
