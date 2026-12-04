@@ -243,7 +243,7 @@ document.addEventListener("input", ev => { const t = ev.target; if (!t.closest |
     if (p === "main.color.m") { const C = fxGet("main.color") || {}; fxSet("main.color", v === "g" ? { m: "g", g: C.g || [[0, C.c || "#ffffff", 1], [1, C.c2 || "#ffffff", 1]] } : v === "r" ? { m: "r", c: C.c || "#ffffff", c2: C.c2 || "#ffd27a", a: C.a, a2: C.a2 } : { c: C.c || "#ffffff", a: C.a }); fxChanged(true); return; }
     if (p === "shape.type") { fxSet(p, v); fxChanged(true); return; }
     if (/^subs\.\d+\.e$/.test(p)) v = v === "" ? undefined : Number(v);
-    fxSet(p, v); if (p === "@place.at") FXE.pos = fxSnap(FXE.pos.x, FXE.pos.y, v); fxChanged(p === "name" || p === "@loop");
+    fxSet(p, v); if (p === "@place.at") FXE.pos = fxSnap(FXE.pos.x, FXE.pos.y, v); fxChanged(p === "@loop"); // (never redraw the form while typing in it: that would close a phone's keyboard)
     if (p === "name") { const tab = document.querySelector(".fxtab.on"); if (tab) tab.textContent = v || `Emitter ${FXE.sel + 1}`; }
     return; }
   if (t.dataset.gcol || t.dataset.galpha || t.dataset.gpos) { const path = t.dataset.gcol || t.dataset.galpha || t.dataset.gpos, g = fxGet(path), i = (FXE.gsel && FXE.gsel[path]) || 0; if (!g || !g[i]) return;
