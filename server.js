@@ -254,9 +254,13 @@ setInterval(() => { const now = Date.now(); for (const [k, t] of tries) if (t.un
 
 // ---------- the library: kept in memory as { "entries/abc": {...} }, saved to library.json ----------
 let docs = {};
+// Every collection in the file is kept, even ones this version doesn't know yet (made by a newer version on another
+// device): a sync must never quietly drop something just because this copy of the codex is older.
+const FILE_COLS = ["entries", "tags", "books", "characters", "encounters", "vttcamps", "vttpages", "vtttokens", "vttfog", "vttdraw", "devlist", "effects", "settings"], FILE_SKIP = new Set(["kind", "version", "at", "map", "maptowns", "vttlive"]);
+const isObj = v => v && typeof v === "object" && !Array.isArray(v);
 function fromFile(data) {
   const out = {};
-  for (const col of ["entries", "tags", "books", "characters", "encounters", "settings", "vttcamps", "vttpages", "vtttokens", "vttfog", "vttdraw", "devlist", "effects"]) for (const [id, v] of Object.entries((data && data[col]) || {})) out[col + "/" + id] = v;
+  for (const [col, obj] of Object.entries(data || {})) if (!FILE_SKIP.has(col) && isObj(obj)) for (const [id, v] of Object.entries(obj)) if (isObj(v)) out[col + "/" + id] = v;
   if (data && data.map && data.map.meta && Array.isArray(data.map.towns)) {
     const importId = data.map.meta.importId || "local", per = 300, chunks = Math.ceil(data.map.towns.length / per);
     for (let k = 0; k < chunks; k++) out["maptowns/c" + k] = { importId, idx: k, towns: data.map.towns.slice(k * per, (k + 1) * per) };
@@ -268,7 +272,9 @@ function toFile() {
   const pick = col => { const o = {}; for (const [k, v] of Object.entries(docs)) { const p = k.split("/"); if (p.length === 2 && p[0] === col) o[p[1]] = v; } return o; };
   const meta = docs["map/meta"]; let towns = [];
   if (meta) for (let k = 0; k < (meta.chunks || 0); k++) { const c = docs["maptowns/c" + k]; if (c && c.importId === meta.importId) towns = towns.concat(c.towns); }
-  return { kind: "lore-codex-backup", version: 2, at: new Date().toISOString(), entries: pick("entries"), tags: pick("tags"), books: pick("books"), characters: pick("characters"), encounters: pick("encounters"), vttcamps: pick("vttcamps"), vttpages: pick("vttpages"), vtttokens: pick("vtttokens"), vttfog: pick("vttfog"), vttdraw: pick("vttdraw"), devlist: pick("devlist"), effects: pick("effects"), settings: pick("settings"), map: meta ? { meta, towns } : null };
+  const out = { kind: "lore-codex-backup", version: 2, at: new Date().toISOString() }, cols = new Set(FILE_COLS);
+  for (const k of Object.keys(docs)) { const p = k.split("/"); if (p.length === 2 && !FILE_SKIP.has(p[0])) cols.add(p[0]); }
+  for (const c of cols) out[c] = pick(c); out.map = meta ? { meta, towns } : null; return out;
 }
 function load() {
   if (!fs.existsSync(LIB)) { docs = {}; return; }
@@ -367,8 +373,16 @@ function ghMerge(base, local, remote) {
   }
   return { out, fromRemote, clashes };
 }
+// Safety: what's about to go to GitHub must not lose anything GitHub has that wasn't deleted here on purpose (deleted
+// here = it was in the last synced copy, unchanged on GitHub since). If it would, the sync stops and nothing is sent.
+function ghLosses(up, base, remote) { return Object.keys(remote).filter(k => !(k in up) && ghJ(remote[k]) !== ghJ(base[k])); }
+// The codex updated while it was running (Update Codex.bat with the window still open): this older copy in memory
+// mustn't sync until it's started again, so an old version can't overwrite what a newer one saved.
+const SELF_MTIME = (() => { try { return fs.statSync(__filename).mtimeMs; } catch (e) { return 0; } })();
+const selfUpdated = () => { try { return SELF_MTIME && fs.statSync(__filename).mtimeMs !== SELF_MTIME; } catch (e) { return false; } };
 function ghSync(why) {
   if (!ghConf()) return Promise.resolve({ ok: false, error: "GitHub sync isn't set up." });
+  if (selfUpdated()) { const g = conf.github; const error = "DnD Codex was updated while it was running. Close it and start it again: it won't sync with GitHub until then, so nothing gets overwritten."; if (g) { g.lastError = error; saveConf(); } return Promise.resolve({ ok: false, error }); }
   if (ghBusy) { ghDirty = true; return ghBusy; }
   ghBusy = ghSyncOnce(why).catch(e => e.rate ? { ok: false, error: `GitHub only allows so many requests an hour, and that's used up for now. It carries on by itself at ${ghAt(e.retryAt)}.`, retryAt: e.retryAt } : { ok: false, error: e.message }).then(r => {
     ghBusy = null; const g = conf.github; if (!g) return r;
@@ -446,7 +460,11 @@ async function ghSyncOnce(why, retry) {
       parent = c.sha; baseTree = t.sha; entries.length = 0; first = false;
     };
     try {
-      if (needLib) { const b = await ghReq("POST", R + "/git/blobs", { content: Buffer.from(JSON.stringify(toFile(), null, 1)).toString("base64"), encoding: "base64" }); entries.push({ path: "library.json", mode: "100644", type: "blob", sha: b.sha }); libSha = b.sha; }
+      const upFile = needLib ? toFile() : null;
+      if (needLib && remoteFile) { const lost = ghLosses(fromFile(upFile), base, remote); if (lost.length) {
+        console.log("  GitHub sync stopped: it would have lost " + lost.length + " things GitHub has (" + lost.slice(0, 5).join(", ") + ")");
+        throw new Error(`Sync stopped to keep your library safe: it would have removed ${lost.length} thing${lost.length === 1 ? "" : "s"} that are on GitHub (${[...new Set(lost.map(k => k.split("/")[0]))].join(", ")}). Nothing was sent. Update the codex (and start it again), then sync.`); } }
+      if (needLib) { const b = await ghReq("POST", R + "/git/blobs", { content: Buffer.from(JSON.stringify(upFile, null, 1)).toString("base64"), encoding: "base64" }); entries.push({ path: "library.json", mode: "100644", type: "blob", sha: b.sha }); libSha = b.sha; }
       // The library first, on its own, so it's saved even if the pictures take a while.
       if (needLib) await flush();
       for (const n of moved) { const old = "images/" + n.slice(5); entries.push({ path: "images/" + n, mode: "100644", type: "blob", sha: files.get(old) }); if (!localImgs.has(n.slice(5))) entries.push({ path: old, mode: "100644", type: "blob", sha: null }); if (entries.length >= 300) await flush(); }

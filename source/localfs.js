@@ -54,11 +54,17 @@ function lfToFile() {
   const meta = LF.store.get("map/meta");
   let towns = [];
   if (meta) for (let k = 0; k < (meta.chunks || 0); k++) { const c = LF.store.get("maptowns/c" + k); if (c && c.importId === meta.importId) towns = towns.concat(c.towns); }
-  return { kind: "lore-codex-backup", version: 2, at: new Date().toISOString(), entries: pick("entries"), tags: pick("tags"), books: pick("books"), characters: pick("characters"), encounters: pick("encounters"), vttcamps: pick("vttcamps"), vttpages: pick("vttpages"), vtttokens: pick("vtttokens"), vttfog: pick("vttfog"), vttdraw: pick("vttdraw"), devlist: pick("devlist"), effects: pick("effects"), settings: pick("settings"), map: meta ? { meta, towns } : null };
+  const out = { kind: "lore-codex-backup", version: 2, at: new Date().toISOString() }, cols = new Set(LF_COLS);
+  for (const k of LF.store.keys()) { const p = k.split("/"); if (p.length === 2 && !LF_SKIP.has(p[0])) cols.add(p[0]); }
+  for (const c of cols) out[c] = pick(c); out.map = meta ? { meta, towns } : null; return out;
 }
+// Every collection in a library file is kept, even ones this version doesn't know (made by a newer version elsewhere):
+// a sync must never quietly drop something because this copy is older.
+const LF_COLS = ["entries", "tags", "books", "characters", "encounters", "vttcamps", "vttpages", "vtttokens", "vttfog", "vttdraw", "devlist", "effects", "settings"], LF_SKIP = new Set(["kind", "version", "at", "map", "maptowns", "vttlive"]);
 function lfFromFile(data) {
   LF.store.clear();
-  for (const [col, obj] of [["entries", data.entries], ["tags", data.tags], ["books", data.books], ["characters", data.characters], ["encounters", data.encounters], ["vttcamps", data.vttcamps], ["vttpages", data.vttpages], ["vtttokens", data.vtttokens], ["vttfog", data.vttfog], ["vttdraw", data.vttdraw], ["devlist", data.devlist], ["effects", data.effects], ["settings", data.settings]]) for (const [id, v] of Object.entries(obj || {})) LF.store.set(col + "/" + id, v);
+  const isO = v => v && typeof v === "object" && !Array.isArray(v);
+  for (const [col, obj] of Object.entries(data || {})) if (!LF_SKIP.has(col) && isO(obj)) for (const [id, v] of Object.entries(obj)) if (isO(v)) LF.store.set(col + "/" + id, v);
   if (data.map && data.map.meta && Array.isArray(data.map.towns)) {
     const importId = data.map.meta.importId || "local", per = 300, chunks = Math.ceil(data.map.towns.length / per);
     for (let k = 0; k < chunks; k++) LF.store.set("maptowns/c" + k, { importId, idx: k, towns: data.map.towns.slice(k * per, (k + 1) * per) });
@@ -523,7 +529,11 @@ async function ghmSyncOnce(why, retry) {
   let sent = 0;
   if (needLib || pending.length) {
     const entries = [], cache = await caches.open("codex-images");
-    if (needLib) { const b = await ghmReq("POST", R + "/git/blobs", { content: ghmB64(JSON.stringify(lfToFile(), null, 1)), encoding: "base64" }); entries.push({ path: "library.json", mode: "100644", type: "blob", sha: b.sha }); GHM.newLibSha = b.sha; }
+    const upFile = needLib ? lfToFile() : null;
+    // Safety: never send a library that loses something GitHub has that wasn't deleted here on purpose.
+    if (needLib && hadLib) { const up = ghmDocs(upFile), lost = Object.keys(remote).filter(k => !(k in up) && ghmJ(remote[k]) !== ghmJ(base[k]));
+      if (lost.length) throw new Error(`Sync stopped to keep your library safe: it would have removed ${lost.length} thing${lost.length === 1 ? "" : "s"} that are on GitHub (${[...new Set(lost.map(k => k.split("/")[0]))].join(", ")}). Nothing was sent. Reload the page to get the newest version, then sync.`); }
+    if (needLib) { const b = await ghmReq("POST", R + "/git/blobs", { content: ghmB64(JSON.stringify(upFile, null, 1)), encoding: "base64" }); entries.push({ path: "library.json", mode: "100644", type: "blob", sha: b.sha }); GHM.newLibSha = b.sha; }
     for (const n of pending) { const hit = await cache.match(new URL("images/" + n, location.href).href); if (!hit) continue; const b = await ghmReq("POST", R + "/git/blobs", { content: await ghmBlobB64(await hit.blob()), encoding: "base64" }); entries.push({ path: "images/" + n, mode: "100644", type: "blob", sha: b.sha }); sent++; }
     const t = await ghmReq("POST", R + "/git/trees", { base_tree: commit.tree.sha, tree: entries });
     const c = await ghmReq("POST", R + "/git/commits", { message: "Codex sync from the web version (" + why + ")", tree: t.sha, parents: [headSha] });
