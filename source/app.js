@@ -490,6 +490,7 @@ function connectDb(db) {
   if (!READONLY) db.collection("effects").onSnapshot(snap => { S.effects = new Map(snap.docs.filter(d => d.exists).map(d => [d.id, d.data()])); fxLibChanged(); }, () => {});
   db.doc("settings/harvest").onSnapshot(snap => { S.harvestCfg = snap.exists ? snap.data() : {}; }, () => {});
   db.doc("settings/vttlights").onSnapshot(snap => { S.vttLightDoc = snap.exists ? snap.data() : null; if (typeof vRefresh === "function" && document.getElementById("vstage")) vRefresh(); }, () => {});
+  db.doc("settings/spellfx").onSnapshot(snap => { S.spellFx = snap.exists ? snap.data() : null; }, () => {});
   db.doc("settings/vttconds").onSnapshot(snap => { S.vttCondDoc = snap.exists ? snap.data() : null; if (typeof vRefresh === "function" && document.getElementById("vstage")) vRefresh(); }, () => {});
   db.doc("settings/dictionary").onSnapshot(snap => { S.dict = snap.exists ? (snap.data().words || []) : []; }, () => {});
   db.doc("settings/imports").onSnapshot(snap => {

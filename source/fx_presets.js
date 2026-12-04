@@ -98,4 +98,33 @@ const FX_PRESETS = [
   { id: "snow", name: "Snow", group: "Weather", dur: 1, loop: true, em: [
     { name: "Snow", main: { life: 7, speed: 0.3, size: fxR(0.07, 0.15), z0: fxR(4, 6), lift: fxR(-0.9, -0.6), land: "stop", rot: fxR(0, 360), spin: fxR(-60, 60), color: { c: "#ffffff", a: 0.9 }, max: 500 },
       emit: { rate: 70 }, shape: { type: "box", w: 14, h: 10, dir: "fwd", rot: 70 }, col: { on: true, g: [[0, "#ffffff", 0], [0.08, "#ffffff", 1], [0.85, "#ffffff", 1], [1, "#ffffff", 0]] }, noise: { on: true, str: 0.5, freq: 0.6, speed: 0.6 }, render: { sp: "flake", blend: "normal" } }] },
+  { id: "burning", name: "Burning ground (20 ft radius)", group: "Fire", dur: 1, loop: true, area: { shape: "sphere", size: 20 }, place: { at: "corner" }, em: [
+    { name: "Scorch", main: { life: 2.4, speed: 0, size: 8.4, color: { c: "#b3261e", a: 0.2 }, max: 4 }, emit: { rate: 1.4 }, shape: { type: "point" }, col: { on: true, g: FXG.fadein }, render: { sp: "soft", blend: "normal", fadeIn: 0.4 } },
+    { name: "Embers", main: { life: fxR(1, 2), speed: 0, size: fxR(0.05, 0.09), lift: fxR(0.2, 0.7), gravity: -0.2, color: { c: "#ffffff" }, max: 60 },
+      emit: { rate: 16 }, shape: { type: "circle", r: 3.8 }, col: { on: true, g: FXG.ember }, noise: { on: true, str: 0.4, freq: 1, speed: 1 }, render: { sp: "ember", blend: "add" } },
+    { name: "Flames", main: { life: fxR(0.4, 0.8), speed: fxR(0, 0.15), size: fxR(0.3, 0.55), lift: fxR(0.5, 1.1), gravity: -0.6, color: { c: "#ffffff" }, max: 220 },
+      emit: { rate: 140 }, shape: { type: "ring", r: 4, thick: 0.08 }, col: { on: true, g: FXG.fire }, sizeL: { on: true, v: fxC([[0, 0.6], [0.3, 1], [1, 0.25]]) }, noise: { on: true, str: 0.6, freq: 1.4, speed: 1.6 }, render: { sp: "flame", blend: "add" } }] },
+  { id: "acidsplash", name: "Acid splash", group: "Acid", dur: 1.4, loop: false, vary: { size: 0.2, turn: 180, flip: true }, place: { at: "centre", token: true, fit: true }, em: [
+    { name: "Splash", main: { life: 0.5, speed: 0, size: 0.5, color: { c: "#9cff57" }, max: 2 }, emit: { bursts: [{ t: 0, n: 1 }] }, shape: { type: "point" }, col: { on: true, g: [[0, "#ffffff", 0.8], [1, "#3f9e1a", 0]] }, sizeL: { on: true, v: fxC([[0, 0.4], [1, 2.4]]) }, render: { sp: "ring", blend: "add" } },
+    { name: "Drops", main: { life: fxR(0.6, 1.2), speed: fxR(0.6, 1.8), size: fxR(0.06, 0.13), lift: fxR(0.6, 1.6), gravity: 7, land: "stop", color: { m: "r", c: "#7bd13a", c2: "#c4ff6e" }, max: 40 },
+      emit: { bursts: [{ t: 0, n: fxR(16, 26) }] }, shape: { type: "circle", r: 0.15 }, col: { on: true, g: FXG.fade }, render: { sp: "droplet", blend: "normal" } },
+    { name: "Fumes", main: { life: fxR(0.8, 1.3), speed: fxR(0.05, 0.25), size: fxR(0.3, 0.5), lift: fxR(0.4, 0.8), rot: fxR(0, 360), color: { c: "#a6f05a" }, max: 16 },
+      emit: { bursts: [{ t: 0.05, n: 10 }] }, shape: { type: "circle", r: 0.25 }, col: { on: true, g: [[0, "#ffffff", 0], [0.2, "#ffffff", 0.4], [1, "#ffffff", 0]] }, sizeL: { on: true, v: fxC([[0, 0.6], [1, 1.8]]) }, render: { sp: "smoke", blend: "normal" } }] },
+  { id: "static", name: "Static crackle", group: "Lightning", dur: 1, loop: true, place: { at: "centre", token: true, fit: true }, em: [
+    { name: "Glow", main: { life: 0.6, speed: 0, size: 1.4, color: { c: "#6fb7ff", a: 0.18 }, max: 3 }, emit: { rate: 4 }, shape: { type: "point" }, col: { on: true, g: FXG.fadein }, render: { sp: "glow", blend: "add" } },
+    { name: "Arcs", main: { life: fxR(0.08, 0.16), speed: 0, size: fxR(0.1, 0.2), color: { c: "#ffffff" }, max: 240 },
+      emit: { bursts: [{ t: 0, n: fxR(30, 45) }, { t: 0.3, n: fxR(20, 35) }, { t: 0.62, n: fxR(25, 40) }, { t: 0.85, n: fxR(15, 30) }] }, shape: { type: "line", len: 1, w: 0.04, jag: 0.22, jagf: 2.8, mid: true, rr: true, dir: "random" }, col: { on: true, g: FXG.bolt }, render: { sp: "glow", blend: "add" } },
+    { name: "Sparks", main: { life: fxR(0.15, 0.35), speed: fxR(0.8, 2), size: fxR(0.03, 0.05), lift: fxR(0.3, 1), gravity: 5, color: { c: "#ffffff" }, max: 40 },
+      emit: { rate: 22 }, shape: { type: "ring", r: 0.42, thick: 0.2 }, col: { on: true, g: FXG.bolt }, render: { sp: "spark", blend: "add", stretch: 0.05 } }] },
+  { id: "thunder", name: "Thunder strike", group: "Lightning", dur: 0.8, loop: false, place: { at: "centre", token: true, fit: true }, vary: { turn: 25, flip: true }, em: [
+    { name: "Flash", main: { life: 0.25, speed: 0, size: 3.2, color: { c: "#dff1ff" }, max: 2 }, emit: { bursts: [{ t: 0.02, n: 1 }] }, shape: { type: "point" }, col: { on: true, g: [[0, "#ffffff", 0.9], [1, "#3a6dff", 0]] }, render: { sp: "glow", blend: "add" } },
+    { name: "Bolt", main: { life: fxR(0.07, 0.16), speed: 0, size: fxR(0.18, 0.32), color: { c: "#ffffff" }, max: 400 },
+      emit: { bursts: [{ t: 0, n: 110, cycles: 3, every: 0.07 }] }, shape: { type: "line", len: 5, w: 0.08, jag: 0.45, jagf: 1.1, rot: -90 }, col: { on: true, g: FXG.bolt }, render: { sp: "glow", blend: "add" } },
+    { name: "Shockwave", main: { life: 0.45, speed: 0, size: 0.6, color: { c: "#bfe3ff" }, max: 2 }, emit: { bursts: [{ t: 0.05, n: 1 }] }, shape: { type: "point" }, col: { on: true, g: [[0, "#ffffff", 0.9], [1, "#3a6dff", 0]] }, sizeL: { on: true, v: fxC([[0, 0.4], [1, 5]]) }, render: { sp: "ring", blend: "add" } },
+    { name: "Sparks", main: { life: fxR(0.3, 0.7), speed: fxR(2, 5), size: fxR(0.04, 0.07), lift: fxR(0.5, 2), gravity: 7, bounce: 0.3, color: { c: "#ffffff" }, max: 80 },
+      emit: { bursts: [{ t: 0.05, n: 40 }] }, shape: { type: "point" }, col: { on: true, g: FXG.bolt }, render: { sp: "spark", blend: "add", stretch: 0.05 } }] },
 ];
+// Built-in effects for some SRD spells (a spell's own settings, once chosen, replace these).
+const FX_SPELL_DEFAULTS = { "srd-fireball": { i: "fireball", l: "burning" }, "srd-acid-splash": { i: "acidsplash" }, "srd-burning-hands": { i: "firebreath" }, "srd-lightning-bolt": { i: "lightning" },
+  "srd-cone-of-cold": { i: "frostbreath" }, "srd-cloudkill": { l: "poison" }, "srd-stinking-cloud": { l: "poison" }, "srd-cure-wounds": { i: "heal" }, "srd-healing-word": { i: "heal" }, "srd-mass-cure-wounds": { i: "heal" },
+  "srd-shocking-grasp": { i: "thunder" }, "srd-call-lightning": { i: "thunder" }, "srd-ice-storm": { i: "snow" } };

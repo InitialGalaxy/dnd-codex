@@ -897,7 +897,7 @@ function vWire(view) {
     const wh = gm && ev.target.closest(".vwh"); if (wh && VTT.sel && VTT.sel.kind === "wall") { const w = cur.p.walls[VTT.sel.i]; if (w) { ev.preventDefault(); const e = Number(wh.dataset.wh), pt = e ? [w[2], w[3]] : [w[0], w[1]]; drag = { kind: "wend", pt, lvl: w[4] || 0, el: wh }; view.setPointerCapture(ev.pointerId); return; } }
     const pan = () => { drag = { kind: "pan", sx: ev.clientX, sy: ev.clientY, px: VTT.panX, py: VTT.panY }; view.setPointerCapture(ev.pointerId); };
     if (ev.button === 1 || ev.button === 2 || (gm && VTT.tool === "pan")) return pan();
-    if (gm && VTT.tool === "pfx" && typeof vPfxDown === "function") { ev.preventDefault(); vPfxDown(ev, cur, x, y); return; }
+    if (((gm && VTT.tool === "pfx") || (typeof VPFX !== "undefined" && VPFX.cast)) && typeof vPfxDown === "function" && ev.button === 0) { ev.preventDefault(); vPfxDown(ev, cur, x, y); return; }
     if (gm && VTT.tool === "area") { ev.preventDefault(); if (!VTT.lvl) vAreaPickLevel(); const sx = Math.floor(x), sy = Math.floor(y); drag = { kind: "area", sx, sy, ex: sx, ey: sy, rm: ev.altKey }; view.setPointerCapture(ev.pointerId); vLinkDraft(drag); return; }
     if (gm && VTT.tool === "wall") { ev.preventDefault(); return vWallClick(x, y, ev); }
     if (VTT.tool === "measure") { const sp = ev.altKey ? [x, y] : vHexOf(cur.p) ? vHexSnapPt(cur.p, x, y) : [Math.round(x * 2) / 2, Math.round(y * 2) / 2]; VTT.meas = { s: sp, e: sp, shape: VTT.mshape, bw: VTT.mbeam }; drag = { kind: "meas" }; view.setPointerCapture(ev.pointerId); vMeasDraw(); vLiveMeas(); vMeasToolsRefresh(); return; }
@@ -1762,7 +1762,7 @@ function vTokSideHtml(id, t) {
   } else if (e) body = `<p><a href="#entry-${esc(t.ref.slice(2))}" target="_blank" rel="noopener">Open the entry ↗</a></p>`;
   else body = gm ? `<p class="muted small">A token with no library link. Use Options to set its name, size and HP.</p>` : "";
   const order = gm ? `<div class="vflyrow vorder"><span>Order</span><div class="seg"><button type="button" data-act="vtttokz" data-v="back" title="Send to the back ([ key twice)">⇊ Back</button><button type="button" data-act="vtttokz" data-v="down" title="Send backward ([)">↓</button><button type="button" data-act="vtttokz" data-v="up" title="Bring forward (])">↑</button><button type="button" data-act="vtttokz" data-v="front" title="Bring to the front">⇈ Front</button></div></div>` : "";
-  return head + barHtml + dmg + shipRow + mountRow + (mt || onShip ? "" : lvlRow + flyRow) + order + vTokLightHtml(id, t, canFly) + vCondSideHtml(id, t, canFly) + (gm ? vInitTokBtn(id, t) : "") + body;
+  return head + barHtml + dmg + shipRow + mountRow + (mt || onShip ? "" : lvlRow + flyRow) + order + vTokLightHtml(id, t, canFly) + vCondSideHtml(id, t, canFly) + (typeof vPfxTokCastHtml === "function" ? vPfxTokCastHtml(id, t) : "") + (gm ? vInitTokBtn(id, t) : "") + body;
 }
 // Token options: everything about the token itself, in a pop-up so the side stays for the sheet.
 function vTokOptions(id) {
@@ -2111,6 +2111,7 @@ function vCondLibHtml() {
       <input type="color" data-cl="color" value="${esc(/^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : "#aaaaaa")}" aria-label="Colour">
       <label class="check small"><input type="checkbox" data-cl="stacks"${c.stacks ? " checked" : ""}> Stacks</label>
       <button type="button" class="iconbtn" data-act="vttcldel" data-i="${i}" aria-label="Delete ${esc(c.name)}">×</button>
+      ${typeof vCondFxHtml === "function" ? vCondFxHtml(c, i) : ""}
       <input type="text" class="vcldesc" data-cl="desc" value="${esc(c.desc || "")}" placeholder="What it does (optional)" aria-label="Description"></div>`).join("")}</div>
     <div class="acts wrap"><button class="btn" type="button" data-act="vttcladd">+ New condition</button><button class="btn ghost" type="button" data-act="closemodal">Done</button>${S.vttCondDoc ? `<button class="btn ghost small" type="button" data-act="vttclreset">Add back missing built-ins</button>` : ""}</div>`;
 }
@@ -2287,6 +2288,7 @@ function vPingDraw() {
 function vCenterOn(x, y) { const view = document.getElementById("vview"); if (!view) return; const r = view.getBoundingClientRect(); VTT.panX = r.width / 2 - x * VCELL * VTT.zoom; VTT.panY = r.height / 2 - y * VCELL * VTT.zoom; vApplyView(); }
 // New docs from other devices: show fresh pings, redraw measurements.
 function vLiveSnap() {
+  if (typeof vPfxLiveCasts === "function") vPfxLiveCasts();
   const first = !VTT.pingSeen; if (first) VTT.pingSeen = new Map();
   const cur = vPageNow();
   for (const [id, d] of S.vttLive || new Map()) {

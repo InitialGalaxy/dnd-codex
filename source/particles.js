@@ -57,13 +57,15 @@ class FxEmitter {
       if (S.len) { const l = S.len * R(); px += dx * l; py += dy * l; } }
     else if (t === "line") { px = (S.len || 1) * R(); py = (R() - 0.5) * (S.w || 0); dx = 1; dy = 0;
       if (S.jag) { const ph = this.phase || 0, f = S.jagf || 0.6, u = px / (S.len || 1), env = Math.sin(Math.PI * u) * 0.7 + 0.3; // a jagged path (lightning), new each burst
-        py += S.jag * env * (Math.sin(px * f * 2.1 + ph) * 0.5 + Math.sin(px * f * 4.7 + ph * 1.9) * 0.3 + Math.sin(px * f * 9.3 + ph * 3.1) * 0.2); } }
+        py += S.jag * env * (Math.sin(px * f * 2.1 + ph) * 0.5 + Math.sin(px * f * 4.7 + ph * 1.9) * 0.3 + Math.sin(px * f * 9.3 + ph * 3.1) * 0.2); }
+      if (S.mid) px -= (S.len || 1) / 2; } // (mid: centred on where it is, so it turns about its middle)
     else if (t === "box") { px = (R() - 0.5) * (S.w || 1); py = (R() - 0.5) * (S.h || 1); dx = 1; dy = 0; }
     else { const a = R() * FX_TAU; dx = Math.cos(a); dy = Math.sin(a); if (S.dir === "shape") { dx = Math.cos(a); dy = Math.sin(a); } }
     const mode = S.dir || "shape";
     if (mode === "fwd") { dx = 1; dy = 0; } else if (mode === "random") { const a = R() * FX_TAU; dx = Math.cos(a); dy = Math.sin(a); } else if (mode === "in") { const l = Math.hypot(px, py) || 1; dx = -px / l; dy = -py / l; }
     if (S.spread) { const a = R() * FX_TAU, k = S.spread; dx = dx * (1 - k) + Math.cos(a) * k; dy = dy * (1 - k) + Math.sin(a) * k; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; }
-    if (S.rot) { const c = Math.cos(S.rot * Math.PI / 180), s = Math.sin(S.rot * Math.PI / 180); [px, py] = [px * c - py * s, px * s + py * c]; [dx, dy] = [dx * c - dy * s, dx * s + dy * c]; }
+    const rotD = (S.rot || 0) + (S.rr ? (this.phase || 0) * 3.6 : 0); // (rr: a new random turn each burst, for crackling arcs)
+    if (rotD) { const c = Math.cos(rotD * Math.PI / 180), s = Math.sin(rotD * Math.PI / 180); [px, py] = [px * c - py * s, px * s + py * c]; [dx, dy] = [dx * c - dy * s, dx * s + dy * c]; }
     o[0] = px + (S.ox || 0); o[1] = py + (S.oy || 0); o[2] = dx; o[3] = dy; return o;
   }
   // A new particle. at: [x, y, vx, vy, z] in the map's frame for one born from another (a sub-emitter); else from the shape.

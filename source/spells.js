@@ -67,7 +67,7 @@ function spellsSectionHtml(c, id, E, P) {
         const castBtn = !P || !L ? "" : over ? `<span class="muted small">Above your highest level</span>`
           : `<span class="spcast">${ups.length > 1 ? `<select id="spl-${i}" aria-label="Cast ${esc(s.name)} at level">${ups.map(u => `<option value="${u}">${ordinal(u)} · ${spCost(k, u)} SP</option>`).join("")}</select>` : ""}<button class="btn small" data-act="spcast" data-k="${i}" data-id="${esc(id)}"${k.left < spCost(k, L) || (L >= 6 && k.high[L]) ? " disabled" : ""}>Cast${ups.length > 1 ? "" : spCost(k, L) ? ` · ${spCost(k, L)} SP` : ""}</button></span>`;
         const sp = findSpell(s.ref, s.name);
-        const inner = `${sp ? spellShapeSvg(sp, "mini") : ""}<strong>${sp ? `<a href="${spellHref(sp)}">${esc(s.name || sp.name)}</a>` : esc(s.name || "Unnamed spell")}</strong>${s.notes ? ` <span class="muted">${esc(s.notes)}</span>` : sp ? ` <span class="muted">${esc(rangeShort(sp))}${sp.conc ? " · concentration" : ""}</span>` : ""}`;
+        const inner = `${sp ? spellShapeSvg(sp, "mini") : ""}<strong>${sp ? `<a href="${spellHref(sp)}">${esc(s.name || sp.name)}</a>` : esc(s.name || "Unnamed spell")}</strong>${typeof vPfxSheetBtn === "function" ? vPfxSheetBtn(id, sp) : ""}${s.notes ? ` <span class="muted">${esc(s.notes)}</span>` : sp ? ` <span class="muted">${esc(rangeShort(sp))}${sp.conc ? " · concentration" : ""}</span>` : ""}`;
         return `<div class="sprow">${s.desc ? `<details class="fitem"><summary>${inner}</summary><div class="prose">${md(s.desc, { base: 3 })}</div></details>` : `<div class="fitem plain">${inner}</div>`}${castBtn}</div>`;
       }).join("")}</div>`).join("");
   }

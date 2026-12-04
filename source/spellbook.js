@@ -74,6 +74,7 @@ function spellCardHtml(sp, actions, noTitle) {
       <div class="spfig">${spellShapeSvg(sp, "big")}<span>${esc(rangeShort(sp))}</span></div>
     </div>
     ${hit || dmg || heal ? `<div class="spcombat">${hit ? `<span><b>Attack</b> ${esc(hit)}</span>` : ""}${dmg ? `<span><b>Damage</b> ${diceify(esc(dmg))} ${esc(sp.dtype)}${sp.dmgChar || sp.scale === "char" ? " <small>(grows at levels 5, 11, 17)</small>" : sp.level && sp.dmgSlot ? ` <small>(at ${ordinal(sp.level)} level)</small>` : ""}</span>` : ""}${heal ? `<span><b>Healing</b> ${esc(heal)} + spellcasting modifier</span>` : ""}</div>` : ""}
+    ${typeof spellFxHtml === "function" ? spellFxHtml(sp) : ""}
     <div class="prose">${md(sp.desc || "", { base: 3 }) || `<p class="muted">No description yet.</p>`}${sp.higher ? `<p><strong><em>At Higher Levels.</em></strong> ${esc(sp.higher)}</p>` : ""}</div>
     ${sp.src === "srd" ? `<p class="muted small">Contains material from the System Reference Document 5.1 by Wizards of the Coast LLC, licensed under CC-BY-4.0.</p>` : ""}
   </article>`;
