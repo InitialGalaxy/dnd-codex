@@ -128,7 +128,9 @@ function fxFormHtml() {
     ${(P => `<div class="fxvary"><span class="fxlab">Placing <small class="muted">where it sits on the map</small></span>
       ${sel("@place.at", P.at, [["centre", "A square's centre"], ["corner", "A corner (where lines cross)"], ["edge", "The middle of an edge"], ["free", "Anywhere"]], "Sits on")}
       <label class="fxf chk"><input type="checkbox" data-fx="@place.token"${P.token ? " checked" : ""}><span>On a token (follows it)</span></label>
-      <label class="fxf chk"><input type="checkbox" data-fx="@place.fit"${P.fit ? " checked" : ""}><span>Grows with the token's size</span></label></div>`)(fxPlaceOf(D))}
+      <label class="fxf chk"><input type="checkbox" data-fx="@place.fit"${P.fit ? " checked" : ""}><span>Grows with the token's size</span></label>
+      ${sel("@area.shape", (D.area && D.area.shape) || "none", FX_AREAS, "Area (for placing)")}${D.area && D.area.shape && D.area.shape !== "none" ? num("@area.size", D.area.size, { l: D.area.shape === "sphere" ? "Radius" : D.area.shape === "cube" ? "Side" : "Length", u: "ft, as made", min: 5, step: 5 }) + (D.area.shape === "line" ? num("@area.w", D.area.w || 5, { l: "Width", u: "ft", min: 5, step: 5 }) : "") : ""}
+      <p class="muted small fxhint">With an area, the tabletop lets you drag a cone or line out to any length, and throw a sphere or cube to where it lands at any size: the effect scales to fit. The dashed outline in the preview is the area as made.</p></div>`)(fxPlaceOf(D))}
     <div class="fxtabs" role="tablist">${D.em.map((e, i) => `<button type="button" role="tab" class="fxtab${i === FXE.sel ? " on" : ""}${e.off ? " off" : ""}" data-act="fxemsel" data-v="${i}">${esc(e.name || `Emitter ${i + 1}`)}</button>`).join("")}<button type="button" class="fxtab add" data-act="fxemadd" title="Add an emitter">＋</button></div>
     <div class="fxemtools"><label class="fxf grow"><span>Emitter name</span><input type="text" data-fx="name" value="${esc(E.name || "")}" maxlength="40"></label>
       <button class="btn ghost small" data-act="fxemoff" title="Hide or show it">${E.off ? "Show" : "Hide"}</button><button class="btn ghost small" data-act="fxemmove" data-v="-1" title="Draw it earlier (underneath)"${FXE.sel ? "" : " disabled"}>▲</button><button class="btn ghost small" data-act="fxemmove" data-v="1" title="Draw it later (on top)"${FXE.sel < D.em.length - 1 ? "" : " disabled"}>▼</button>
@@ -215,6 +217,7 @@ function fxMountPreview() {
     onFrame: (ctx, view, v) => { const W = fxWhere(), p = view.ppu, x = (W.x - view.ox) * p, y = (W.y - view.oy) * p, a = FXE.dir * Math.PI / 180, L = Math.max(18, p * 0.9);
       ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = Math.max(1, p / 30); ctx.beginPath(); ctx.arc(x, y, Math.max(3, p * 0.07), 0, FX_TAU); ctx.fill();
       ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); ctx.stroke(); ctx.setLineDash([]);
+      const ar = fxAreaOf(FXE.def); if (ar) fxAreaDraw(ctx, view, W.x, W.y, FXE.dir, ar.shape, ar.size * W.k, ar.w, { stroke: "rgba(255,255,255,.55)", fill: "rgba(255,255,255,.04)" });
       const n = v.fx.reduce((s, fx) => s + fxCount(fx), 0), c = document.getElementById("fx-count"); if (c && (v._n !== n)) { v._n = n; c.textContent = `${n} particle${n === 1 ? "" : "s"}`; } },
     onDone: () => { clearTimeout(FXE.again); FXE.again = setTimeout(() => { if (FXE.view && !FXE.view.fx.length) fxReplay(); }, 500); } });
   fxReplay();
@@ -249,6 +252,7 @@ document.addEventListener("input", ev => { const t = ev.target; if (!t.closest |
     if (p === "main.color.m") { const C = fxGet("main.color") || {}; fxSet("main.color", v === "g" ? { m: "g", g: C.g || [[0, C.c || "#ffffff", 1], [1, C.c2 || "#ffffff", 1]] } : v === "r" ? { m: "r", c: C.c || "#ffffff", c2: C.c2 || "#ffd27a", a: C.a, a2: C.a2 } : { c: C.c || "#ffffff", a: C.a }); fxChanged(true); return; }
     if (p === "shape.type") { fxSet(p, v); fxChanged(true); return; }
     if (/^subs\.\d+\.e$/.test(p)) v = v === "" ? undefined : Number(v);
+    if (p === "@area.shape") { if (v === "none") { delete FXE.def.area; fxChanged(true); return; } FXE.def.area = Object.assign({ size: v === "sphere" ? 20 : v === "cube" ? 10 : v === "line" ? 60 : 30 }, FXE.def.area || {}, { shape: v }); fxChanged(true); return; }
     fxSet(p, v); if (p === "@place.at") FXE.pos = fxSnap(FXE.pos.x, FXE.pos.y, v); fxChanged(p === "@loop"); // (never redraw the form while typing in it: that would close a phone's keyboard)
     if (p === "name") { const tab = document.querySelector(".fxtab.on"); if (tab) tab.textContent = v || `Emitter ${FXE.sel + 1}`; }
     return; }
@@ -393,7 +397,7 @@ function vPfxSync(cur) {
   if (VPFX.page !== (cur && cur.id)) { VPFX.page = cur && cur.id; VPFX.inst.clear(); }
   vPfxNow(cur).forEach(({ key, e, tok }) => { want.add(key); if (VPFX.inst.has(key) || !e.d) return; const at = Math.max(0, (now - (e.t || now)) / 1000);
     if (!e.d.loop && at > vPfxLen(e.d)) return; const t = tok && S.vttTokens.get(tok), P = fxPlaceOf(e.d);
-    const fx = fxPlay(e.d, { x: e.x || 0, y: e.y || 0, dir: e.dir || 0, seed: e.s || 1, scale: t && P.fit ? vTokSz(t) : 1, at }); fx.tok = tok; fx.key = key; VPFX.inst.set(key, fx); });
+    const fx = fxPlay(e.d, { x: e.x || 0, y: e.y || 0, dir: e.dir || 0, seed: e.s || 1, scale: (t && P.fit ? vTokSz(t) : 1) * (e.sc || 1), at }); fx.tok = tok; fx.key = key; VPFX.inst.set(key, fx); });
   VPFX.inst.forEach((fx, key) => { if (!want.has(key)) fx.stopped = true; });
   if (!VPFX.view || VPFX.view.canvas !== cv) { if (VPFX.view) FXV.delete(VPFX.view);
     VPFX.view = fxView(cv, { lift: 0.8, pre: vPfxPre, onDone: fx => VPFX.inst.delete(fx.key) }); }
@@ -410,23 +414,57 @@ function vPfxPre(v) {
     if (check || fx.hidden == null) { const cs = getComputedStyle(el); fx.hidden = cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) < 0.1 || el.classList.contains("lvlhid"); } });
   v.always = !!VPFX.aim;
 }
-// Aiming: a line from where it'll start to the pointer, drawn over the map while you drag.
-function vPfxAimDraw(ctx, view) { const A = VPFX.aim; if (!A) return; const p = view.ppu, x = (A.x - view.ox) * p, y = (A.y - view.oy) * p, a = A.dir * Math.PI / 180, L = Math.max(30, A.len * p);
-  ctx.strokeStyle = "rgba(255,220,140,.9)"; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle = "rgba(255,220,140,.9)"; ctx.beginPath(); ctx.arc(x, y, 4, 0, FX_TAU); ctx.fill(); }
-// A press on the map with the Particles tool: on a token, or a square (snapped the way the effect sits); drag to aim; let go to play it.
+// The area an effect covers, as the rules say (saved with it): a sphere or cube (by radius / side), a cone or line (by
+// length; a line also has a width). Placing on the tabletop uses it: drag a cone or line out to the length you want
+// (the effect scales to it), throw a sphere or cube to where it lands (and size it). Feet; a square is 5 ft.
+const fxAreaOf = D => D && D.area && D.area.shape && D.area.shape !== "none" && Number(D.area.size) > 0 ? D.area : null;
+const FX_AREAS = [["none", "None"], ["sphere", "Sphere or circle (radius)"], ["cone", "Cone (length)"], ["line", "Line (length)"], ["cube", "Cube or square (side)"]];
+// Draw an area's outline: at x, y (map squares), facing dir (degrees), size in feet. view: { ox, oy, ppu }.
+function fxAreaDraw(ctx, view, x, y, dir, shape, ft, wft, style) {
+  const p = view.ppu, sx = (x - view.ox) * p, sy = (y - view.oy) * p, sq = ft / 5, a = (dir || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  ctx.save(); ctx.lineWidth = 2; ctx.strokeStyle = (style && style.stroke) || "rgba(255,220,140,.9)"; ctx.fillStyle = (style && style.fill) || "rgba(255,200,110,.12)"; ctx.setLineDash([7, 5]); ctx.beginPath();
+  if (shape === "sphere") ctx.arc(sx, sy, sq * p, 0, FX_TAU);
+  else if (shape === "cube") ctx.rect(sx - sq * p / 2, sy - sq * p / 2, sq * p, sq * p);
+  else if (shape === "cone") { const L = sq * p, h = L / 2; ctx.moveTo(sx, sy); ctx.lineTo(sx + c * L - s * h, sy + s * L + c * h); ctx.lineTo(sx + c * L + s * h, sy + s * L - c * h); ctx.closePath(); }
+  else if (shape === "line") { const L = sq * p, h = (wft || 5) / 5 * p / 2; ctx.moveTo(sx - s * h, sy + c * h); ctx.lineTo(sx + c * L - s * h, sy + s * L + c * h); ctx.lineTo(sx + c * L + s * h, sy + s * L - c * h); ctx.lineTo(sx + s * h, sy - c * h); ctx.closePath(); }
+  ctx.fill(); ctx.stroke(); ctx.restore();
+}
+function fxLabel(ctx, x, y, text) { ctx.save(); ctx.font = "600 13px system-ui, sans-serif"; const w = ctx.measureText(text).width + 12; ctx.fillStyle = "rgba(20,18,14,.85)"; ctx.strokeStyle = "rgba(255,220,140,.7)";
+  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 11, w, 22, 6); else ctx.rect(x - w / 2, y - 11, w, 22); ctx.fill(); ctx.stroke(); ctx.fillStyle = "#ffe3a8"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text, x, y + 0.5); ctx.restore(); }
+const fxFt = sq => Math.max(5, Math.round(sq * 5 / 5) * 5); // squares → feet, in 5 ft steps
+// While dragging: aim (no area), a cone or line growing from where it starts, or a sphere or cube where it'll land.
+function vPfxAimDraw(ctx, view) { const A = VPFX.aim; if (!A) return; const p = view.ppu, x = (A.x - view.ox) * p, y = (A.y - view.oy) * p, a = A.dir * Math.PI / 180;
+  ctx.fillStyle = "rgba(255,220,140,.95)"; ctx.beginPath(); ctx.arc(x, y, 4, 0, FX_TAU); ctx.fill();
+  if (A.kind === "reach") { const ft = A.ft; fxAreaDraw(ctx, view, A.x, A.y, A.dir, A.area.shape, ft, A.area.w); const L = ft / 5 * p; fxLabel(ctx, x + Math.cos(a) * (L + 22), y + Math.sin(a) * (L + 22), `${ft} ft ${A.area.shape}`); return; }
+  if (A.kind === "throw") { const tx = (A.tx - view.ox) * p, ty = (A.ty - view.oy) * p; ctx.strokeStyle = "rgba(255,220,140,.7)"; ctx.lineWidth = 2; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
+    fxAreaDraw(ctx, view, A.tx, A.ty, 0, A.area.shape, A.ft * (A.area.shape === "cube" ? 1 : 1), 0); const away = Math.round(Math.hypot(A.tx - A.x, A.ty - A.y) * 5 / 5) * 5, r = A.ft / 5 * p;
+    fxLabel(ctx, tx, ty - (A.area.shape === "cube" ? r / 2 : r) - 16, `${away ? away + " ft away · " : ""}${A.ft} ft ${A.area.shape === "cube" ? "cube" : "radius"}`); return; }
+  const L = Math.max(30, A.len * p); ctx.strokeStyle = "rgba(255,220,140,.9)"; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); ctx.stroke(); ctx.setLineDash([]); }
+// A press on the map with the Particles tool: on a token, or a square (snapped the way the effect sits).
+//  - no area: drag to aim it; let go to play it (on the token, or the square);
+//  - a cone or line: drag out to the length you want (5 ft steps); it plays from there at that size;
+//  - a sphere or cube: drag to where it lands (a circle shows it); scroll while dragging to make it bigger or smaller.
 function vPfxDown(ev, cur, x, y) {
   const d = vPfxDef(VPFX.pick); if (!d) { toast("Choose an effect in the panel first."); return; }
-  const te = ev.target.closest && ev.target.closest(".vtok"), tid = te && te.dataset.tid, t = tid && S.vttTokens.get(tid), P = fxPlaceOf(d);
-  let ox, oy; if (t) { const s = vTokSz(t); ox = t.x + s / 2; oy = t.y + s / 2; } else { const sn = fxSnap(x, y, P.at); ox = sn.x; oy = sn.y; }
-  VPFX.aim = { x: ox, y: oy, dir: VPFX.lastDir || 0, len: 0, tok: tid || null }; if (VPFX.view) { VPFX.view.onFrame = (ctx, view) => vPfxAimDraw(ctx, view); fxKick(); }
-  const move = e => { const [mx, my] = vPt(e), dx = mx - VPFX.aim.x, dy = my - VPFX.aim.y; VPFX.aim.len = Math.hypot(dx, dy); if (VPFX.aim.len > 0.35) VPFX.aim.dir = Math.round(Math.atan2(dy, dx) * 180 / Math.PI); };
-  const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); const A = VPFX.aim; VPFX.aim = null; if (VPFX.view) VPFX.view.onFrame = null;
-    VPFX.lastDir = A.dir; vPfxPlay(cur, A.tok, A.x, A.y, A.dir); };
-  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+  const te = ev.target.closest && ev.target.closest(".vtok"), tid = te && te.dataset.tid, t = tid && S.vttTokens.get(tid), P = fxPlaceOf(d), area = fxAreaOf(d);
+  let ox, oy; if (t) { const s = vTokSz(t); ox = t.x + s / 2; oy = t.y + s / 2; } else { const sn = fxSnap(x, y, area && (area.shape === "cone" || area.shape === "line") ? "corner" : P.at); ox = sn.x; oy = sn.y; }
+  const kind = !area ? "aim" : area.shape === "cone" || area.shape === "line" ? "reach" : "throw";
+  VPFX.aim = { x: ox, y: oy, tx: ox, ty: oy, dir: VPFX.lastDir || 0, len: 0, tok: tid || null, kind, area, ft: kind === "throw" ? (VPFX.size || area.size) : area ? area.size : 0, moved: false };
+  if (VPFX.view) { VPFX.view.onFrame = (ctx, view) => vPfxAimDraw(ctx, view); fxKick(); }
+  const move = e => { const A = VPFX.aim, [mx, my] = vPt(e), dx = mx - A.x, dy = my - A.y; A.len = Math.hypot(dx, dy); if (A.len > 0.35) { A.dir = Math.round(Math.atan2(dy, dx) * 180 / Math.PI); A.moved = true; }
+    if (kind === "reach" && A.moved) A.ft = fxFt(A.len);
+    if (kind === "throw" && A.moved) { const sn = fxSnap(mx, my, area.shape === "sphere" ? (P.at === "free" ? "free" : "corner") : P.at); A.tx = sn.x; A.ty = sn.y; } };
+  const wheel = e => { const A = VPFX.aim; if (!A || A.kind !== "throw") return; e.preventDefault(); e.stopPropagation(); A.ft = Math.max(5, Math.min(300, A.ft + (e.deltaY < 0 ? 5 : -5))); VPFX.size = A.ft; const z = document.getElementById("vpfx-size"); if (z) z.value = A.ft; };
+  const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("wheel", wheel, true); const A = VPFX.aim; VPFX.aim = null; if (VPFX.view) VPFX.view.onFrame = null;
+    VPFX.lastDir = A.dir; const base = area ? Number(area.size) || 1 : 1;
+    if (kind === "reach") vPfxPlay(cur, A.tok, A.x, A.y, A.dir, A.moved ? A.ft / base : 1);
+    else if (kind === "throw") { const sc = A.ft / base; if (A.moved && (A.tx !== A.x || A.ty !== A.y)) vPfxPlay(cur, null, A.tx, A.ty, 0, sc); else vPfxPlay(cur, A.tok, A.x, A.y, 0, sc); }
+    else vPfxPlay(cur, A.tok, A.x, A.y, A.dir); };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("wheel", wheel, { capture: true, passive: false });
 }
-async function vPfxPlay(cur, tid, x, y, dir) {
+async function vPfxPlay(cur, tid, x, y, dir, sc) {
   const d = vPfxDef(VPFX.pick); if (!d || !cur) return; const e = { k: "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), src: VPFX.pick, n: d.name || "Effect", d: vPfxClean(d), s: Math.floor(Math.random() * 1e9), t: Date.now(), dir: dir || 0 };
+  if (sc && Math.abs(sc - 1) > 0.001) e.sc = Math.round(sc * 1000) / 1000;
   if (tid) { const t = S.vttTokens.get(tid); if (!t) return; const list = (t.pfx || []).concat([e]); S.vttTokens.set(tid, Object.assign({}, t, { pfx: list })); vPatch("vtttokens/" + tid, { pfx: list }); }
   else { e.x = x; e.y = y; const list = (cur.p.pfx || []).concat([e]); cur.p.pfx = list; vPatch("vttpages/" + cur.id, { pfx: list }); }
   vPfxSync(cur); vPfxPanelRefresh();
@@ -455,7 +493,11 @@ function vPfxSideHtml(cur) {
     ${playing.length ? `<div class="vpfxplay"><span class="vlab">Playing here</span>${playing.map(({ e, tok }) => { const t = tok && S.vttTokens.get(tok);
       return `<div class="vpfxon"><span>${esc(e.n || "Effect")} <small class="muted">${t ? "on " + esc(vTokName(t)) : "on the map"}${e.d && !e.d.loop ? " · once" : ""}</small></span><button class="iconbtn" data-act="vpfxstop" data-id="${esc(tok || "")}" data-k="${esc(e.k)}" title="Stop it" aria-label="Stop ${esc(e.n || "effect")}">■</button></div>`; }).join("")}
       ${playing.length > 1 ? `<button class="btn ghost small" data-act="vpfxstopall">Stop them all</button>` : ""}</div>` : ""}
-    <p class="muted small">${VPFX.pick ? `<b>${esc((vPfxDef(VPFX.pick) || {}).name || "")}</b>: click a token to put it on them, or a square to put it there. Press and drag to aim it.` : "Choose an effect, then click a token or a square."} Looping ones keep going until you stop them.</p>
+    ${(() => { const d = VPFX.pick && vPfxDef(VPFX.pick); if (!d) return `<p class="muted small">Choose an effect, then click a token or a square. Looping ones keep going until you stop them.</p>`; const ar = fxAreaOf(d), nm = `<b>${esc(d.name || "")}</b>`;
+      if (!ar) return `<p class="muted small">${nm}: click a token to put it on them, or a square to put it there. Press and drag to aim it.</p>`;
+      if (ar.shape === "cone" || ar.shape === "line") return `<p class="muted small">${nm}: press on a token or a square and drag out: the ${ar.shape} grows to where you let go, in 5 ft steps (made as ${ar.size} ft).</p>`;
+      return `<p class="muted small">${nm}: press where it comes from (a token or a square) and drag to where it lands; a circle shows it. Just clicking puts it right there.</p>
+        <label class="vpfxsize"><span>${ar.shape === "cube" ? "Side" : "Radius"}</span><input type="number" id="vpfx-size" min="5" max="300" step="5" value="${VPFX.size || ar.size}"><span>ft</span><small class="muted">or scroll while dragging</small></label>`; })()}
     ${crea.length ? `<span class="vlab">For creatures here</span><div class="vpfxcrea">${crea.map(c => `<button class="chip${VPFX.pick === c.src ? " on" : ""}" data-act="vpfxpick" data-v="${esc(c.src)}" title="${esc(c.who)}">${esc(c.name)} <small class="muted">${esc(c.who)}</small></button>`).join("")}</div>` : ""}
     <input type="search" id="vpfx-q" placeholder="Search effects…" value="${esc(VPFX.q)}" aria-label="Search effects">
     <div class="seg vpfxkind">${[["all", "All"], ["pre", "Presets"], ["mine", "Mine"]].map(([k, l]) => `<button class="${VPFX.kind === k ? "on" : ""}" data-act="vpfxkind" data-v="${k}" aria-pressed="${VPFX.kind === k}">${l}</button>`).join("")}</div>
@@ -477,9 +519,10 @@ function vPfxThumbs() { document.querySelectorAll("canvas[data-pfxthumb]").forEa
   cv.width = src.width; cv.height = src.height; cv.getContext("2d").drawImage(src, 0, 0); }); }
 function vPfxPanelRefresh() { if (VTT.tool !== "pfx") return; const s = document.getElementById("vside"); if (!s) return; const a = document.activeElement, typing = a && a.id === "vpfx-q", pos = typing ? a.selectionStart : 0;
   s.innerHTML = vPfxSideHtml(vPageNow()); if (typing) { const q = document.getElementById("vpfx-q"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (e) { } } } }
-document.addEventListener("input", ev => { if (ev.target && ev.target.id === "vpfx-q") { VPFX.q = ev.target.value; const l = document.getElementById("vpfx-list"); if (l) l.innerHTML = vPfxListHtml(); } });
+document.addEventListener("input", ev => { if (ev.target && ev.target.id === "vpfx-size") { const v = Number(ev.target.value); if (v >= 5) VPFX.size = Math.min(300, v); return; }
+  if (ev.target && ev.target.id === "vpfx-q") { VPFX.q = ev.target.value; const l = document.getElementById("vpfx-list"); if (l) l.innerHTML = vPfxListHtml(); } });
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act^=vpfx]"); if (!b) return; const a = b.dataset.act;
-  if (a === "vpfxpick") { VPFX.pick = VPFX.pick === b.dataset.v ? "" : b.dataset.v; vPfxPanelRefresh(); return; }
+  if (a === "vpfxpick") { VPFX.pick = VPFX.pick === b.dataset.v ? "" : b.dataset.v; VPFX.size = 0; vPfxPanelRefresh(); return; }
   if (a === "vpfxkind") { VPFX.kind = b.dataset.v; vPfxPanelRefresh(); return; }
   if (a === "vpfxtag") { VPFX.tag = b.dataset.v; vPfxPanelRefresh(); return; }
   if (a === "vpfxstop") { vPfxStop(b.dataset.id || null, b.dataset.k); return; }
