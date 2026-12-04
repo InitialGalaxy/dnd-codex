@@ -139,14 +139,21 @@ function fxStep(fx) { fx.t += FX_DT; const et = fx.t; fx.tn = fx.loop ? (et % fx
   fx.ems.forEach(E => { if (!E.off) E.step(FX_DT, et); });
   if (fx.stopped && fx.stopT == null) fx.stopT = fx.t;
   if ((!fx.loop || fx.stopped) && fx.t > (fx.stopped ? 0 : fx.dur + fx.delay) && fx.ems.every(E => !E.n) && !(fx.def.ground && fx.stopped && fx.t - fx.stopT < FX_GROUND_FADE)) fx.done = true; }
-// A filled patch of ground under a lasting effect (burning ground, a cloud's footprint): a see-through circle of one
-// colour with a slightly stronger rim. def.ground = { r (squares), c (colour), a (opacity), rim (0..1) }. Fades in
-// at the start and out when the effect is ended.
+// A filled patch of ground under a lasting effect (burning ground, a cloud's footprint): a see-through shape of one
+// colour with a slightly stronger rim. def.ground = { shape: circle | square | cone | line, r (squares: a circle's
+// radius, a square's side, a cone's or line's length), w (a line's width), c (colour), a (opacity), rim (0..1) }.
+// A cone or line starts where the effect is and points the way it faces. Fades in at the start and out when ended.
 const FX_GROUND_FADE = 0.6;
 function fxGroundDraw(ctx, fx, view) { const G = fx.def.ground; if (!G || !G.r) return;
   let a = (G.a == null ? 0.2 : G.a) * Math.min(1, fx.t / 0.4); if (fx.stopped) a *= Math.max(0, 1 - (fx.t - (fx.stopT || fx.t)) / FX_GROUND_FADE); if (a <= 0.003) return;
-  const p = view.ppu, x = (fx.x - (view.ox || 0)) * p, y = (fx.y - (view.oy || 0)) * p, r = G.r * (fx.k || 1) * p; if (r < 1) return;
-  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = a; ctx.fillStyle = G.c || "#b3261e"; ctx.beginPath(); ctx.arc(x, y, r, 0, FX_TAU); ctx.fill();
+  const p = view.ppu, x = (fx.x - (view.ox || 0)) * p, y = (fx.y - (view.oy || 0)) * p, k = (fx.k || 1) * p, r = G.r * k; if (r < 1) return;
+  const c = fx.cos == null ? 1 : fx.cos, s = fx.sin || 0, P = (u, v) => [x + u * c - v * s, y + u * s + v * c], sh = G.shape || "circle";
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = a; ctx.fillStyle = G.c || "#b3261e"; ctx.beginPath();
+  if (sh === "square") { [[-r / 2, -r / 2], [r / 2, -r / 2], [r / 2, r / 2], [-r / 2, r / 2]].forEach(([u, v], i) => ctx[i ? "lineTo" : "moveTo"](...P(u, v))); ctx.closePath(); }
+  else if (sh === "cone") { ctx.moveTo(x, y); ctx.lineTo(...P(r, -r / 2)); ctx.lineTo(...P(r, r / 2)); ctx.closePath(); }
+  else if (sh === "line") { const h = (G.w || 1) * k / 2; [[0, -h], [r, -h], [r, h], [0, h]].forEach(([u, v], i) => ctx[i ? "lineTo" : "moveTo"](...P(u, v))); ctx.closePath(); }
+  else ctx.arc(x, y, r, 0, FX_TAU);
+  ctx.fill();
   if (G.rim !== 0) { ctx.globalAlpha = Math.min(1, a * 2.6 * (G.rim == null ? 1 : G.rim)); ctx.strokeStyle = G.c || "#b3261e"; ctx.lineWidth = Math.max(1, p * 0.06); ctx.stroke(); }
   ctx.globalAlpha = 1; }
 // Move an effect on by some seconds (fixed steps; a long gap is capped, which only matters for a looping effect).
