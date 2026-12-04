@@ -4,7 +4,7 @@
 const SPELL_SCHOOLS = ["Abjuration", "Conjuration", "Divination", "Enchantment", "Evocation", "Illusion", "Necromancy", "Transmutation"];
 const AOE_SHAPES = [["", "None (single target)"], ["cone", "Cone"], ["line", "Line"], ["sphere", "Sphere / radius"], ["cube", "Cube"], ["cylinder", "Cylinder"]];
 const SPELL_CLASSES = ["Artificer", "Bard", "Cleric", "Druid", "Paladin", "Ranger", "Sorcerer", "Warlock", "Wizard"];
-const SBS = { q: "", lvl: "", cls: "", combat: false, src: "" };
+const SBS = { q: "", lvl: "", cls: "", combat: false, src: "", fx: "" };
 function spellFromSrd(x) {
   return { id: "srd-" + x.id, src: "srd", name: x.n, level: x.l, school: x.s, time: x.t, range: x.r, comp: x.c.replace(/^([VSM ]+)/, m => m.trim().split(/\s+/).join(", ") + " ").trim(), dur: x.d, conc: !!x.co, ritual: !!x.ri,
     classes: x.cl, desc: x.x, higher: x.h, attack: x.at || (x.dc ? "save" : ""), save: x.dc ? x.dc.t : "", half: x.dc ? x.dc.s === "half" : false,
@@ -88,7 +88,7 @@ function viewSpellPage(id) {
 }
 function viewSpells() {
   const q = SBS.q.trim().toLowerCase();
-  const list = allSpells().filter(sp => (SBS.lvl === "" || sp.level === Number(SBS.lvl)) && (!SBS.cls || sp.classes.includes(SBS.cls)) && (!SBS.combat || isCombatSpell(sp))
+  const list = allSpells().filter(sp => (SBS.lvl === "" || sp.level === Number(SBS.lvl)) && (!SBS.cls || sp.classes.includes(SBS.cls)) && (!SBS.combat || isCombatSpell(sp)) && (!SBS.fx || READONLY || (SBS.fx === "yes") === !!spellFx(sp.id))
     && (!SBS.src || sp.src === SBS.src || (SBS.src === "codex" && sp.src === "codex")) && (!q || (sp.name + " " + sp.school + " " + sp.dtype).toLowerCase().includes(q)))
     .sort((a, b) => a.level - b.level || byName(a.name, b.name));
   const levels = [...new Set(list.map(s => s.level))];
@@ -102,10 +102,11 @@ function viewSpells() {
       <select id="spcls" aria-label="Class"><option value="">Any class</option>${SPELL_CLASSES.map(c => `<option${SBS.cls === c ? " selected" : ""}>${c}</option>`).join("")}</select>
       <select id="spsrc" aria-label="Source"><option value="">All sources</option><option value="codex"${SBS.src === "codex" ? " selected" : ""}>Homebrew</option><option value="srd"${SBS.src === "srd" ? " selected" : ""}>SRD source</option></select>
       <label class="check inline"><input type="checkbox" id="spcombat"${SBS.combat ? " checked" : ""}> Combat only</label>
+      ${READONLY ? "" : `<select id="spfxf" aria-label="Tabletop effects"><option value="">Effects: any</option><option value="yes"${SBS.fx === "yes" ? " selected" : ""}>✨ With effects</option><option value="no"${SBS.fx === "no" ? " selected" : ""}>Without effects</option></select>`}
     </div>
     <div id="spresults">${levels.length ? levels.map(L => `<h2 class="sect">${L ? ordinal(L) + " level" : "Cantrips"} <span class="muted small">${list.filter(s => s.level === L).length}</span></h2>
       <div class="splib">${list.filter(s => s.level === L).map(sp => { const d = spellDamage(sp, 1), h = spellHeal(sp);
-        return `<a class="sprowlink${sp.hidden ? " hiddenrow" : ""}" href="${spellHref(sp)}">${spellShapeSvg(sp)}<span class="spn"><strong>${esc(sp.name)}</strong><span class="muted">${esc(spellLevelLine(sp))}${sp.conc ? " · concentration" : ""}</span></span>
+        return `<a class="sprowlink${sp.hidden ? " hiddenrow" : ""}" href="${spellHref(sp)}">${spellShapeSvg(sp)}<span class="spn"><strong>${esc(sp.name)}${!READONLY && spellFx(sp.id) ? ` <span class="spfxmark" title="Has effects on the tabletop">✨</span>` : ""}</strong><span class="muted">${esc(spellLevelLine(sp))}${sp.conc ? " · concentration" : ""}</span></span>
           <span class="spr">${esc(rangeShort(sp))}</span><span class="spd">${d ? `${esc(d)} ${esc(sp.dtype)}` : h ? `heals ${esc(h.replace(" + MOD", ""))}` : ""}</span>${sp.src === "srd" ? `<span class="srcpill">Source</span>` : `<span class="pill t-spell">Homebrew</span>`}</a>`; }).join("")}</div>`).join("") : `<div class="empty">No spells match.</div>`}</div>
   </section>`;
 }

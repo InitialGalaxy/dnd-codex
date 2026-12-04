@@ -2605,6 +2605,7 @@ document.addEventListener("change", ev => {
   if (t.id === "spcls") { SBS.cls = t.value; render(); return; }
   if (t.id === "spsrc") { SBS.src = t.value; render(); return; }
   if (t.id === "spcombat") { SBS.combat = t.checked; render(); return; }
+  if (t.id === "spfxf") { SBS.fx = t.value; render(); return; }
   if (t.id === "payunit") { INV.pay.unit = t.value; payRefresh(); return; }
   if (t.classList && t.classList.contains("atk-kind")) {
     const atkEl = t.closest(".atk"), reach = atkEl.querySelector(".atk-reach");

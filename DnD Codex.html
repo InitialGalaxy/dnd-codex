@@ -520,6 +520,8 @@ button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--bra
 .fxcre { margin-top: 10px; } .fxcrelist { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; } .fxcreitem { display: flex; gap: 10px; align-items: center; } .fxcreitem > div { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; } .fxcreitem select { max-width: 280px; }
 .fxcreadd select { max-width: 280px; }
 .fxtagsf { flex: 1 1 100% !important; }
+.spfxprev { display: block; width: 100%; max-width: 420px; height: 200px; border-radius: 10px; margin: 6px 0 10px; border: 1px solid var(--line); } .spfxmark { font-size: .8em; }
+.fxcolrow { display: flex; align-items: center; gap: 6px; }
 .vpfxside { display: flex; flex-direction: column; gap: 8px; } .vpfxside .vlab { display: block; }
 .vpfxplay { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: rgba(232,194,122,.05); }
 .vpfxon { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: .9em; }
@@ -6496,7 +6498,7 @@ document.addEventListener("click", ev => {
 const SPELL_SCHOOLS = ["Abjuration", "Conjuration", "Divination", "Enchantment", "Evocation", "Illusion", "Necromancy", "Transmutation"];
 const AOE_SHAPES = [["", "None (single target)"], ["cone", "Cone"], ["line", "Line"], ["sphere", "Sphere / radius"], ["cube", "Cube"], ["cylinder", "Cylinder"]];
 const SPELL_CLASSES = ["Artificer", "Bard", "Cleric", "Druid", "Paladin", "Ranger", "Sorcerer", "Warlock", "Wizard"];
-const SBS = { q: "", lvl: "", cls: "", combat: false, src: "" };
+const SBS = { q: "", lvl: "", cls: "", combat: false, src: "", fx: "" };
 function spellFromSrd(x) {
   return { id: "srd-" + x.id, src: "srd", name: x.n, level: x.l, school: x.s, time: x.t, range: x.r, comp: x.c.replace(/^([VSM ]+)/, m => m.trim().split(/\s+/).join(", ") + " ").trim(), dur: x.d, conc: !!x.co, ritual: !!x.ri,
     classes: x.cl, desc: x.x, higher: x.h, attack: x.at || (x.dc ? "save" : ""), save: x.dc ? x.dc.t : "", half: x.dc ? x.dc.s === "half" : false,
@@ -6580,7 +6582,7 @@ function viewSpellPage(id) {
 }
 function viewSpells() {
   const q = SBS.q.trim().toLowerCase();
-  const list = allSpells().filter(sp => (SBS.lvl === "" || sp.level === Number(SBS.lvl)) && (!SBS.cls || sp.classes.includes(SBS.cls)) && (!SBS.combat || isCombatSpell(sp))
+  const list = allSpells().filter(sp => (SBS.lvl === "" || sp.level === Number(SBS.lvl)) && (!SBS.cls || sp.classes.includes(SBS.cls)) && (!SBS.combat || isCombatSpell(sp)) && (!SBS.fx || READONLY || (SBS.fx === "yes") === !!spellFx(sp.id))
     && (!SBS.src || sp.src === SBS.src || (SBS.src === "codex" && sp.src === "codex")) && (!q || (sp.name + " " + sp.school + " " + sp.dtype).toLowerCase().includes(q)))
     .sort((a, b) => a.level - b.level || byName(a.name, b.name));
   const levels = [...new Set(list.map(s => s.level))];
@@ -6594,10 +6596,11 @@ function viewSpells() {
       <select id="spcls" aria-label="Class"><option value="">Any class</option>${SPELL_CLASSES.map(c => `<option${SBS.cls === c ? " selected" : ""}>${c}</option>`).join("")}</select>
       <select id="spsrc" aria-label="Source"><option value="">All sources</option><option value="codex"${SBS.src === "codex" ? " selected" : ""}>Homebrew</option><option value="srd"${SBS.src === "srd" ? " selected" : ""}>SRD source</option></select>
       <label class="check inline"><input type="checkbox" id="spcombat"${SBS.combat ? " checked" : ""}> Combat only</label>
+      ${READONLY ? "" : `<select id="spfxf" aria-label="Tabletop effects"><option value="">Effects: any</option><option value="yes"${SBS.fx === "yes" ? " selected" : ""}>✨ With effects</option><option value="no"${SBS.fx === "no" ? " selected" : ""}>Without effects</option></select>`}
     </div>
     <div id="spresults">${levels.length ? levels.map(L => `<h2 class="sect">${L ? ordinal(L) + " level" : "Cantrips"} <span class="muted small">${list.filter(s => s.level === L).length}</span></h2>
       <div class="splib">${list.filter(s => s.level === L).map(sp => { const d = spellDamage(sp, 1), h = spellHeal(sp);
-        return `<a class="sprowlink${sp.hidden ? " hiddenrow" : ""}" href="${spellHref(sp)}">${spellShapeSvg(sp)}<span class="spn"><strong>${esc(sp.name)}</strong><span class="muted">${esc(spellLevelLine(sp))}${sp.conc ? " · concentration" : ""}</span></span>
+        return `<a class="sprowlink${sp.hidden ? " hiddenrow" : ""}" href="${spellHref(sp)}">${spellShapeSvg(sp)}<span class="spn"><strong>${esc(sp.name)}${!READONLY && spellFx(sp.id) ? ` <span class="spfxmark" title="Has effects on the tabletop">✨</span>` : ""}</strong><span class="muted">${esc(spellLevelLine(sp))}${sp.conc ? " · concentration" : ""}</span></span>
           <span class="spr">${esc(rangeShort(sp))}</span><span class="spd">${d ? `${esc(d)} ${esc(sp.dtype)}` : h ? `heals ${esc(h.replace(" + MOD", ""))}` : ""}</span>${sp.src === "srd" ? `<span class="srcpill">Source</span>` : `<span class="pill t-spell">Homebrew</span>`}</a>`; }).join("")}</div>`).join("") : `<div class="empty">No spells match.</div>`}</div>
   </section>`;
 }
@@ -17771,7 +17774,18 @@ function fxPlay(def, o) {
 function fxNorm(d) { d = d || {}; d.main = d.main || {}; const M = d.main; if (M.life == null) M.life = 1; if (M.speed == null) M.speed = 1; if (M.size == null) M.size = 0.2; d.shape = d.shape || { type: "point" }; d.emit = d.emit || { rate: 10 }; d.render = d.render || { sp: "glow", blend: "add" }; return d; }
 function fxStep(fx) { fx.t += FX_DT; const et = fx.t; fx.tn = fx.loop ? (et % fx.dur) / fx.dur : fxClamp(et / fx.dur, 0, 1);
   fx.ems.forEach(E => { if (!E.off) E.step(FX_DT, et); });
-  if ((!fx.loop || fx.stopped) && fx.t > (fx.stopped ? 0 : fx.dur + fx.delay) && fx.ems.every(E => !E.n)) fx.done = true; }
+  if (fx.stopped && fx.stopT == null) fx.stopT = fx.t;
+  if ((!fx.loop || fx.stopped) && fx.t > (fx.stopped ? 0 : fx.dur + fx.delay) && fx.ems.every(E => !E.n) && !(fx.def.ground && fx.stopped && fx.t - fx.stopT < FX_GROUND_FADE)) fx.done = true; }
+// A filled patch of ground under a lasting effect (burning ground, a cloud's footprint): a see-through circle of one
+// colour with a slightly stronger rim. def.ground = { r (squares), c (colour), a (opacity), rim (0..1) }. Fades in
+// at the start and out when the effect is ended.
+const FX_GROUND_FADE = 0.6;
+function fxGroundDraw(ctx, fx, view) { const G = fx.def.ground; if (!G || !G.r) return;
+  let a = (G.a == null ? 0.2 : G.a) * Math.min(1, fx.t / 0.4); if (fx.stopped) a *= Math.max(0, 1 - (fx.t - (fx.stopT || fx.t)) / FX_GROUND_FADE); if (a <= 0.003) return;
+  const p = view.ppu, x = (fx.x - (view.ox || 0)) * p, y = (fx.y - (view.oy || 0)) * p, r = G.r * (fx.k || 1) * p; if (r < 1) return;
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = a; ctx.fillStyle = G.c || "#b3261e"; ctx.beginPath(); ctx.arc(x, y, r, 0, FX_TAU); ctx.fill();
+  if (G.rim !== 0) { ctx.globalAlpha = Math.min(1, a * 2.6 * (G.rim == null ? 1 : G.rim)); ctx.strokeStyle = G.c || "#b3261e"; ctx.lineWidth = Math.max(1, p * 0.06); ctx.stroke(); }
+  ctx.globalAlpha = 1; }
 // Move an effect on by some seconds (fixed steps; a long gap is capped, which only matters for a looping effect).
 function fxAdvance(fx, secs) { let n = Math.min(Math.round(secs / FX_DT), 60 * 20); if (secs > 20 && fx.loop) fx.t += secs - 20; while (n-- > 0 && !fx.done) fxStep(fx); }
 const fxCount = fx => fx.ems.reduce((n, E) => n + E.n, 0);
@@ -17810,7 +17824,7 @@ function fxTinted(name, r, g, b) {
   c.drawImage(src, 0, 0); c.globalCompositeOperation = "source-in"; c.fillStyle = `rgb(${q(r) * 8.226 | 0},${q(g) * 8.226 | 0},${q(b) * 8.226 | 0})`; c.fillRect(0, 0, FX_SPN, FX_SPN); FX_TINT.set(key, cv); return cv;
 }
 // Draw an effect. view: { ox, oy (map position at the canvas's top-left), ppu (pixels per square), lift (how much height shows, default 0.8) }.
-function fxDraw(ctx, fx, view) { if (fx.hidden) return;
+function fxDraw(ctx, fx, view) { if (fx.hidden) return; if (fx.def.ground) fxGroundDraw(ctx, fx, view);
   const ppu = view.ppu, ox = view.ox || 0, oy = view.oy || 0, lift = view.lift == null ? 0.8 : view.lift, W = ctx.canvas.width, H = ctx.canvas.height, col = [0, 0, 0, 0];
   fx.ems.forEach(E => { if (E.off || !E.n) return; const d = E.d, Rn = d.render || {}, sp = Rn.sp || "glow", CL = d.col && d.col.on ? d.col.g : null, SZ = d.sizeL && d.sizeL.on ? d.sizeL : null;
     const stretch = Rn.stretch || 0, minPx = Rn.min == null ? 1 : Rn.min, rotates = Rn.rot !== false && (sp === "flake" || sp === "square" || sp === "star" || sp === "smoke" || sp === "wisp" || sp === "droplet" || sp === "streak");
@@ -17950,8 +17964,7 @@ const FX_PRESETS = [
   { id: "snow", name: "Snow", group: "Weather", dur: 1, loop: true, em: [
     { name: "Snow", main: { life: 7, speed: 0.3, size: fxR(0.07, 0.15), z0: fxR(4, 6), lift: fxR(-0.9, -0.6), land: "stop", rot: fxR(0, 360), spin: fxR(-60, 60), color: { c: "#ffffff", a: 0.9 }, max: 500 },
       emit: { rate: 70 }, shape: { type: "box", w: 14, h: 10, dir: "fwd", rot: 70 }, col: { on: true, g: [[0, "#ffffff", 0], [0.08, "#ffffff", 1], [0.85, "#ffffff", 1], [1, "#ffffff", 0]] }, noise: { on: true, str: 0.5, freq: 0.6, speed: 0.6 }, render: { sp: "flake", blend: "normal" } }] },
-  { id: "burning", name: "Burning ground (20 ft radius)", group: "Fire", dur: 1, loop: true, area: { shape: "sphere", size: 20 }, place: { at: "corner" }, em: [
-    { name: "Scorch", main: { life: 2.4, speed: 0, size: 8.4, color: { c: "#b3261e", a: 0.2 }, max: 4 }, emit: { rate: 1.4 }, shape: { type: "point" }, col: { on: true, g: FXG.fadein }, render: { sp: "soft", blend: "normal", fadeIn: 0.4 } },
+  { id: "burning", name: "Burning ground (20 ft radius)", group: "Fire", dur: 1, loop: true, area: { shape: "sphere", size: 20 }, place: { at: "corner" }, ground: { r: 4, c: "#e0301e", a: 0.25 }, em: [
     { name: "Embers", main: { life: fxR(1, 2), speed: 0, size: fxR(0.05, 0.09), lift: fxR(0.2, 0.7), gravity: -0.2, color: { c: "#ffffff" }, max: 60 },
       emit: { rate: 16 }, shape: { type: "circle", r: 3.8 }, col: { on: true, g: FXG.ember }, noise: { on: true, str: 0.4, freq: 1, speed: 1 }, render: { sp: "ember", blend: "add" } },
     { name: "Flames", main: { life: fxR(0.4, 0.8), speed: fxR(0, 0.15), size: fxR(0.3, 0.55), lift: fxR(0.5, 1.1), gravity: -0.6, color: { c: "#ffffff" }, max: 220 },
@@ -18021,8 +18034,7 @@ const FX_TPL = {
   line: (p, n) => ({ name: `${p.n} line (100 ft)`, dur: 0.7, loop: false, area: { shape: "line", size: 100, w: 5 }, place: { at: "corner" }, em: [
     { name: "Beam", main: { life: fxR(0.1, 0.25), speed: 0, size: fxR(0.3, 0.6), color: { c: "#ffffff" }, max: 900 }, emit: { bursts: [{ t: 0, n: 240, cycles: 5, every: 0.1 }] }, shape: Object.assign({ type: "line", len: 20, w: p.jag ? 0.15 : 0.7 }, p.jag ? { jag: 0.9, jagf: 0.5 } : {}), col: { on: true, g: p.g }, render: { sp: p.blend === "normal" ? p.sp : "glow", blend: p.blend || "add" } },
     { name: "Bits", main: { life: fxR(0.2, 0.5), speed: fxR(1, 3.5), size: fxR(0.05, 0.08), lift: fxR(0.3, 1.2), gravity: Math.max(2, p.grav), rot: fxR(0, 360), color: p.mcol || { c: "#ffffff" }, max: 220 }, emit: { bursts: [{ t: 0, n: 50, cycles: 4, every: 0.13 }] }, shape: Object.assign({ type: "line", len: 20, w: 0.5, dir: "random" }, p.jag ? { jag: 0.9, jagf: 0.5 } : {}), col: { on: true, g: p.m }, render: { sp: p.mote, blend: p.mblend || "add", stretch: p.mote === "spark" ? 0.05 : 0 } }] }),
-  zone: (p, n) => ({ name: `${p.n} zone (20 ft radius)`, dur: 1, loop: true, area: { shape: "sphere", size: 20 }, place: { at: "corner" }, em: [
-    { name: "Ground", main: { life: 2.4, speed: 0, size: 8.4, color: { c: p.disc, a: 0.18 }, max: 4 }, emit: { rate: 1.4 }, shape: { type: "point" }, col: { on: true, g: FXG.fadein }, render: { sp: "soft", blend: "normal", fadeIn: 0.4 } },
+  zone: (p, n) => ({ name: `${p.n} zone (20 ft radius)`, dur: 1, loop: true, area: { shape: "sphere", size: 20 }, place: { at: "corner" }, ground: { r: 4, c: p.disc, a: 0.2 }, em: [
     p.smoke ? { name: "Cloud", main: { life: fxR(3, 5), speed: fxR(0.1, 0.3), size: fxR(1.3, 2.2), lift: fxR(0.05, 0.2), rot: fxR(0, 360), spin: fxR(-15, 15), color: { c: "#ffffff" }, max: 110 }, emit: { rate: 22 }, shape: { type: "circle", r: 3.4 }, col: { on: true, g: p.g }, sizeL: { on: true, v: fxC([[0, 0.7], [1, 1.3]]) }, noise: { on: true, str: 0.3, freq: 0.4, speed: 0.4 }, render: { sp: "smoke", blend: "normal" } }
       : { name: "Edge", main: { life: fxR(0.5, 1), speed: fxR(0, 0.15), size: fxR(0.25, 0.45), lift: fxR(0.3, 0.8), gravity: p.grav * 0.5, rot: fxR(0, 360), color: { c: "#ffffff" }, max: 200 }, emit: { rate: 110 }, shape: { type: "ring", r: 4, thick: 0.08 }, col: { on: true, g: p.g }, sizeL: { on: true, v: fxC([[0, 0.6], [0.3, 1], [1, 0.3]]) }, noise: { on: true, str: 0.5, freq: 1.2, speed: 1.4 }, render: { sp: p.sp, blend: p.blend || "add" } },
     { name: "Motes", main: { life: fxR(1, 2), speed: 0, size: fxR(0.05, 0.09), lift: fxR(0.2, 0.6), gravity: -0.1, rot: fxR(0, 360), color: p.mcol || { c: "#ffffff" }, max: 60 }, emit: { rate: 14 }, shape: { type: "circle", r: 3.8 }, col: { on: true, g: p.m }, render: { sp: p.mote, blend: p.mblend || "add" } }] }),
@@ -18167,6 +18179,9 @@ function fxFormHtml() {
       <label class="fxf chk"><input type="checkbox" data-fx="@place.fit"${P.fit ? " checked" : ""}><span>Grows with the token's size</span></label>
       ${sel("@area.shape", (D.area && D.area.shape) || "none", FX_AREAS, "Area (for placing)")}${D.area && D.area.shape && D.area.shape !== "none" ? num("@area.size", D.area.size, { l: D.area.shape === "sphere" ? "Radius" : D.area.shape === "cube" ? "Side" : "Length", u: "ft, as made", min: 5, step: 5 }) + (D.area.shape === "line" ? num("@area.w", D.area.w || 5, { l: "Width", u: "ft", min: 5, step: 5 }) : "") : ""}
       <p class="muted small fxhint">With an area, the tabletop lets you drag a cone or line out to any length, and throw a sphere or cube to where it lands at any size: the effect scales to fit. The dashed outline in the preview is the area as made.</p></div>`)(fxPlaceOf(D))}
+    ${(G => `<div class="fxvary"><span class="fxlab">Ground <small class="muted">a see-through filled circle under it, for an effect that lasts (burning ground)</small></span>
+      <label class="fxf chk"><input type="checkbox" data-fx="@groundon"${G ? " checked" : ""}><span>Filled circle</span></label>
+      ${G ? `${num("@groundft", Math.round((G.r || 0) * 5 * 10) / 10, { l: "Radius", u: "ft", min: 1, step: 5 })}<label class="fxf"><span>Colour</span><span class="fxcolrow"><input type="color" data-fx="@ground.c" value="${esc(G.c || "#b3261e")}">${fxAlphaHtml("@ground.a", G.a == null ? 0.2 : G.a)}</span></label>` : ""}</div>`)(D.ground)}
     <div class="fxtabs" role="tablist">${D.em.map((e, i) => `<button type="button" role="tab" class="fxtab${i === FXE.sel ? " on" : ""}${e.off ? " off" : ""}" data-act="fxemsel" data-v="${i}">${esc(e.name || `Emitter ${i + 1}`)}</button>`).join("")}<button type="button" class="fxtab add" data-act="fxemadd" title="Add an emitter">＋</button></div>
     <div class="fxemtools"><label class="fxf grow"><span>Emitter name</span><input type="text" data-fx="name" value="${esc(E.name || "")}" maxlength="40"></label>
       <button class="btn ghost small" data-act="fxemoff" title="Hide or show it">${E.off ? "Show" : "Hide"}</button><button class="btn ghost small" data-act="fxemmove" data-v="-1" title="Draw it earlier (underneath)"${FXE.sel ? "" : " disabled"}>▲</button><button class="btn ghost small" data-act="fxemmove" data-v="1" title="Draw it later (on top)"${FXE.sel < D.em.length - 1 ? "" : " disabled"}>▼</button>
@@ -18288,6 +18303,8 @@ document.addEventListener("input", ev => { const t = ev.target; if (!t.closest |
     if (p === "main.color.m") { const C = fxGet("main.color") || {}; fxSet("main.color", v === "g" ? { m: "g", g: C.g || [[0, C.c || "#ffffff", 1], [1, C.c2 || "#ffffff", 1]] } : v === "r" ? { m: "r", c: C.c || "#ffffff", c2: C.c2 || "#ffd27a", a: C.a, a2: C.a2 } : { c: C.c || "#ffffff", a: C.a }); fxChanged(true); return; }
     if (p === "shape.type") { fxSet(p, v); fxChanged(true); return; }
     if (/^subs\.\d+\.e$/.test(p)) v = v === "" ? undefined : Number(v);
+    if (p === "@groundon") { if (v) { const ar = fxAreaOf(FXE.def); FXE.def.ground = { r: ar && ar.shape === "sphere" ? ar.size / 5 : ar && ar.shape === "cube" ? ar.size / 10 : 2, c: "#b3261e", a: 0.2 }; } else delete FXE.def.ground; fxChanged(true); return; }
+    if (p === "@groundft") { if (FXE.def.ground && v > 0) FXE.def.ground.r = v / 5; fxChanged(false); return; }
     if (p === "@area.shape") { if (v === "none") { delete FXE.def.area; fxChanged(true); return; } FXE.def.area = Object.assign({ size: v === "sphere" ? 20 : v === "cube" ? 10 : v === "line" ? 60 : 30 }, FXE.def.area || {}, { shape: v }); fxChanged(true); return; }
     fxSet(p, v); if (p === "@place.at") FXE.pos = fxSnap(FXE.pos.x, FXE.pos.y, v); fxChanged(p === "@loop"); // (never redraw the form while typing in it: that would close a phone's keyboard)
     if (p === "name") { const tab = document.querySelector(".fxtab.on"); if (tab) tab.textContent = v || `Emitter ${FXE.sel + 1}`; }
@@ -18590,7 +18607,8 @@ document.addEventListener("click", ev => { const b = ev.target.closest && ev.tar
 // updates the copies. A condition in the conditions library can have one too (fx: { src, d }): any token with the
 // condition plays it.
 const FX_PHASES = [["i", "Instant", "plays once when it's cast"], ["l", "Lingering", "stays until you end it"], ["f", "Final", "plays when the lingering one ends"]];
-function spellFx(key) { const m = S.spellFx && S.spellFx.map && S.spellFx.map[key]; if (m) return Object.keys(m).length ? m : null;
+function spellFx(key) { const m = S.spellFx && S.spellFx.map && S.spellFx.map[key];
+  if (m) { if (!Object.keys(m).length) return null; const o = {}; Object.entries(m).forEach(([k, v]) => { const live = v && /^p:/.test(v.src) && vPfxDef(v.src); o[k] = live ? Object.assign({}, v, { d: live }) : v; }); return o; } // (a preset: as it is now)
   const def = (typeof FX_SPELL_DEFAULTS !== "undefined" && FX_SPELL_DEFAULTS[key]) || spellAutoFx(key); if (!def) return null; const out = {}; Object.entries(def).forEach(([k, id]) => { const d = vPfxDef("p:" + id); if (d) out[k] = { src: "p:" + id, d }; }); return Object.keys(out).length ? out : null; }
 // Combat spells with an area (Fireball, Lightning Bolt…) get simple effects from their rules: their damage type (or healing, or school) and their area.
 //  - a cone or line: that, in the damage's colours; a sphere, cube or cylinder: a burst, and a lingering zone if it lasts;
@@ -18612,14 +18630,37 @@ function fxOptionsHtml(cur) { const all = vPfxAll(), au = cur && /^p:auto-/.test
   <optgroup label="Presets">${all.filter(x => x.pre).map(x => `<option value="${esc(x.src)}"${x.src === cur ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>`; }
 // On a spell's card (GM only): its three effects.
 function spellFxHtml(sp) {
-  if (READONLY || !sp || !sp.id) return ""; const m = spellFx(sp.id) || {};
-  return `<div class="spfx"><h3 class="sect">Effects on the tabletop</h3><div class="spfxrow">${FX_PHASES.map(([k, l, h]) => `<label class="fxf"><span>${l} <small class="muted">${h}</small></span><select data-spfx="${k}" data-sp="${esc(sp.id)}">${fxOptionsHtml(m[k] && m[k].src)}</select></label>`).join("")}</div>
+  if (READONLY || !sp || !sp.id) return ""; const m = spellFx(sp.id) || {}; setTimeout(spellFxMount, 0);
+  return `<div class="spfx"><h3 class="sect">Effects on the tabletop</h3><canvas class="spfxprev" data-spfxprev="${esc(sp.id)}"${m.i || m.l || m.f ? "" : " hidden"} aria-label="The spell's effects playing, one after another"></canvas><div class="spfxrow">${FX_PHASES.map(([k, l, h]) => `<label class="fxf"><span>${l} <small class="muted">${h}</small></span><select data-spfx="${k}" data-sp="${esc(sp.id)}">${fxOptionsHtml(m[k] && m[k].src)}</select></label>`).join("")}</div>
     <p class="muted small">Cast it from a token's panel on the tabletop, a character's spell list, or the Particles panel's Spells.${sp.aoe ? ` Its ${sp.aoe.size} ft ${sp.aoe.shape} sizes the effects.` : ""} Make effects in <a href="#gen/effects">Generator → Effects</a>.</p></div>`;
 }
 async function spellFxSave(key, phase, src) { const map = JSON.parse(JSON.stringify((S.spellFx && S.spellFx.map) || {})), m = map[key] || JSON.parse(JSON.stringify(spellFx(key) || {}));
   if (src) { const d = vPfxDef(src); if (!d) return; m[phase] = { src, d: vPfxClean(d) }; } else delete m[phase];
   if (Object.keys(m).length || (typeof FX_SPELL_DEFAULTS !== "undefined" && FX_SPELL_DEFAULTS[key])) map[key] = m; else delete map[key]; S.spellFx = { map }; await safeWrite(() => S.db.doc("settings/spellfx").set({ map })); }
-document.addEventListener("change", ev => { const t = ev.target; if (t.dataset && t.dataset.spfx) { spellFxSave(t.dataset.sp, t.dataset.spfx, t.value).then(() => toast("Saved.")); } });
+document.addEventListener("change", ev => { const t = ev.target; if (t.dataset && t.dataset.spfx) { spellFxSave(t.dataset.sp, t.dataset.spfx, t.value).then(() => { toast("Saved."); spellFxMount(true); }); } });
+// A little picture on the spell's card, playing the whole thing over and over: the instant effect, then the lingering
+// one for a moment, then the final one. Sized to the spell's area (a one-target spell plays on a token).
+const SPFXP = new Map(); // canvas -> its player
+function spellFxMount(again) { document.querySelectorAll("canvas[data-spfxprev]").forEach(cv => { const id = cv.dataset.spfxprev, m = spellFx(id) || {};
+  cv.hidden = !(m.i || m.l || m.f); let P = SPFXP.get(cv); if (P && !again) return; if (P) { clearTimeout(P.timer); FXV.delete(P.view); } if (cv.hidden) { SPFXP.delete(cv); return; }
+  const sp = (FX_SPIDX && FX_SPIDX.get(id)) || allSpells().find(x => x.id === id), ar = sp && sp.aoe && sp.aoe.shape ? sp.aoe : null;
+  const shape = ar ? (ar.shape === "cylinder" ? "sphere" : ar.shape) : null, len = ar ? (shape === "cube" ? ar.size / 2 : ar.size) / 5 : 0, w = cv.clientWidth || 320, h = cv.clientHeight || 180;
+  // Where it comes from and lands: a cone or line starts at the left, facing right; anything else in the middle.
+  const reach = shape === "cone" || shape === "line", T = { x: -0.5, y: -0.5, n: 1 };
+  const ppu = !ar ? Math.min(w, h) / 3.2 : reach ? Math.min((w - 24) / (len + 1.2), h / (shape === "line" ? 4 : len * 1.1 + 1)) : Math.min(w, h) / (len * 2 + 1.4);
+  const view = fxView(cv, { ppu, cx: reach ? len / 2 : 0, cy: 0, always: true, bg: (ctx, vw) => { fxBg(ctx, vw, "grass");
+      if (ar) fxAreaDraw(ctx, vw, reach ? 0 : 0, 0, 0, shape, ar.size, ar.w || 5, { stroke: "rgba(255,220,140,.5)", fill: "rgba(255,200,110,.05)" });
+      if (!ar || reach) fxTokDraw(ctx, vw, reach ? { x: -1, y: -0.5, n: 1 } : T); } });
+  P = { view, timer: 0 }; SPFXP.set(cv, P);
+  const at = { x: 0, y: 0 }, sc = d => ar ? vPfxScaleFor(d, { shape: ar.shape === "cylinder" ? "sphere" : ar.shape, size: ar.size }) : (fxPlaceOf(d).fit ? 1 : 1);
+  const play = (d, o) => { const fx = fxPlay(d, Object.assign({ x: at.x, y: at.y, dir: 0, scale: sc(d) }, o || {})); view.fx.push(fx); fxKick(); return fx; };
+  const later = (ms, f) => { P.timer = setTimeout(() => { if (!cv.isConnected) { FXV.delete(view); SPFXP.delete(cv); return; } f(); }, ms); };
+  const run = () => { view.fx = []; let t = 0;
+    if (m.i) { play(m.i.d); t = Math.min(2.2, fxLength(m.i.d) * (m.l ? 0.45 : 1)); }
+    later(t * 1000, () => { let lf = null; if (m.l) lf = play(m.l.d);
+      later((m.l ? 1300 : 0), () => { if (lf) lf.stopped = true; let t2 = 0; if (m.f) { play(m.f.d); t2 = Math.min(2.5, fxLength(m.f.d)); }
+        later((t2 + 1) * 1000, run); }); }); };
+  run(); }); }
 // An effect changed: refresh the copies spells and conditions keep of it.
 async function fxSyncCopies(id, d) { const src = "m:" + id, c = vPfxClean(d);
   const map = (S.spellFx && S.spellFx.map) || {}; let ch = false; const nm = JSON.parse(JSON.stringify(map));
@@ -23023,6 +23064,7 @@ document.addEventListener("change", ev => {
   if (t.id === "spcls") { SBS.cls = t.value; render(); return; }
   if (t.id === "spsrc") { SBS.src = t.value; render(); return; }
   if (t.id === "spcombat") { SBS.combat = t.checked; render(); return; }
+  if (t.id === "spfxf") { SBS.fx = t.value; render(); return; }
   if (t.id === "payunit") { INV.pay.unit = t.value; payRefresh(); return; }
   if (t.classList && t.classList.contains("atk-kind")) {
     const atkEl = t.closest(".atk"), reach = atkEl.querySelector(".atk-reach");

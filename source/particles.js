@@ -137,7 +137,18 @@ function fxPlay(def, o) {
 function fxNorm(d) { d = d || {}; d.main = d.main || {}; const M = d.main; if (M.life == null) M.life = 1; if (M.speed == null) M.speed = 1; if (M.size == null) M.size = 0.2; d.shape = d.shape || { type: "point" }; d.emit = d.emit || { rate: 10 }; d.render = d.render || { sp: "glow", blend: "add" }; return d; }
 function fxStep(fx) { fx.t += FX_DT; const et = fx.t; fx.tn = fx.loop ? (et % fx.dur) / fx.dur : fxClamp(et / fx.dur, 0, 1);
   fx.ems.forEach(E => { if (!E.off) E.step(FX_DT, et); });
-  if ((!fx.loop || fx.stopped) && fx.t > (fx.stopped ? 0 : fx.dur + fx.delay) && fx.ems.every(E => !E.n)) fx.done = true; }
+  if (fx.stopped && fx.stopT == null) fx.stopT = fx.t;
+  if ((!fx.loop || fx.stopped) && fx.t > (fx.stopped ? 0 : fx.dur + fx.delay) && fx.ems.every(E => !E.n) && !(fx.def.ground && fx.stopped && fx.t - fx.stopT < FX_GROUND_FADE)) fx.done = true; }
+// A filled patch of ground under a lasting effect (burning ground, a cloud's footprint): a see-through circle of one
+// colour with a slightly stronger rim. def.ground = { r (squares), c (colour), a (opacity), rim (0..1) }. Fades in
+// at the start and out when the effect is ended.
+const FX_GROUND_FADE = 0.6;
+function fxGroundDraw(ctx, fx, view) { const G = fx.def.ground; if (!G || !G.r) return;
+  let a = (G.a == null ? 0.2 : G.a) * Math.min(1, fx.t / 0.4); if (fx.stopped) a *= Math.max(0, 1 - (fx.t - (fx.stopT || fx.t)) / FX_GROUND_FADE); if (a <= 0.003) return;
+  const p = view.ppu, x = (fx.x - (view.ox || 0)) * p, y = (fx.y - (view.oy || 0)) * p, r = G.r * (fx.k || 1) * p; if (r < 1) return;
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = a; ctx.fillStyle = G.c || "#b3261e"; ctx.beginPath(); ctx.arc(x, y, r, 0, FX_TAU); ctx.fill();
+  if (G.rim !== 0) { ctx.globalAlpha = Math.min(1, a * 2.6 * (G.rim == null ? 1 : G.rim)); ctx.strokeStyle = G.c || "#b3261e"; ctx.lineWidth = Math.max(1, p * 0.06); ctx.stroke(); }
+  ctx.globalAlpha = 1; }
 // Move an effect on by some seconds (fixed steps; a long gap is capped, which only matters for a looping effect).
 function fxAdvance(fx, secs) { let n = Math.min(Math.round(secs / FX_DT), 60 * 20); if (secs > 20 && fx.loop) fx.t += secs - 20; while (n-- > 0 && !fx.done) fxStep(fx); }
 const fxCount = fx => fx.ems.reduce((n, E) => n + E.n, 0);
@@ -176,7 +187,7 @@ function fxTinted(name, r, g, b) {
   c.drawImage(src, 0, 0); c.globalCompositeOperation = "source-in"; c.fillStyle = `rgb(${q(r) * 8.226 | 0},${q(g) * 8.226 | 0},${q(b) * 8.226 | 0})`; c.fillRect(0, 0, FX_SPN, FX_SPN); FX_TINT.set(key, cv); return cv;
 }
 // Draw an effect. view: { ox, oy (map position at the canvas's top-left), ppu (pixels per square), lift (how much height shows, default 0.8) }.
-function fxDraw(ctx, fx, view) { if (fx.hidden) return;
+function fxDraw(ctx, fx, view) { if (fx.hidden) return; if (fx.def.ground) fxGroundDraw(ctx, fx, view);
   const ppu = view.ppu, ox = view.ox || 0, oy = view.oy || 0, lift = view.lift == null ? 0.8 : view.lift, W = ctx.canvas.width, H = ctx.canvas.height, col = [0, 0, 0, 0];
   fx.ems.forEach(E => { if (E.off || !E.n) return; const d = E.d, Rn = d.render || {}, sp = Rn.sp || "glow", CL = d.col && d.col.on ? d.col.g : null, SZ = d.sizeL && d.sizeL.on ? d.sizeL : null;
     const stretch = Rn.stretch || 0, minPx = Rn.min == null ? 1 : Rn.min, rotates = Rn.rot !== false && (sp === "flake" || sp === "square" || sp === "star" || sp === "smoke" || sp === "wisp" || sp === "droplet" || sp === "streak");

@@ -131,6 +131,9 @@ function fxFormHtml() {
       <label class="fxf chk"><input type="checkbox" data-fx="@place.fit"${P.fit ? " checked" : ""}><span>Grows with the token's size</span></label>
       ${sel("@area.shape", (D.area && D.area.shape) || "none", FX_AREAS, "Area (for placing)")}${D.area && D.area.shape && D.area.shape !== "none" ? num("@area.size", D.area.size, { l: D.area.shape === "sphere" ? "Radius" : D.area.shape === "cube" ? "Side" : "Length", u: "ft, as made", min: 5, step: 5 }) + (D.area.shape === "line" ? num("@area.w", D.area.w || 5, { l: "Width", u: "ft", min: 5, step: 5 }) : "") : ""}
       <p class="muted small fxhint">With an area, the tabletop lets you drag a cone or line out to any length, and throw a sphere or cube to where it lands at any size: the effect scales to fit. The dashed outline in the preview is the area as made.</p></div>`)(fxPlaceOf(D))}
+    ${(G => `<div class="fxvary"><span class="fxlab">Ground <small class="muted">a see-through filled circle under it, for an effect that lasts (burning ground)</small></span>
+      <label class="fxf chk"><input type="checkbox" data-fx="@groundon"${G ? " checked" : ""}><span>Filled circle</span></label>
+      ${G ? `${num("@groundft", Math.round((G.r || 0) * 5 * 10) / 10, { l: "Radius", u: "ft", min: 1, step: 5 })}<label class="fxf"><span>Colour</span><span class="fxcolrow"><input type="color" data-fx="@ground.c" value="${esc(G.c || "#b3261e")}">${fxAlphaHtml("@ground.a", G.a == null ? 0.2 : G.a)}</span></label>` : ""}</div>`)(D.ground)}
     <div class="fxtabs" role="tablist">${D.em.map((e, i) => `<button type="button" role="tab" class="fxtab${i === FXE.sel ? " on" : ""}${e.off ? " off" : ""}" data-act="fxemsel" data-v="${i}">${esc(e.name || `Emitter ${i + 1}`)}</button>`).join("")}<button type="button" class="fxtab add" data-act="fxemadd" title="Add an emitter">＋</button></div>
     <div class="fxemtools"><label class="fxf grow"><span>Emitter name</span><input type="text" data-fx="name" value="${esc(E.name || "")}" maxlength="40"></label>
       <button class="btn ghost small" data-act="fxemoff" title="Hide or show it">${E.off ? "Show" : "Hide"}</button><button class="btn ghost small" data-act="fxemmove" data-v="-1" title="Draw it earlier (underneath)"${FXE.sel ? "" : " disabled"}>▲</button><button class="btn ghost small" data-act="fxemmove" data-v="1" title="Draw it later (on top)"${FXE.sel < D.em.length - 1 ? "" : " disabled"}>▼</button>
@@ -252,6 +255,8 @@ document.addEventListener("input", ev => { const t = ev.target; if (!t.closest |
     if (p === "main.color.m") { const C = fxGet("main.color") || {}; fxSet("main.color", v === "g" ? { m: "g", g: C.g || [[0, C.c || "#ffffff", 1], [1, C.c2 || "#ffffff", 1]] } : v === "r" ? { m: "r", c: C.c || "#ffffff", c2: C.c2 || "#ffd27a", a: C.a, a2: C.a2 } : { c: C.c || "#ffffff", a: C.a }); fxChanged(true); return; }
     if (p === "shape.type") { fxSet(p, v); fxChanged(true); return; }
     if (/^subs\.\d+\.e$/.test(p)) v = v === "" ? undefined : Number(v);
+    if (p === "@groundon") { if (v) { const ar = fxAreaOf(FXE.def); FXE.def.ground = { r: ar && ar.shape === "sphere" ? ar.size / 5 : ar && ar.shape === "cube" ? ar.size / 10 : 2, c: "#b3261e", a: 0.2 }; } else delete FXE.def.ground; fxChanged(true); return; }
+    if (p === "@groundft") { if (FXE.def.ground && v > 0) FXE.def.ground.r = v / 5; fxChanged(false); return; }
     if (p === "@area.shape") { if (v === "none") { delete FXE.def.area; fxChanged(true); return; } FXE.def.area = Object.assign({ size: v === "sphere" ? 20 : v === "cube" ? 10 : v === "line" ? 60 : 30 }, FXE.def.area || {}, { shape: v }); fxChanged(true); return; }
     fxSet(p, v); if (p === "@place.at") FXE.pos = fxSnap(FXE.pos.x, FXE.pos.y, v); fxChanged(p === "@loop"); // (never redraw the form while typing in it: that would close a phone's keyboard)
     if (p === "name") { const tab = document.querySelector(".fxtab.on"); if (tab) tab.textContent = v || `Emitter ${FXE.sel + 1}`; }
@@ -554,7 +559,8 @@ document.addEventListener("click", ev => { const b = ev.target.closest && ev.tar
 // updates the copies. A condition in the conditions library can have one too (fx: { src, d }): any token with the
 // condition plays it.
 const FX_PHASES = [["i", "Instant", "plays once when it's cast"], ["l", "Lingering", "stays until you end it"], ["f", "Final", "plays when the lingering one ends"]];
-function spellFx(key) { const m = S.spellFx && S.spellFx.map && S.spellFx.map[key]; if (m) return Object.keys(m).length ? m : null;
+function spellFx(key) { const m = S.spellFx && S.spellFx.map && S.spellFx.map[key];
+  if (m) { if (!Object.keys(m).length) return null; const o = {}; Object.entries(m).forEach(([k, v]) => { const live = v && /^p:/.test(v.src) && vPfxDef(v.src); o[k] = live ? Object.assign({}, v, { d: live }) : v; }); return o; } // (a preset: as it is now)
   const def = (typeof FX_SPELL_DEFAULTS !== "undefined" && FX_SPELL_DEFAULTS[key]) || spellAutoFx(key); if (!def) return null; const out = {}; Object.entries(def).forEach(([k, id]) => { const d = vPfxDef("p:" + id); if (d) out[k] = { src: "p:" + id, d }; }); return Object.keys(out).length ? out : null; }
 // Combat spells with an area (Fireball, Lightning Bolt…) get simple effects from their rules: their damage type (or healing, or school) and their area.
 //  - a cone or line: that, in the damage's colours; a sphere, cube or cylinder: a burst, and a lingering zone if it lasts;
@@ -576,14 +582,37 @@ function fxOptionsHtml(cur) { const all = vPfxAll(), au = cur && /^p:auto-/.test
   <optgroup label="Presets">${all.filter(x => x.pre).map(x => `<option value="${esc(x.src)}"${x.src === cur ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>`; }
 // On a spell's card (GM only): its three effects.
 function spellFxHtml(sp) {
-  if (READONLY || !sp || !sp.id) return ""; const m = spellFx(sp.id) || {};
-  return `<div class="spfx"><h3 class="sect">Effects on the tabletop</h3><div class="spfxrow">${FX_PHASES.map(([k, l, h]) => `<label class="fxf"><span>${l} <small class="muted">${h}</small></span><select data-spfx="${k}" data-sp="${esc(sp.id)}">${fxOptionsHtml(m[k] && m[k].src)}</select></label>`).join("")}</div>
+  if (READONLY || !sp || !sp.id) return ""; const m = spellFx(sp.id) || {}; setTimeout(spellFxMount, 0);
+  return `<div class="spfx"><h3 class="sect">Effects on the tabletop</h3><canvas class="spfxprev" data-spfxprev="${esc(sp.id)}"${m.i || m.l || m.f ? "" : " hidden"} aria-label="The spell's effects playing, one after another"></canvas><div class="spfxrow">${FX_PHASES.map(([k, l, h]) => `<label class="fxf"><span>${l} <small class="muted">${h}</small></span><select data-spfx="${k}" data-sp="${esc(sp.id)}">${fxOptionsHtml(m[k] && m[k].src)}</select></label>`).join("")}</div>
     <p class="muted small">Cast it from a token's panel on the tabletop, a character's spell list, or the Particles panel's Spells.${sp.aoe ? ` Its ${sp.aoe.size} ft ${sp.aoe.shape} sizes the effects.` : ""} Make effects in <a href="#gen/effects">Generator → Effects</a>.</p></div>`;
 }
 async function spellFxSave(key, phase, src) { const map = JSON.parse(JSON.stringify((S.spellFx && S.spellFx.map) || {})), m = map[key] || JSON.parse(JSON.stringify(spellFx(key) || {}));
   if (src) { const d = vPfxDef(src); if (!d) return; m[phase] = { src, d: vPfxClean(d) }; } else delete m[phase];
   if (Object.keys(m).length || (typeof FX_SPELL_DEFAULTS !== "undefined" && FX_SPELL_DEFAULTS[key])) map[key] = m; else delete map[key]; S.spellFx = { map }; await safeWrite(() => S.db.doc("settings/spellfx").set({ map })); }
-document.addEventListener("change", ev => { const t = ev.target; if (t.dataset && t.dataset.spfx) { spellFxSave(t.dataset.sp, t.dataset.spfx, t.value).then(() => toast("Saved.")); } });
+document.addEventListener("change", ev => { const t = ev.target; if (t.dataset && t.dataset.spfx) { spellFxSave(t.dataset.sp, t.dataset.spfx, t.value).then(() => { toast("Saved."); spellFxMount(true); }); } });
+// A little picture on the spell's card, playing the whole thing over and over: the instant effect, then the lingering
+// one for a moment, then the final one. Sized to the spell's area (a one-target spell plays on a token).
+const SPFXP = new Map(); // canvas -> its player
+function spellFxMount(again) { document.querySelectorAll("canvas[data-spfxprev]").forEach(cv => { const id = cv.dataset.spfxprev, m = spellFx(id) || {};
+  cv.hidden = !(m.i || m.l || m.f); let P = SPFXP.get(cv); if (P && !again) return; if (P) { clearTimeout(P.timer); FXV.delete(P.view); } if (cv.hidden) { SPFXP.delete(cv); return; }
+  const sp = (FX_SPIDX && FX_SPIDX.get(id)) || allSpells().find(x => x.id === id), ar = sp && sp.aoe && sp.aoe.shape ? sp.aoe : null;
+  const shape = ar ? (ar.shape === "cylinder" ? "sphere" : ar.shape) : null, len = ar ? (shape === "cube" ? ar.size / 2 : ar.size) / 5 : 0, w = cv.clientWidth || 320, h = cv.clientHeight || 180;
+  // Where it comes from and lands: a cone or line starts at the left, facing right; anything else in the middle.
+  const reach = shape === "cone" || shape === "line", T = { x: -0.5, y: -0.5, n: 1 };
+  const ppu = !ar ? Math.min(w, h) / 3.2 : reach ? Math.min((w - 24) / (len + 1.2), h / (shape === "line" ? 4 : len * 1.1 + 1)) : Math.min(w, h) / (len * 2 + 1.4);
+  const view = fxView(cv, { ppu, cx: reach ? len / 2 : 0, cy: 0, always: true, bg: (ctx, vw) => { fxBg(ctx, vw, "grass");
+      if (ar) fxAreaDraw(ctx, vw, reach ? 0 : 0, 0, 0, shape, ar.size, ar.w || 5, { stroke: "rgba(255,220,140,.5)", fill: "rgba(255,200,110,.05)" });
+      if (!ar || reach) fxTokDraw(ctx, vw, reach ? { x: -1, y: -0.5, n: 1 } : T); } });
+  P = { view, timer: 0 }; SPFXP.set(cv, P);
+  const at = { x: 0, y: 0 }, sc = d => ar ? vPfxScaleFor(d, { shape: ar.shape === "cylinder" ? "sphere" : ar.shape, size: ar.size }) : (fxPlaceOf(d).fit ? 1 : 1);
+  const play = (d, o) => { const fx = fxPlay(d, Object.assign({ x: at.x, y: at.y, dir: 0, scale: sc(d) }, o || {})); view.fx.push(fx); fxKick(); return fx; };
+  const later = (ms, f) => { P.timer = setTimeout(() => { if (!cv.isConnected) { FXV.delete(view); SPFXP.delete(cv); return; } f(); }, ms); };
+  const run = () => { view.fx = []; let t = 0;
+    if (m.i) { play(m.i.d); t = Math.min(2.2, fxLength(m.i.d) * (m.l ? 0.45 : 1)); }
+    later(t * 1000, () => { let lf = null; if (m.l) lf = play(m.l.d);
+      later((m.l ? 1300 : 0), () => { if (lf) lf.stopped = true; let t2 = 0; if (m.f) { play(m.f.d); t2 = Math.min(2.5, fxLength(m.f.d)); }
+        later((t2 + 1) * 1000, run); }); }); };
+  run(); }); }
 // An effect changed: refresh the copies spells and conditions keep of it.
 async function fxSyncCopies(id, d) { const src = "m:" + id, c = vPfxClean(d);
   const map = (S.spellFx && S.spellFx.map) || {}; let ch = false; const nm = JSON.parse(JSON.stringify(map));
