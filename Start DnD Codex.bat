@@ -12,6 +12,7 @@ if errorlevel 1 (
   pause
   exit /b
 )
+if exist codex-update.js node codex-update.js
 node server.js
 echo.
 echo   The codex has stopped.

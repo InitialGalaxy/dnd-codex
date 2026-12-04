@@ -26,7 +26,7 @@ window stops the codex.
 
 ## Updating
 
-Double-click **Update Codex**. It downloads the newest version from GitHub and replaces the program files.
+The codex updates itself: each time it starts, it checks GitHub and installs a newer version first. While it runs it checks every few hours, and tells you if an update is out (close it and open it again to get it). You can still double-click **Update Codex** (with the codex closed) to update by hand; it also updates the Start files. It downloads the newest version from GitHub and replaces the program files.
 Close the codex first. Your library, pictures, backups and passwords are never touched.
 
 ## Players on your home Wi-Fi
@@ -85,6 +85,7 @@ to make the key. The key stays in `codex-config.json` and only ever goes to GitH
 | `server.js` | The small program that runs the codex on your computer, shares it with players' devices, keeps your library saved, makes the daily backups and syncs with GitHub. |
 | `DnD Codex.vbs` | What the taskbar shortcut runs: starts `server.js` with no black window and opens the codex in its own window. |
 | `DnD Codex.ico` | The shortcut's icon. |
+| `codex-update.js` | Checks GitHub for a newer version each time the codex starts and installs it first (skipped when offline, or when a file called `no-auto-update.txt` is in the folder). |
 | `Make taskbar shortcut.bat` | Makes the DnD Codex shortcut on your desktop and in the Start menu, ready to pin. |
 | `Start DnD Codex.bat` | Starts the codex with a black window that shows the links for players. Close it to stop. |
 | `Start DnD Codex (home Wi-Fi only).bat` | The same, without the from-anywhere internet link. |

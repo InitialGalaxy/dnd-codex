@@ -241,6 +241,7 @@ function srvListen() {
     lfNotify(m.path || null);
   };
   es.addEventListener("reload", () => srvLoadAll().then(lfNotify).catch(() => {}));
+  es.addEventListener("update", ev => { try { if (SRV.info) SRV.info.update = JSON.parse(ev.data); srvUpdateNote(); } catch (e) {} });
   es.addEventListener("github", ev => { try { if (SRV.info) SRV.info.github = JSON.parse(ev.data); srvGhRefresh(); } catch (e) {} });
   es.onerror = () => { dropped = true; SRV.online = false; lfStatus("Reconnecting to the codex computer…", true); };
   es.onopen = () => { SRV.online = true; if (dropped) { dropped = false; srvLoadAll().then(() => { lfNotify(); lfStatus("Saved"); srvFlush(); }).catch(() => {}); } };
@@ -272,7 +273,7 @@ function srvStart() {
   if (PLAYER) document.body.classList.add("readonly", "player");
   const sv = document.getElementById("savestate");
   if (sv && !window.__CODEX_HOST && !document.querySelector(".rolebtn")) sv.insertAdjacentHTML("afterend", `<button type="button" class="rolebtn" data-act="srvrole" title="Sign out and choose again"><span class="rbfull">${PLAYER ? "Player" : "GM"} · switch</span><span class="rbshort">Switch</span></button>`);
-  connectDb(lfDb); srvListen(); lfStatus("Saved"); render();
+  connectDb(lfDb); srvListen(); lfStatus("Saved"); render(); setTimeout(srvUpdateNote, 1500);
 }
 async function srvImport(file) {
   let text; try { text = await file.text(); const d = JSON.parse(text); if (!d || d.kind !== "lore-codex-backup") throw 0; } catch (e) { toast("That isn't a codex library file.", "bad"); return; }
@@ -360,6 +361,11 @@ document.addEventListener("change", async ev => {
   if (SRV.info && SRV.info.github) SRV.info.github.syncMaps = on;
   toast(on ? "Map pictures will sync too, starting now." : "Map pictures stay on this computer from now on.");
 });
+// An update for the codex: say so to the GM (it installs by itself next time the codex starts).
+function srvUpdateNote() { const u = SRV.info && SRV.info.update; if (!u || PLAYER) return;
+  if (u.justUpdated && !SRV.saidUpdated) { SRV.saidUpdated = true; toast("DnD Codex updated itself to the newest version."); }
+  if (u.ready && !SRV.saidReady) { SRV.saidReady = true; let b = document.getElementById("updbar"); if (!b) { b = document.createElement("div"); b.id = "updbar"; b.className = "updbar"; document.body.appendChild(b); }
+    b.innerHTML = `<span>⬆ A DnD Codex update is out. Close the codex and open it again to get it.</span><button class="iconbtn" aria-label="Hide" onclick="this.parentNode.remove()">✕</button>`; } }
 function srvGhRefresh() { const box = document.getElementById("ghsync"); if (box) box.innerHTML = srvGhInner(); }
 document.addEventListener("click", async ev => {
   if (!SERVER) return;

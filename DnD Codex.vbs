@@ -70,9 +70,10 @@ If Not Alive(port) Then
   If WScript.Arguments.Count > 0 Then
     If LCase(WScript.Arguments(0)) = "home" Then env("FUNNEL") = "off"
   End If
-  sh.Run "cmd /c node server.js > codex.log 2>&1", 0, False
+  ' (First a quick check for an update: codex-update.js fetches a newer version, if there is one, before it starts.)
+  sh.Run "cmd /c (if exist codex-update.js node codex-update.js) > codex.log 2>&1 & node server.js >> codex.log 2>&1", 0, False
   ok = False
-  For i = 1 To 80
+  For i = 1 To 320
     WScript.Sleep 250
     port = ReadPort()
     If port <> "" Then

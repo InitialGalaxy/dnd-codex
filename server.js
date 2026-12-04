@@ -658,7 +658,7 @@ async function handle(req, res) {
     }
     if (p === "/api/all" && req.method === "GET") {
       const out = role === "gm" ? docs : Object.fromEntries(Object.entries(docs).filter(([k, d]) => playerSees(k, d)).map(([k, d]) => [k, playerCopy(k, d)]));
-      return send(res, 200, { docs: out, info: { urls: addresses(PORT), role, pinSet: !!conf.pinHash, playerPwSet: !!conf.playerHash, publicUrl: role === "gm" ? publicUrl : "", funnel: role === "gm" ? funnelNote : "", github: role === "gm" ? ghStatus() : null } });
+      return send(res, 200, { docs: out, info: { urls: addresses(PORT), role, pinSet: !!conf.pinHash, playerPwSet: !!conf.playerHash, publicUrl: role === "gm" ? publicUrl : "", funnel: role === "gm" ? funnelNote : "", github: role === "gm" ? ghStatus() : null, update: role === "gm" ? updateInfo() : null } });
     }
     if (p === "/api/events") {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
@@ -815,6 +815,18 @@ server.listen(PORT, "0.0.0.0", () => {
   // The taskbar launcher reads this to find the server (the port can move up if 3210 is busy).
   try { fs.writeFileSync(path.join(DIR, "codex-port.txt"), String(PORT)); } catch (e) {}
 });
+// ---------- updates: the Start files update the codex before it starts (codex-update.js); while it runs, it checks
+// every few hours and tells the GM when a newer version is out (it installs next time the codex starts).
+let updateReady = [];
+let justUpdated = (() => { try { const t = Date.parse(fs.readFileSync(path.join(DIR, "codex-updated.txt"), "utf8")); fs.unlinkSync(path.join(DIR, "codex-updated.txt")); return Date.now() - t < 10 * 60000; } catch (e) { return false; } })();
+function updateInfo() { const r = { ready: updateReady.length > 0, justUpdated }; return r; }
+function updateCheck() {
+  let U; try { U = require("./codex-update.js"); } catch (e) { return; } if (U.skip()) return;
+  U.check().then(todo => { const was = updateReady.length; updateReady = todo.map(f => f.name);
+    if (updateReady.length && !was) { console.log("  A DnD Codex update is out: close the codex and start it again to get it.");
+      const st = "event: update\ndata: " + JSON.stringify(updateInfo()) + "\n\n"; for (const c of clients) if (c.role === "gm") c.write(st); } }).catch(() => {});
+}
+setTimeout(updateCheck, 20000).unref(); setInterval(updateCheck, 4 * 3600 * 1000).unref();
 // Started from the taskbar launcher (no console window): stop by ourselves once every codex window,
 // ours and the players', has been closed for a couple of minutes.
 if (process.env.CODEX_AUTOSTOP) {

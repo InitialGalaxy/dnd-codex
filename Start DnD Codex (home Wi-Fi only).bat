@@ -13,6 +13,7 @@ if errorlevel 1 (
   exit /b
 )
 set FUNNEL=off
+if exist codex-update.js node codex-update.js
 node server.js
 echo.
 echo   The codex has stopped.
