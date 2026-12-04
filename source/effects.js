@@ -523,9 +523,17 @@ function vPfxListHtml(all) {
 }
 // Little pictures, made once each (and again if the effect changes).
 const VPFX_TH = new Map();
-function vPfxThumbs() { document.querySelectorAll("canvas[data-pfxthumb]").forEach(cv => { const d = vPfxDef(cv.dataset.pfxthumb); if (!d) return; const key = cv.dataset.pfxthumb + "|" + (d.updated || "");
-  let src = VPFX_TH.get(key); if (!src) { src = document.createElement("canvas"); src.style.cssText = "width:96px;height:60px;position:absolute;left:-9999px"; document.body.appendChild(src); fxThumb(src, d); src.remove(); VPFX_TH.set(key, src); }
-  cv.width = src.width; cv.height = src.height; cv.getContext("2d").drawImage(src, 0, 0); }); }
+// The list's pictures: ones already made at once; new ones a few at a time (each runs its effect to make it), so the
+// screen never stops while they're made.
+function vPfxThumbs() { const todo = [];
+  document.querySelectorAll("canvas[data-pfxthumb]").forEach(cv => { const d = vPfxDef(cv.dataset.pfxthumb); if (!d) return; const key = cv.dataset.pfxthumb + "|" + (d.updated || ""), src = VPFX_TH.get(key);
+    if (src) { cv.width = src.width; cv.height = src.height; cv.getContext("2d").drawImage(src, 0, 0); } else todo.push([cv, d, key]); });
+  clearTimeout(VPFX.thT); const step = () => { const t0 = performance.now();
+    while (todo.length && performance.now() - t0 < 12) { const [cv, d, key] = todo.shift(); if (!cv.isConnected) continue; let src = VPFX_TH.get(key);
+      if (!src) { src = document.createElement("canvas"); src.style.cssText = "width:96px;height:60px;position:absolute;left:-9999px"; document.body.appendChild(src); fxThumb(src, d); src.remove(); VPFX_TH.set(key, src); }
+      cv.width = src.width; cv.height = src.height; cv.getContext("2d").drawImage(src, 0, 0); }
+    if (todo.length) VPFX.thT = setTimeout(step, 30); };
+  if (todo.length) VPFX.thT = setTimeout(step, 0); }
 function vPfxPanelRefresh() { if (VTT.tool !== "pfx") return; const s = document.getElementById("vside"); if (!s) return; const a = document.activeElement, typing = a && a.id === "vpfx-q", pos = typing ? a.selectionStart : 0;
   s.innerHTML = vPfxSideHtml(vPageNow()); if (typing) { const q = document.getElementById("vpfx-q"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (e) { } } } }
 document.addEventListener("input", ev => { if (ev.target && ev.target.id === "vpfx-size") { const v = Number(ev.target.value); if (v >= 5) VPFX.size = Math.min(300, v); return; }

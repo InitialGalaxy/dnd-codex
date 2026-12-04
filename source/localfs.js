@@ -12,7 +12,11 @@ function lfSnapDoc(path) {
   const d = LF.store.get(path);
   return { id: path.split("/").pop(), exists: !!d, data: () => d, metadata: { fromCache: false, hasPendingWrites: false } };
 }
-function lfNotify() { setTimeout(() => LF.subs.forEach(f => f()), 0); }
+// Tell whoever listens that docs changed. With the paths that changed, only listeners on those docs (or their
+// collections) hear it, as Firestore does; without, everyone does (a whole library loaded). Batched to one go.
+function lfNotify(paths) {
+  if (!LF.pend) { LF.pend = new Set(); setTimeout(() => { const P = LF.pend; LF.pend = null; LF.subs.forEach(f => { if (P.has("*") || !f.hears || [...P].some(f.hears)) f(); }); }, 0); }
+  if (paths == null) LF.pend.add("*"); else (Array.isArray(paths) || paths instanceof Set ? [...paths] : [paths]).forEach(x => LF.pend.add(x)); }
 function lfColl(cpath) {
   const depth = cpath.split("/").length + 1;
   return {
@@ -23,6 +27,7 @@ function lfColl(cpath) {
         const docs = [...LF.store.keys()].filter(k => k.startsWith(cpath + "/") && k.split("/").length === depth).sort().map(lfSnapDoc);
         next({ docs, size: docs.length, empty: !docs.length, docChanges: () => [], metadata: { fromCache: false, hasPendingWrites: false } });
       };
+      fire.hears = k => k.startsWith(cpath + "/") && k.split("/").length === depth;
       LF.subs.push(fire); setTimeout(fire, 0); return () => { LF.subs = LF.subs.filter(f => f !== fire); };
     }
   };
@@ -37,7 +42,7 @@ function lfDoc(path) {
       LF.store.set(path, Object.assign({}, LF.store.get(path), JSON.parse(JSON.stringify(d)))); lfWrote(path);
     },
     async delete() { LF.store.delete(path); lfWrote(path); },
-    onSnapshot(next) { const fire = () => next(lfSnapDoc(path)); LF.subs.push(fire); setTimeout(fire, 0); return () => { LF.subs = LF.subs.filter(f => f !== fire); }; },
+    onSnapshot(next) { const fire = () => next(lfSnapDoc(path)); fire.hears = k => k === path; LF.subs.push(fire); setTimeout(fire, 0); return () => { LF.subs = LF.subs.filter(f => f !== fire); }; },
     collection: p => lfColl(path + "/" + p)
   };
 }
@@ -60,7 +65,7 @@ function lfFromFile(data) {
     LF.store.set("map/meta", Object.assign({}, data.map.meta, { importId, chunks }));
   }
 }
-function lfChanged() { LF.dirty = true; lfStatus("Saving…"); clearTimeout(LF.saveTimer); LF.saveTimer = setTimeout(lfSave, 500); lfNotify(); }
+function lfChanged(path) { LF.dirty = true; lfStatus("Saving…"); clearTimeout(LF.saveTimer); LF.saveTimer = setTimeout(lfSave, 500); lfNotify(path); }
 async function lfSave() {
   if (LF.saving) { clearTimeout(LF.saveTimer); LF.saveTimer = setTimeout(lfSave, 300); return; }
   LF.saving = true; LF.dirty = false;
@@ -175,9 +180,9 @@ document.addEventListener("change", ev => { if (LOCAL && ev.target.id === "lffir
 // ---------- Server mode: talk to server.js; changes from other devices arrive as they happen ----------
 const SRV = { id: "c" + Math.random().toString(36).slice(2, 10), queue: [], sending: false, es: null, info: null, online: true, inflight: null, held: {} };
 function lfWrote(path) {
-  if (GH) { ghmChanged(); return; }
-  if (!SERVER) { lfChanged(); return; }
-  lfNotify();
+  if (GH) { ghmChanged(path); return; }
+  if (!SERVER) { lfChanged(path); return; }
+  lfNotify(path);
   SRV.queue = SRV.queue.filter(o => o.path !== path);
   SRV.queue.push({ path, doc: LF.store.has(path) ? LF.store.get(path) : null });
   srvFlush();
@@ -195,14 +200,14 @@ async function srvFlush() {
     // Anything written again while sending stays queued.
     SRV.queue = SRV.queue.filter(o => !batch.includes(o));
     // Changes others made to the same docs while ours was on its way: whichever the server took last wins.
-    let changed = false;
+    const changed = new Set();
     for (const path of SRV.inflight) {
       if (SRV.queue.some(o => o.path === path)) continue;
       const sv = (out.saved || {})[path], h = SRV.held[path];
-      if (h && (!sv || h.seq == null || h.seq > sv.seq)) { if (h.doc) LF.store.set(path, h.doc); else LF.store.delete(path); changed = true; }
-      else if (sv && sv.doc) { LF.store.set(path, sv.doc); changed = true; }
+      if (h && (!sv || h.seq == null || h.seq > sv.seq)) { if (h.doc) LF.store.set(path, h.doc); else LF.store.delete(path); changed.add(path); }
+      else if (sv && sv.doc) { LF.store.set(path, sv.doc); changed.add(path); }
     }
-    SRV.inflight = null; SRV.held = {}; if (changed) lfNotify();
+    SRV.inflight = null; SRV.held = {}; if (changed.size) lfNotify(changed);
     lfStatus(SRV.queue.length ? "Saving…" : "Saved");
   } catch (e) { SRV.inflight = null; SRV.held = {}; lfStatus("Not saved yet: can't reach the codex computer. Retrying…", true); setTimeout(() => { SRV.sending = false; srvFlush(); }, 3000); return; }
   SRV.sending = false;
@@ -227,7 +232,7 @@ function srvListen() {
     if (SRV.inflight && SRV.inflight.has(m.path)) { SRV.held[m.path] = m; return; }
     if (SRV.queue.some(o => o.path === m.path)) return; // our own newer change wins
     if (m.doc) LF.store.set(m.path, m.doc); else LF.store.delete(m.path);
-    lfNotify();
+    lfNotify(m.path || null);
   };
   es.addEventListener("reload", () => srvLoadAll().then(lfNotify).catch(() => {}));
   es.addEventListener("github", ev => { try { if (SRV.info) SRV.info.github = JSON.parse(ev.data); srvGhRefresh(); } catch (e) {} });
@@ -484,8 +489,8 @@ async function ghmConnect(repo, token) {
   GHM.cfg = Object.assign({ repo, token, branch: info.default_branch || "main" }, GHM_API !== "https://api.github.com" ? { api: GHM_API } : {}); await ghmPut("cfg", GHM.cfg);
   return "";
 }
-function ghmChanged() {
-  lfNotify(); GHM.dirty = true; ghmStatus();
+function ghmChanged(path) {
+  lfNotify(path); GHM.dirty = true; ghmStatus();
   clearTimeout(GHM.saveT); GHM.saveT = setTimeout(() => ghmPut("lib", lfToFile()).catch(e => lfStatus("Couldn't save on this device: " + e.message, true)), 400);
   clearTimeout(GHM.timer); GHM.timer = setTimeout(() => ghmSync("after changes"), 8000);
 }
