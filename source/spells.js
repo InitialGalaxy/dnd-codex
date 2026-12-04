@@ -93,12 +93,32 @@ function spellAction(a, el, id, c) {
   if (a === "spadj") { const d = Number(el.dataset.v); charChange(id, x => { const k = x.caster = x.caster || {}; const info = casterOf(x); k.used = Math.min(info.max, Math.max(0, (Number(k.used) || 0) - d)); }); return true; }
   if (a === "spcast") {
     const i = Number(el.dataset.k), s = (c.spells || [])[i]; if (!s) return true;
-    const sel = document.getElementById("spl-" + i), L = sel ? Number(sel.value) : Number(s.level) || 0, info = casterOf(c), cost = spCost(info, L);
+    const sel = document.getElementById("spl-" + i), L = sel ? Number(sel.value) : Number(s.level) || 0, info = casterOf(c);
+    // (cast from the tabletop: its effects, if it has any, go to aiming from the token)
+    const fx = () => { const sp = findSpell(s.ref, s.name); if (el.dataset.tok && sp && typeof vPfxSpellCast === "function" && spellFx(sp.id)) vPfxCastStart(vPfxSpellCast(sp, el.dataset.tok)); };
+    if (!info || !L) { toast(`Cast ${s.name}`); fx(); return true; }
+    const cost = spCost(info, L);
     if (info.left < cost) { toast(`Not enough spell points: ${s.name} at ${ordinal(L)} level costs ${cost}.`, "bad"); return true; }
     if (L >= 6 && info.high[L]) { toast(`A ${ordinal(L)}-level spell has already been cast since the last long rest.`, "bad"); return true; }
     charChange(id, x => { const k = x.caster; k.used = (Number(k.used) || 0) + cost; if (L >= 6) { k.high = Object.assign({}, k.high, { [L]: true }); } });
-    toast(`Cast ${s.name}${L !== (Number(s.level) || 0) ? ` at ${ordinal(L)} level` : ""} · ${info.left - cost} SP left`);
+    toast(`Cast ${s.name}${L !== (Number(s.level) || 0) ? ` at ${ordinal(L)} level` : ""} · ${info.left - cost} SP left`); fx();
     return true;
   }
   return false;
 }
+
+// A character's spells on the tabletop (their token's panel, under Attacks): by level, each with Cast (spending spell
+// points, as on the sheet; with effects, aiming from the token next) and its description folded underneath.
+function vTokSpellsHtml(c, cid, tid, P) {
+  const list = (c.spells || []).map((s, i) => [s, i]); if (!list.length) return ""; const k = casterOf(c);
+  const levels = [...new Set(list.map(([s]) => Number(s.level) || 0))].sort((a, b) => a - b);
+  return `<h3 class="fgh">Spells${k ? ` <small class="muted">${k.left}/${k.max} SP · DC ${k.dc} · ${signed(k.atk)} to hit</small>` : ""}</h3><div class="vspells">${levels.map(L => `<div class="vsplvl"><span class="vlab">${LEVEL_NAME[L]}${L && k ? ` · ${k.pact && L >= 6 ? "Mystic Arcanum" : spCost(k, L) + " SP"}` : ""}</span>
+    ${list.filter(([s]) => (Number(s.level) || 0) === L).sort((a, b) => byName(a[0].name, b[0].name)).map(([s, i]) => { const sp = findSpell(s.ref, s.name), fx = sp && typeof spellFx === "function" && spellFx(sp.id);
+      const ups = k && L ? spUps(k, L) : [], over = k && L > k.maxLvl, can = !k || !L || (!over && k.left >= spCost(k, L) && !(L >= 6 && k.high[L]));
+      const cast = !P ? "" : over ? `<small class="muted">Too high</small>` : `${ups.length > 1 ? `<select id="spl-${i}" aria-label="Cast ${esc(s.name)} at level">${ups.map(u => `<option value="${u}">${ordinal(u)} · ${spCost(k, u)} SP</option>`).join("")}</select>` : ""}<button class="btn small" data-act="spcast" data-k="${i}" data-id="${esc(cid)}" data-tok="${esc(tid)}"${can ? "" : " disabled"} title="${fx ? "Cast it, then aim it on the map" : "Cast it"}">${fx ? "✨ " : ""}Cast</button>`;
+      const facts = sp ? [sp.time, sp.range, (sp.conc ? "Concentration, " : "") + sp.dur].filter(Boolean).join(" · ") : s.notes || "";
+      const desc = sp ? md(sp.desc || "", { base: 4 }) + (sp.higher ? `<p><strong><em>At higher levels.</em></strong> ${esc(sp.higher)}</p>` : "") : s.desc ? md(s.desc, { base: 4 }) : `<p class="muted">No description.</p>`;
+      return `<details class="vspell"><summary><span class="vspn"><b>${esc(s.name || (sp && sp.name) || "Spell")}</b>${facts ? `<small class="muted">${esc(facts)}</small>` : ""}</span><span class="vspc">${cast}</span></summary><div class="vspd prose">${desc}${sp ? `<p><a href="${spellHref(sp)}">Open the spell ↗</a></p>` : ""}</div></details>`; }).join("")}</div>`).join("")}</div>`;
+}
+// Buttons and the level picker sit in a spell's summary line: using them shouldn't fold or unfold it.
+document.addEventListener("click", ev => { if (ev.target.closest && ev.target.closest(".vspell summary .vspc") ) ev.preventDefault(); }, true);

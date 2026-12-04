@@ -529,6 +529,12 @@ button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--bra
 .vpfxtok { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; } .vpfxcast { display: flex; flex-wrap: wrap; gap: 4px; }
 .spfx { margin: 10px 0; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; } .spfxrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; } .spfxbtn { margin-left: 4px; }
 .vclfx { display: flex; gap: 6px; align-items: center; flex-basis: 100%; } .vclfx select { max-width: 240px; }
+.vspells { display: flex; flex-direction: column; gap: 6px; } .vsplvl { display: flex; flex-direction: column; gap: 2px; }
+.vspell { border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,.02); } .vspell[open] { border-color: var(--brass); }
+.vspell > summary { display: flex; align-items: center; gap: 8px; padding: 5px 8px; cursor: pointer; list-style: none; } .vspell > summary::-webkit-details-marker { display: none; }
+.vspn { display: flex; flex-direction: column; min-width: 0; flex: 1; } .vspn b { font-weight: 600; } .vspn small { font-size: .78em; }
+.vspc { display: flex; gap: 4px; align-items: center; flex: none; } .vspc select { padding: 2px 4px; font-size: .82em; max-width: 112px; }
+.vspd { padding: 2px 10px 8px; font-size: .88em; }
 .vpfxlist { display: flex; flex-direction: column; gap: 4px; }
 .vpfxrow { display: flex; gap: 8px; align-items: center; text-align: left; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .vpfxrow:hover { border-color: var(--brass); } .vpfxrow.on { border-color: var(--brass); background: rgba(232,194,122,.14); box-shadow: 0 0 0 1px var(--brass); }
@@ -5721,15 +5727,35 @@ function spellAction(a, el, id, c) {
   if (a === "spadj") { const d = Number(el.dataset.v); charChange(id, x => { const k = x.caster = x.caster || {}; const info = casterOf(x); k.used = Math.min(info.max, Math.max(0, (Number(k.used) || 0) - d)); }); return true; }
   if (a === "spcast") {
     const i = Number(el.dataset.k), s = (c.spells || [])[i]; if (!s) return true;
-    const sel = document.getElementById("spl-" + i), L = sel ? Number(sel.value) : Number(s.level) || 0, info = casterOf(c), cost = spCost(info, L);
+    const sel = document.getElementById("spl-" + i), L = sel ? Number(sel.value) : Number(s.level) || 0, info = casterOf(c);
+    // (cast from the tabletop: its effects, if it has any, go to aiming from the token)
+    const fx = () => { const sp = findSpell(s.ref, s.name); if (el.dataset.tok && sp && typeof vPfxSpellCast === "function" && spellFx(sp.id)) vPfxCastStart(vPfxSpellCast(sp, el.dataset.tok)); };
+    if (!info || !L) { toast(`Cast ${s.name}`); fx(); return true; }
+    const cost = spCost(info, L);
     if (info.left < cost) { toast(`Not enough spell points: ${s.name} at ${ordinal(L)} level costs ${cost}.`, "bad"); return true; }
     if (L >= 6 && info.high[L]) { toast(`A ${ordinal(L)}-level spell has already been cast since the last long rest.`, "bad"); return true; }
     charChange(id, x => { const k = x.caster; k.used = (Number(k.used) || 0) + cost; if (L >= 6) { k.high = Object.assign({}, k.high, { [L]: true }); } });
-    toast(`Cast ${s.name}${L !== (Number(s.level) || 0) ? ` at ${ordinal(L)} level` : ""} · ${info.left - cost} SP left`);
+    toast(`Cast ${s.name}${L !== (Number(s.level) || 0) ? ` at ${ordinal(L)} level` : ""} · ${info.left - cost} SP left`); fx();
     return true;
   }
   return false;
 }
+
+// A character's spells on the tabletop (their token's panel, under Attacks): by level, each with Cast (spending spell
+// points, as on the sheet; with effects, aiming from the token next) and its description folded underneath.
+function vTokSpellsHtml(c, cid, tid, P) {
+  const list = (c.spells || []).map((s, i) => [s, i]); if (!list.length) return ""; const k = casterOf(c);
+  const levels = [...new Set(list.map(([s]) => Number(s.level) || 0))].sort((a, b) => a - b);
+  return `<h3 class="fgh">Spells${k ? ` <small class="muted">${k.left}/${k.max} SP · DC ${k.dc} · ${signed(k.atk)} to hit</small>` : ""}</h3><div class="vspells">${levels.map(L => `<div class="vsplvl"><span class="vlab">${LEVEL_NAME[L]}${L && k ? ` · ${k.pact && L >= 6 ? "Mystic Arcanum" : spCost(k, L) + " SP"}` : ""}</span>
+    ${list.filter(([s]) => (Number(s.level) || 0) === L).sort((a, b) => byName(a[0].name, b[0].name)).map(([s, i]) => { const sp = findSpell(s.ref, s.name), fx = sp && typeof spellFx === "function" && spellFx(sp.id);
+      const ups = k && L ? spUps(k, L) : [], over = k && L > k.maxLvl, can = !k || !L || (!over && k.left >= spCost(k, L) && !(L >= 6 && k.high[L]));
+      const cast = !P ? "" : over ? `<small class="muted">Too high</small>` : `${ups.length > 1 ? `<select id="spl-${i}" aria-label="Cast ${esc(s.name)} at level">${ups.map(u => `<option value="${u}">${ordinal(u)} · ${spCost(k, u)} SP</option>`).join("")}</select>` : ""}<button class="btn small" data-act="spcast" data-k="${i}" data-id="${esc(cid)}" data-tok="${esc(tid)}"${can ? "" : " disabled"} title="${fx ? "Cast it, then aim it on the map" : "Cast it"}">${fx ? "✨ " : ""}Cast</button>`;
+      const facts = sp ? [sp.time, sp.range, (sp.conc ? "Concentration, " : "") + sp.dur].filter(Boolean).join(" · ") : s.notes || "";
+      const desc = sp ? md(sp.desc || "", { base: 4 }) + (sp.higher ? `<p><strong><em>At higher levels.</em></strong> ${esc(sp.higher)}</p>` : "") : s.desc ? md(s.desc, { base: 4 }) : `<p class="muted">No description.</p>`;
+      return `<details class="vspell"><summary><span class="vspn"><b>${esc(s.name || (sp && sp.name) || "Spell")}</b>${facts ? `<small class="muted">${esc(facts)}</small>` : ""}</span><span class="vspc">${cast}</span></summary><div class="vspd prose">${desc}${sp ? `<p><a href="${spellHref(sp)}">Open the spell ↗</a></p>` : ""}</div></details>`; }).join("")}</div>`).join("")}</div>`;
+}
+// Buttons and the level picker sit in a spell's summary line: using them shouldn't fold or unfold it.
+document.addEventListener("click", ev => { if (ev.target.closest && ev.target.closest(".vspell summary .vspc") ) ev.preventDefault(); }, true);
 
 // ---------- Level-up choices: subclass and Ability Score Improvements ----------
 // c.subclass = "Berserker" | homebrew name
@@ -10723,6 +10749,9 @@ function vWire(view) {
     const dm = ev.target.closest("button.vdoor"); if (dm) { ev.preventDefault(); ev.stopPropagation(); vDoorClick(dm.dataset.door); return; }
     const go = ev.target.closest(".vgo button"); if (go) { ev.preventDefault(); ev.stopPropagation(); if (go.dataset.deck != null) vShipGoDeck(go.dataset.tok, Number(go.dataset.deck)); else if (go.dataset.mount) vRideOn(go.dataset.tok, go.dataset.mount); else if (go.dataset.dismount) vDismount(go.dataset.tok); else vGoLevel(go.dataset.tok, Number(go.dataset.lvl)); return; }
     view.focus({ preventScroll: true });
+    // A new touch's first finger means no others are down: forget any whose lifting was missed (they'd make every
+    // later tap look like a second finger, stuck pinch-zooming).
+    if (ev.isPrimary) { ptrs.clear(); pinch = null; }
     ptrs.set(ev.pointerId, [ev.clientX, ev.clientY]);
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: VTT.zoom }; drag = null; return; }
     const cur = vPageNow(); if (!cur) return;
@@ -10861,6 +10890,14 @@ function vWire(view) {
     if (d.kind === "resize" && d.nw) vObjSet(d.o.id, { w: d.nw, h: d.nh });
   };
   view.addEventListener("pointerup", end); view.addEventListener("pointercancel", end);
+  // Fingers lifted somewhere else (over a panel or button, or after the map was redrawn), or taken by the phone (a long
+  // press): forget them too.
+  const lost = ev => { if (!ptrs.has(ev.pointerId)) return; if (!view.isConnected || !view.contains(ev.target)) { ptrs.delete(ev.pointerId); if (ptrs.size < 2) pinch = null; } };
+  const reset = () => { ptrs.clear(); pinch = null; }, hid = () => { if (document.hidden) reset(); };
+  if (window.__vWireOff) window.__vWireOff(); // (the last map's listeners go)
+  document.addEventListener("pointerup", lost, true); document.addEventListener("pointercancel", lost, true); window.addEventListener("blur", reset); document.addEventListener("visibilitychange", hid);
+  window.__vWireOff = () => { document.removeEventListener("pointerup", lost, true); document.removeEventListener("pointercancel", lost, true); window.removeEventListener("blur", reset); document.removeEventListener("visibilitychange", hid); };
+  view.addEventListener("lostpointercapture", ev => { if (ev.pointerType === "touch") { ptrs.delete(ev.pointerId); if (ptrs.size < 2) pinch = null; } });
   view.addEventListener("contextmenu", ev => { ev.preventDefault(); if (drag && drag.kind === "tok") vAddWaypoint(drag); });
   view.addEventListener("dblclick", ev => { if (vCanEdit() && VTT.tool === "wall") { ev.preventDefault(); vWallFinish(); } });
 }
@@ -11577,6 +11614,7 @@ function vTokSideHtml(id, t) {
     body = `<div class="vschips"><span><b>AC</b>${esc(cAC(c))}</span><span><b>Speed</b>${esc(cSpeed(c))}</span><span><b>Init</b>${esc(cInit(c))}</span><span><b>Prof</b>${signed(cPB(c))}</span></div>
       <div class="vsabil">${ABILS.map(([a, l]) => `<div><span>${esc(l.slice(0, 3))}</span><strong>${signed(cMod(c, a))}</strong><small>${cScore(c, a)}</small></div>`).join("")}</div>
       ${eq.rows.length || (c.attacks || []).length ? `<h3 class="fgh">Attacks${xa.n > 1 ? ` <small class="muted">×${xa.n} per Attack action</small>` : ""}</h3><table class="atktab vsatk"><tbody>${eq.rows.join("")}${(c.attacks || []).map(a => `<tr><td>${esc(a.name)}</td><td class="num">${esc(a.bonus || "")}</td><td>${esc(a.damage || "")} ${esc(a.type || "")}</td><td></td></tr>`).join("")}</tbody></table>` : ""}
+      ${(gm || mine) && typeof vTokSpellsHtml === "function" ? vTokSpellsHtml(c, cid, id, P) : ""}
       <h3 class="fgh">Resources</h3>${resourcesSectionHtml(c, cid, false, P)}
       ${smList(c).length ? `<h3 class="fgh">Summons</h3><div class="vsums">${smList(c).map(x => { const ref = "s:" + cid + ":" + x.id, onBoard = vTokens(VTT.page || vCurrentPage(document.querySelector(".vtt").dataset.camp)).some(([, tt]) => tt.ref === ref), img = vTokenImg(ref);
         return `<div class="vsum">${img ? `<img src="${esc(img)}" alt="">` : `<span class="vinit">${esc((x.name || "?")[0])}</span>`}<div><strong>${esc(x.name || x.kind)}</strong><small class="muted">${esc(x.kind || "")} · ${smNowCur(x)}/${smNowMax(x)} HP</small></div>

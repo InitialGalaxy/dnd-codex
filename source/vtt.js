@@ -888,6 +888,9 @@ function vWire(view) {
     const dm = ev.target.closest("button.vdoor"); if (dm) { ev.preventDefault(); ev.stopPropagation(); vDoorClick(dm.dataset.door); return; }
     const go = ev.target.closest(".vgo button"); if (go) { ev.preventDefault(); ev.stopPropagation(); if (go.dataset.deck != null) vShipGoDeck(go.dataset.tok, Number(go.dataset.deck)); else if (go.dataset.mount) vRideOn(go.dataset.tok, go.dataset.mount); else if (go.dataset.dismount) vDismount(go.dataset.tok); else vGoLevel(go.dataset.tok, Number(go.dataset.lvl)); return; }
     view.focus({ preventScroll: true });
+    // A new touch's first finger means no others are down: forget any whose lifting was missed (they'd make every
+    // later tap look like a second finger, stuck pinch-zooming).
+    if (ev.isPrimary) { ptrs.clear(); pinch = null; }
     ptrs.set(ev.pointerId, [ev.clientX, ev.clientY]);
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: VTT.zoom }; drag = null; return; }
     const cur = vPageNow(); if (!cur) return;
@@ -1026,6 +1029,14 @@ function vWire(view) {
     if (d.kind === "resize" && d.nw) vObjSet(d.o.id, { w: d.nw, h: d.nh });
   };
   view.addEventListener("pointerup", end); view.addEventListener("pointercancel", end);
+  // Fingers lifted somewhere else (over a panel or button, or after the map was redrawn), or taken by the phone (a long
+  // press): forget them too.
+  const lost = ev => { if (!ptrs.has(ev.pointerId)) return; if (!view.isConnected || !view.contains(ev.target)) { ptrs.delete(ev.pointerId); if (ptrs.size < 2) pinch = null; } };
+  const reset = () => { ptrs.clear(); pinch = null; }, hid = () => { if (document.hidden) reset(); };
+  if (window.__vWireOff) window.__vWireOff(); // (the last map's listeners go)
+  document.addEventListener("pointerup", lost, true); document.addEventListener("pointercancel", lost, true); window.addEventListener("blur", reset); document.addEventListener("visibilitychange", hid);
+  window.__vWireOff = () => { document.removeEventListener("pointerup", lost, true); document.removeEventListener("pointercancel", lost, true); window.removeEventListener("blur", reset); document.removeEventListener("visibilitychange", hid); };
+  view.addEventListener("lostpointercapture", ev => { if (ev.pointerType === "touch") { ptrs.delete(ev.pointerId); if (ptrs.size < 2) pinch = null; } });
   view.addEventListener("contextmenu", ev => { ev.preventDefault(); if (drag && drag.kind === "tok") vAddWaypoint(drag); });
   view.addEventListener("dblclick", ev => { if (vCanEdit() && VTT.tool === "wall") { ev.preventDefault(); vWallFinish(); } });
 }
@@ -1742,6 +1753,7 @@ function vTokSideHtml(id, t) {
     body = `<div class="vschips"><span><b>AC</b>${esc(cAC(c))}</span><span><b>Speed</b>${esc(cSpeed(c))}</span><span><b>Init</b>${esc(cInit(c))}</span><span><b>Prof</b>${signed(cPB(c))}</span></div>
       <div class="vsabil">${ABILS.map(([a, l]) => `<div><span>${esc(l.slice(0, 3))}</span><strong>${signed(cMod(c, a))}</strong><small>${cScore(c, a)}</small></div>`).join("")}</div>
       ${eq.rows.length || (c.attacks || []).length ? `<h3 class="fgh">Attacks${xa.n > 1 ? ` <small class="muted">×${xa.n} per Attack action</small>` : ""}</h3><table class="atktab vsatk"><tbody>${eq.rows.join("")}${(c.attacks || []).map(a => `<tr><td>${esc(a.name)}</td><td class="num">${esc(a.bonus || "")}</td><td>${esc(a.damage || "")} ${esc(a.type || "")}</td><td></td></tr>`).join("")}</tbody></table>` : ""}
+      ${(gm || mine) && typeof vTokSpellsHtml === "function" ? vTokSpellsHtml(c, cid, id, P) : ""}
       <h3 class="fgh">Resources</h3>${resourcesSectionHtml(c, cid, false, P)}
       ${smList(c).length ? `<h3 class="fgh">Summons</h3><div class="vsums">${smList(c).map(x => { const ref = "s:" + cid + ":" + x.id, onBoard = vTokens(VTT.page || vCurrentPage(document.querySelector(".vtt").dataset.camp)).some(([, tt]) => tt.ref === ref), img = vTokenImg(ref);
         return `<div class="vsum">${img ? `<img src="${esc(img)}" alt="">` : `<span class="vinit">${esc((x.name || "?")[0])}</span>`}<div><strong>${esc(x.name || x.kind)}</strong><small class="muted">${esc(x.kind || "")} · ${smNowCur(x)}/${smNowMax(x)} HP</small></div>

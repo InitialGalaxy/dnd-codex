@@ -36,7 +36,7 @@ function roleOf(req) {
   const t = cookie(req, "codex_session"), sess = t && conf.sessions[t];
   return sess ? sess.role : "";
 }
-const PLAYER_SETTINGS = new Set(["harvest", "dictionary", "vttconds", "vttlights"]);
+const PLAYER_SETTINGS = new Set(["harvest", "dictionary", "vttconds", "vttlights", "spellfx"]);
 function playerSees(p, doc) {
   const [col, id] = p.split("/");
   if (col === "entries" || col === "books") return !!doc && !doc.hidden;
