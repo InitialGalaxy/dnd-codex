@@ -556,7 +556,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest && ev.tar
 const FX_PHASES = [["i", "Instant", "plays once when it's cast"], ["l", "Lingering", "stays until you end it"], ["f", "Final", "plays when the lingering one ends"]];
 function spellFx(key) { const m = S.spellFx && S.spellFx.map && S.spellFx.map[key]; if (m) return Object.keys(m).length ? m : null;
   const def = (typeof FX_SPELL_DEFAULTS !== "undefined" && FX_SPELL_DEFAULTS[key]) || spellAutoFx(key); if (!def) return null; const out = {}; Object.entries(def).forEach(([k, id]) => { const d = vPfxDef("p:" + id); if (d) out[k] = { src: "p:" + id, d }; }); return Object.keys(out).length ? out : null; }
-// Combat spells get simple effects from their rules: their damage type (or healing, or school) and their area.
+// Combat spells with an area (Fireball, Lightning Bolt…) get simple effects from their rules: their damage type (or healing, or school) and their area.
 //  - a cone or line: that, in the damage's colours; a sphere, cube or cylinder: a burst, and a lingering zone if it lasts;
 //  - one target: a hit (and an aura on them, for a spell that lasts on a creature, like Hold Person or Bane).
 const FX_SCHOOL_PAL = { Abjuration: "abj", Conjuration: "force", Divination: "light", Enchantment: "ench", Evocation: "force", Illusion: "ill", Necromancy: "necrotic", Transmutation: "trans" };
@@ -565,7 +565,7 @@ let FX_SPIDX = null, FX_SPCOUNT = -1;
 function spellAutoFx(key) {
   const n = S.entries ? S.entries.size : 0; if (!FX_SPIDX || FX_SPCOUNT !== n) { FX_SPIDX = new Map(allSpells().map(sp => [sp.id, sp])); FX_SPCOUNT = n; FX_AUTOMAP.clear(); }
   if (FX_AUTOMAP.has(key)) return FX_AUTOMAP.get(key); const sp = FX_SPIDX.get(key); let r = null;
-  if (sp && isCombatSpell(sp)) { const nm = String(sp.name || "").toLowerCase(), ao = sp.aoe, shape = ao && (ao.shape === "cylinder" ? "sphere" : ao.shape), lasts = !/instant/i.test(sp.dur || "");
+  if (sp && isCombatSpell(sp) && sp.aoe && sp.aoe.shape) { const nm = String(sp.name || "").toLowerCase(), ao = sp.aoe, shape = ao && (ao.shape === "cylinder" ? "sphere" : ao.shape), lasts = !/instant/i.test(sp.dur || "");
     let pal = FX_DMG_PAL[String(sp.dtype || "").toLowerCase()] || (sp.heal ? "heal" : /entangle|grease|web|spike|thorn|vine|plant/.test(nm) ? "nature" : /light|faerie|daylight/.test(nm) ? "light" : FX_SCHOOL_PAL[sp.school] || "force");
     if (shape === "cone") r = { i: "auto-cone-" + pal }; else if (shape === "line") r = { i: "auto-line-" + pal };
     else if (shape === "sphere" || shape === "cube") r = lasts ? (sp.dtype || sp.heal ? { i: "auto-burst-" + pal, l: "auto-zone-" + pal } : { l: "auto-zone-" + pal }) : { i: "auto-burst-" + pal };
