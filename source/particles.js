@@ -43,7 +43,12 @@ const fxNoise = (x, y, t) => Math.sin(1.7 * x + 0.9 * t + 1.3 * Math.sin(1.1 * y
 class FxEmitter {
   constructor(fx, d, idx, seed) {
     this.fx = fx; this.d = d; this.i = idx; this.rnd = fxRng(seed * 31 + idx * 977 + 13); this.acc = 0; this.cyc = -1; this.burstN = [];
-    const max = Math.max(1, Math.min(FX_MAXP, Math.round((d.main.max || 300) * FX_BUDGET()))); this.max = max; this.n = 0;
+    // Spread over a bigger area (a 40 ft fireball from a 20 ft one): particles stay about their size and fill it, more of
+    // them (in step with the outline's length, or the area's size); a single big glow just grows.
+    const sp = fx.sp || 1, S = d.shape || {}, T = S.type || "point", few = (d.main.max || 300) <= 4, still = T === "point" && !fxMaxOf(d.main.speed);
+    this.dm = few || sp === 1 ? 1 : Math.max(0.25, Math.min(6, T === "ring" || T === "line" || S.edge ? sp : still ? 1 : sp * sp));
+    this.sk = few ? fx.k : fx.k / sp * Math.pow(sp, 0.3);
+    const max = Math.max(1, Math.min(FX_MAXP, Math.round((d.main.max || 300) * FX_BUDGET() * Math.max(1, this.dm)))); this.max = max; this.n = 0;
     const F = () => new Float32Array(max);
     Object.assign(this, { x: F(), y: F(), z: F(), vx: F(), vy: F(), vz: F(), age: F(), life: F(), s0: F(), rot: F(), spin: F(), r0: F(), r1: F(), r2: F(), r3: F(), cr: F(), cg: F(), cb: F(), ca: F() });
   }
@@ -52,6 +57,13 @@ class FxEmitter {
     const S = this.d.shape || {}, R = this.rnd, t = S.type || "point", arc = (S.arc == null ? 360 : S.arc) * Math.PI / 180;
     let px = 0, py = 0, dx = 1, dy = 0;
     if (t === "circle" || t === "ring") { const a = (R() - 0.5) * arc, rr = (S.r || 0) * (t === "ring" || S.edge ? 1 - (S.thick || 0) * R() : Math.sqrt(R())); px = Math.cos(a) * rr; py = Math.sin(a) * rr; dx = Math.cos(a); dy = Math.sin(a); }
+    else if (S.edge && (t === "cone" || t === "box" || t === "line")) { // the outline only (a ring of fire in that shape); thickness pulls some inward
+      let cx = 0, cy = 0; const u = R(), th = 1 - (S.thick || 0) * R();
+      if (t === "cone") { const half = (S.a == null ? 30 : S.a) * Math.PI / 360, L = S.len || 1, side = L / Math.cos(half), endW = 2 * L * Math.tan(half), tot = side * 2 + endW; let q = u * tot; cx = L * 2 / 3; // (straight across the end, as the rules draw a cone)
+        if (q < side) { px = Math.cos(half) * q; py = Math.sin(half) * q; } else if ((q -= side) < side) { px = Math.cos(-half) * q; py = Math.sin(-half) * q; } else { px = L; py = -endW / 2 + (q - side); } }
+      else { const w = t === "box" ? S.w || 1 : S.len || 1, h = t === "box" ? S.h || 1 : S.w || 1, x0 = t === "box" ? -w / 2 : 0; let q = u * 2 * (w + h); cx = x0 + w / 2;
+        if (q < w) { px = x0 + q; py = -h / 2; } else if ((q -= w) < h) { px = x0 + w; py = -h / 2 + q; } else if ((q -= h) < w) { px = x0 + w - q; py = h / 2; } else { px = x0; py = h / 2 - (q - w); } }
+      px = cx + (px - cx) * th; py = cy + (py - cy) * th; const l = Math.hypot(px - cx, py - cy) || 1; dx = (px - cx) / l; dy = (py - cy) / l; }
     else if (t === "cone") { const half = (S.a == null ? 30 : S.a) * Math.PI / 360, r = S.r || 0, s = (R() * 2 - 1); let a;
       if (r > 0) { py = s * r; a = s * half; } else a = (R() * 2 - 1) * half; dx = Math.cos(a); dy = Math.sin(a);
       if (S.len) { const l = S.len * R(); px += dx * l; py += dy * l; } }
@@ -77,10 +89,10 @@ class FxEmitter {
       this.x[i] = at[0] + (o[0] * c - o[1] * s) * fx.k; this.y[i] = at[1] + (o[0] * s + o[1] * c) * fx.k; this.z[i] = at[4] || 0;
       this.vx[i] = dx * sp * fx.k + at[2] * (inherit || 0); this.vy[i] = dy * sp * fx.k + at[3] * (inherit || 0); }
     else { const o = this.shape(FX_SH), c = fx.cos, s = fx.sin; o[1] *= fx.f; o[3] *= fx.f;
-      this.x[i] = fx.x + (o[0] * c - o[1] * s) * fx.k; this.y[i] = fx.y + (o[0] * s + o[1] * c) * fx.k; this.z[i] = fxVal(M.z0, tn, r3) * fx.k;
+      this.x[i] = fx.x + (o[0] * c - o[1] * s) * fx.k; this.y[i] = fx.y + (o[0] * s + o[1] * c) * fx.k; this.z[i] = fxVal(M.z0, tn, r3) * this.sk;
       this.vx[i] = (o[2] * c - o[3] * s) * sp * fx.k; this.vy[i] = (o[2] * s + o[3] * c) * sp * fx.k; }
-    this.vz[i] = fxVal(M.lift, tn, r2) * fx.k;
-    this.age[i] = 0; this.life[i] = Math.max(0.02, fxVal(M.life, tn, r0)); this.s0[i] = Math.max(0, fxVal(M.size, tn, r2)) * fx.k;
+    this.vz[i] = fxVal(M.lift, tn, r2) * this.sk;
+    this.age[i] = 0; this.life[i] = Math.max(0.02, fxVal(M.life, tn, r0)); this.s0[i] = Math.max(0, fxVal(M.size, tn, r2)) * this.sk;
     this.rot[i] = fxVal(M.rot, tn, r3) * Math.PI / 180 + (M.alignRot ? Math.atan2(this.vy[i], this.vx[i]) : 0); this.spin[i] = fxVal(M.spin, tn, r1) * Math.PI / 180;
     const C = M.color || {}; let col;
     if (C.m === "r") { const a = fxHex(C.c), b = fxHex(C.c2); col = [a[0] + (b[0] - a[0]) * r3, a[1] + (b[1] - a[1]) * r3, a[2] + (b[2] - a[2]) * r3, (C.a == null ? 1 : C.a) + ((C.a2 == null ? 1 : C.a2) - (C.a == null ? 1 : C.a)) * r3]; }
@@ -97,9 +109,9 @@ class FxEmitter {
     const d = this.d, M = d.main, fx = this.fx, dur = fx.dur, et = t - (M.delay || 0);
     if (et >= 0 && (fx.loop || et <= dur) && !fx.stopped) { const cyc = fx.loop ? Math.floor(et / dur) : 0, ct = fx.loop ? et - cyc * dur : et, tn = fxClamp(ct / dur, 0, 1);
       if (cyc !== this.cyc) { this.cyc = cyc; this.burstN = []; }
-      const E = d.emit || {}; if (E.rate) { this.acc += Math.max(0, fxVal(E.rate, tn, this.rnd())) * dt; while (this.acc >= 1) { this.acc -= 1; this.spawn(tn); } }
+      const E = d.emit || {}; if (E.rate) { this.acc += Math.max(0, fxVal(E.rate, tn, this.rnd())) * this.dm * dt; while (this.acc >= 1) { this.acc -= 1; this.spawn(tn); } }
       (E.bursts || []).forEach((b, k) => { const cycles = Math.max(1, b.cycles || 1), every = b.every || 0.1; let done = this.burstN[k] || 0;
-        while (done < cycles && ct >= (b.t || 0) + done * every) { const n = Math.round(fxVal(b.n, tn, this.rnd())); this.phase = this.rnd() * 100; for (let q = 0; q < n; q++) this.spawn(tn); done++; } this.burstN[k] = done; }); }
+        while (done < cycles && ct >= (b.t || 0) + done * every) { const n = Math.round(fxVal(b.n, tn, this.rnd()) * this.dm); this.phase = this.rnd() * 100; for (let q = 0; q < n; q++) this.spawn(tn); done++; } this.burstN[k] = done; }); }
     const G = M.gravity || 0, land = M.land || "bounce", bounce = M.bounce || 0, drag = d.drag && d.drag.on ? d.drag.v || 0 : 0, F = d.force && d.force.on ? d.force : null, N = d.noise && d.noise.on ? d.noise : null, V = d.vel && d.vel.on ? d.vel : null;
     const c = fx.cos, s = fx.sin, k = fx.k;
     for (let i = this.n - 1; i >= 0; i--) {
@@ -123,9 +135,10 @@ class FxEmitter {
 }
 const FX_KEYS = ["x", "y", "z", "vx", "vy", "vz", "age", "life", "s0", "rot", "spin", "r0", "r1", "r2", "r3", "cr", "cg", "cb", "ca"], FX_SH = [0, 0, 0, 0], FX_AT = [0, 0, 0, 0, 0];
 
-// ----- An effect, playing: fxPlay(def, { x, y, dir (degrees, 0 = east/right), scale (1 = as made), seed }) -----
+// ----- An effect, playing: fxPlay(def, { x, y, dir (degrees, 0 = east/right), scale (1 = as made), spread, seed }) -----
+// scale makes all of it bigger (on a bigger token); spread stretches it over a bigger area, keeping its particles' size.
 function fxPlay(def, o) {
-  o = o || {}; const fx = { def, x: o.x || 0, y: o.y || 0, k: o.scale || 1, seed: o.seed == null ? Math.floor(Math.random() * 1e9) : o.seed, t: 0, acc: 0, tn: 0, dur: Math.max(0.05, def.dur || 1), loop: !!def.loop, stopped: false, done: false };
+  o = o || {}; const fx = { def, x: o.x || 0, y: o.y || 0, sp: o.spread || 1, k: (o.scale || 1) * (o.spread || 1), seed: o.seed == null ? Math.floor(Math.random() * 1e9) : o.seed, t: 0, acc: 0, tn: 0, dur: Math.max(0.05, def.dur || 1), loop: !!def.loop, stopped: false, done: false };
   // Each play can differ (from its seed, so every screen still agrees): bigger or smaller, turned, mirrored.
   const V = def.vary || {}, vr = fxRng(fx.seed ^ 0x5bd1e995); fx.k *= 1 + ((vr() * 2) - 1) * (V.size || 0); fx.f = V.flip && vr() < 0.5 ? -1 : 1;
   const a = ((o.dir || 0) + ((vr() * 2) - 1) * (V.turn || 0)) * Math.PI / 180; fx.cos = Math.cos(a); fx.sin = Math.sin(a);

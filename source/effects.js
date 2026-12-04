@@ -116,7 +116,7 @@ function fxFormHtml() {
   const sel = (path, v, opts, l) => `<label class="fxf"><span>${l}</span><select data-fx="${path}">${opts.map(([k, t]) => `<option value="${esc(k)}"${String(v) === String(k) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
   const mod = (key, title, body, help) => { const on = key === "main" || key === "emit" || key === "shape" || key === "render" || key === "subs" || (E[key] && E[key].on);
     return `<details class="fxmod${on ? " on" : ""}" data-mod="${key}"${FXE.open && FXE.open[key] ? " open" : ""}><summary>${["main", "emit", "shape", "render", "subs"].includes(key) ? "" : `<input type="checkbox" class="fxon" data-fxon="${key}"${on ? " checked" : ""} title="On or off" aria-label="${esc(title)} on">`}<span>${title}</span>${help ? `<small class="muted">${help}</small>` : ""}</summary><div class="fxmodbody">${body}</div></details>`; };
-  const shapeF = { point: [], circle: ["r", "arc", "edge"], ring: ["r", "thick", "arc"], cone: ["a", "r", "len"], line: ["len", "w", "jag"], box: ["w", "h"] }[S_.type || "point"] || [];
+  const shapeF = { point: [], circle: ["r", "arc", "edge"], ring: ["r", "thick", "arc"], cone: ["a", "r", "len", "edge", "thick"], line: ["len", "w", "jag", "edge", "thick"], box: ["w", "h", "edge", "thick"] }[S_.type || "point"] || [];
   const C = M.color || {};
   return `<div class="fxtop"><label class="fxf grow"><span>Name</span><input type="text" data-fx="@name" value="${esc(D.name || "")}" maxlength="80"></label>
       ${num("@dur", D.dur, { l: "Lasts", u: "seconds", min: 0.05, step: 0.05 })}<label class="fxf chk"><input type="checkbox" data-fx="@loop"${D.loop ? " checked" : ""}><span>Loops</span></label>
@@ -405,7 +405,7 @@ function vPfxSync(cur) {
   if (VPFX.page !== (cur && cur.id)) { VPFX.page = cur && cur.id; VPFX.inst.clear(); }
   vPfxNow(cur).forEach(({ key, e, tok }) => { want.add(key); if (VPFX.inst.has(key) || !e.d) return; if ((e.t || 0) > now + 50) { clearTimeout(VPFX.wake); VPFX.wake = setTimeout(() => vPfxSync(vPageNow()), e.t - now + 30); return; } const at = Math.max(0, (now - (e.t || now)) / 1000);
     if (!e.d.loop && at > vPfxLen(e.d)) return; const t = tok && S.vttTokens.get(tok), P = fxPlaceOf(e.d);
-    const fx = fxPlay(e.d, { x: e.x || 0, y: e.y || 0, dir: e.dir || 0, seed: e.s || 1, scale: (t && P.fit ? vTokSz(t) : 1) * (e.sc || 1), at }); fx.tok = tok; fx.key = key; VPFX.inst.set(key, fx); });
+    const fx = fxPlay(e.d, { x: e.x || 0, y: e.y || 0, dir: e.dir || 0, seed: e.s || 1, scale: t && P.fit ? vTokSz(t) : 1, spread: e.sc || 1, at }); fx.tok = tok; fx.key = key; VPFX.inst.set(key, fx); });
   vPfxCondWant(cur, want, now); [...VPFX.condDone].forEach(k => { if (!want.has(k)) VPFX.condDone.delete(k); });
   VPFX.inst.forEach((fx, key) => { if (!want.has(key)) fx.stopped = true; });
   if (!VPFX.view || VPFX.view.canvas !== cv) { if (VPFX.view) FXV.delete(VPFX.view);
@@ -608,7 +608,7 @@ function spellFxMount(again) { document.querySelectorAll("canvas[data-spfxprev]"
       if (!ar || reach) fxTokDraw(ctx, vw, reach ? { x: -1, y: -0.5, n: 1 } : T); } });
   P = { view, timer: 0 }; SPFXP.set(cv, P);
   const at = { x: 0, y: 0 }, sc = d => ar ? vPfxScaleFor(d, { shape: ar.shape === "cylinder" ? "sphere" : ar.shape, size: ar.size }) : (fxPlaceOf(d).fit ? 1 : 1);
-  const play = (d, o) => { const fx = fxPlay(d, Object.assign({ x: at.x, y: at.y, dir: 0, scale: sc(d) }, o || {})); view.fx.push(fx); fxKick(); return fx; };
+  const play = (d, o) => { const fx = fxPlay(d, Object.assign({ x: at.x, y: at.y, dir: 0, spread: sc(d) }, o || {})); view.fx.push(fx); fxKick(); return fx; };
   const later = (ms, f) => { P.timer = setTimeout(() => { if (!cv.isConnected) { FXV.delete(view); SPFXP.delete(cv); return; } f(); }, ms); };
   const run = () => { view.fx = []; let t = 0;
     if (m.i) { play(m.i.d); t = Math.min(2.2, fxLength(m.i.d) * (m.l ? 0.45 : 1)); }
