@@ -2,7 +2,24 @@
 // An effect is saved in effects/<id>: { name, dur, loop, em: [emitters], created, updated }. Creatures list theirs in
 // entry.fx: [{ id, on: "aura" | "action", act: "Fire Breath" }]. GM only.
 
-const FXE = { id: null, def: null, sel: 0, view: null, dir: 0, bg: "grass", ppu: 0, saveT: 0, playT: 0, dirty: false, fresh: true, seed: 11 };
+const FXE = { id: null, def: null, sel: 0, view: null, dir: 0, bg: "grass", ppu: 0, saveT: 0, playT: 0, dirty: false, fresh: true, seed: 11, pos: { x: 0.5, y: 0.5 }, tok: { n: 0, x: 0, y: 0 }, mode: "aim" };
+// Where an effect sits on the map (saved with it, for the tabletop): a square's centre, a corner, an edge's middle, or
+// anywhere; on a token (following it), and growing with the token's size (Large twice a Medium's, and so on).
+const fxPlaceOf = D => Object.assign({ at: "centre", token: false, fit: false }, (D && D.place) || {});
+const FX_TOKS = [[0, "No token"], [0.5, "Tiny"], [1, "Small or Medium"], [2, "Large"], [3, "Huge"], [4, "Gargantuan"]];
+function fxSnap(x, y, at) { if (at === "corner") return { x: Math.round(x), y: Math.round(y) }; if (at === "free") return { x: Math.round(x * 20) / 20, y: Math.round(y * 20) / 20 };
+  if (at === "edge") { const a = { x: Math.floor(x) + 0.5, y: Math.round(y) }, b = { x: Math.round(x), y: Math.floor(y) + 0.5 }; return Math.hypot(a.x - x, a.y - y) <= Math.hypot(b.x - x, b.y - y) ? a : b; }
+  return { x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 }; }
+const fxTokOcc = n => Math.max(1, n); // (a Tiny token still sits in a square)
+const fxTokCentre = T => ({ x: T.x + fxTokOcc(T.n) / 2, y: T.y + fxTokOcc(T.n) / 2 });
+// Where the preview plays the effect, and how big: on the token if it sits on one, else where it was put.
+function fxWhere() { const P = fxPlaceOf(FXE.def), T = FXE.tok; const on = P.token && T.n; const at = on ? fxTokCentre(T) : FXE.pos; return { x: at.x, y: at.y, k: P.fit && T.n ? T.n : 1 }; }
+// A token, drawn by code: a round counter with a figure on it.
+function fxTokDraw(ctx, view, T) { if (!T.n) return; const p = view.ppu, c = fxTokCentre(T), x = (c.x - view.ox) * p, y = (c.y - view.oy) * p, r = T.n / 2 * p * 0.92;
+  ctx.save(); ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = r * 0.25; ctx.shadowOffsetY = r * 0.06;
+  const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r); g.addColorStop(0, "#8a7356"); g.addColorStop(1, "#3c3024"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, FX_TAU); ctx.fill(); ctx.restore();
+  ctx.lineWidth = Math.max(1.5, r * 0.09); ctx.strokeStyle = "#e8c27a"; ctx.beginPath(); ctx.arc(x, y, r - ctx.lineWidth / 2, 0, FX_TAU); ctx.stroke();
+  ctx.fillStyle = "rgba(240,225,200,.85)"; ctx.beginPath(); ctx.arc(x, y - r * 0.22, r * 0.22, 0, FX_TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(x, y + r * 0.38, r * 0.42, r * 0.3, 0, Math.PI, 0); ctx.fill(); }
 const fxLib = () => [...(S.effects || new Map()).entries()].sort((a, b) => String(a[1].name || "").localeCompare(String(b[1].name || "")));
 const fxUsers = id => [...(S.entries || new Map()).entries()].filter(([, e]) => e && e.type === "creature" && Array.isArray(e.fx) && e.fx.some(f => f.id === id));
 function fxLibChanged() { const r = route(); if (r.v !== "gen" || r.kind !== "effects") { if (r.v === "entry" && document.querySelector(".fxcre")) render(); return; }
@@ -11,8 +28,8 @@ function fxLibChanged() { const r = route(); if (r.v !== "gen" || r.kind !== "ef
 
 // ----- Pictures of effects: a still frame for a card, or one playing on hover -----
 // Where the particles are after some time, to frame the picture: centre and pixels per square.
-function fxFrameOf(def, secs, w, h, dir) {
-  const fx = fxPlay(def, { seed: 5, dir: dir || 0 }); fxAdvance(fx, secs); const xs = [], ys = [], ss = [];
+function fxFrameOf(def, secs, w, h, dir, scale) {
+  const fx = fxPlay(def, { seed: 5, dir: dir || 0, scale: scale || 1 }); fxAdvance(fx, secs); const xs = [], ys = [], ss = [];
   fx.ems.forEach(E => { for (let i = 0; i < E.n; i++) { xs.push(E.x[i]); ys.push(E.y[i] - E.z[i] * 0.8); ss.push(E.s0[i]); } });
   // Frame most of them (leaving out the farthest few: a wisp of smoke shouldn't shrink the fire).
   const q = (a, f) => { const b = a.slice().sort((u, v) => u - v); return b[Math.min(b.length - 1, Math.max(0, Math.round((b.length - 1) * f)))]; };
@@ -69,16 +86,18 @@ async function fxCreate(def) { const id = "fx" + Date.now().toString(36) + Math.
 // ----- The editor -----
 function fxEditorHtml(camp, id) {
   const d0 = S.effects && S.effects.get(id); if (!d0) return `<section class="page"><a href="${genH(camp)}/effects" class="vback">← Effects</a><p class="muted">${S.effects ? "That effect isn't here any more." : "Opening…"}</p></section>`;
-  if (FXE.id !== id || !FXE.def) Object.assign(FXE, { id, def: JSON.parse(JSON.stringify(d0)), sel: 0, dir: 0, ppu: 0, dirty: false });
+  if (FXE.id !== id || !FXE.def) Object.assign(FXE, { id, def: JSON.parse(JSON.stringify(d0)), sel: 0, dir: 0, ppu: 0, dirty: false, pos: fxSnap(0.5, 0.5, fxPlaceOf(d0).at), tok: { n: fxPlaceOf(d0).token ? 1 : 0, x: 0, y: 0 }, mode: "aim" });
   setTimeout(fxMountPreview, 0);
   return `<section class="page fxed"><a href="${genH(camp)}/effects" class="vback">← Effects</a>
     <div class="fxedgrid"><div class="fxleft"><div class="fxprev"><canvas id="fx-canvas"></canvas><div class="fxhud"><span id="fx-count"></span></div></div>
       <div class="fxbar"><button class="btn small" data-act="fxplay" id="fx-pp" title="Play or pause">Pause</button><button class="btn ghost small" data-act="fxrestart" title="From the start">↺ Again</button>
         <label class="fxsel"><span>Speed</span><select id="fx-speed">${[0.25, 0.5, 1, 2].map(v => `<option value="${v}"${v === 1 ? " selected" : ""}>${v}×</option>`).join("")}</select></label>
         <label class="fxsel"><span>Ground</span><select id="fx-bg">${Object.entries(FX_BGS).map(([k, b]) => `<option value="${k}"${k === FXE.bg ? " selected" : ""}>${b[0]}</option>`).join("")}</select></label>
+        <label class="fxsel"><span>Token</span><select id="fx-tok">${FX_TOKS.map(([n, t]) => `<option value="${n}"${n === FXE.tok.n ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+        <span class="fxseg" role="group" aria-label="Drag in the picture to">${[["aim", "Aim"], ["move", "Move"], ["token", "Move token"]].map(([k, t]) => `<button type="button" class="${FXE.mode === k ? "on" : ""}" data-act="fxmode" data-v="${k}">${t}</button>`).join("")}</span>
         <label class="fxsel" title="Off: every play is the same, to compare changes"><input type="checkbox" id="fx-fresh"${FXE.fresh ? " checked" : ""}><span>New each play</span></label>
         <button class="btn ghost small" data-act="fxfit" title="Frame the effect">⤢ Fit</button><button class="btn ghost small" data-act="fxzoom" data-v="1.25" title="Zoom in">＋</button><button class="btn ghost small" data-act="fxzoom" data-v="0.8" title="Zoom out">−</button></div>
-      <p class="muted small">Each square is 5 ft. Drag in the picture to aim it (cones, lines and anything with a direction). <span id="fx-saved" class="fxsaved"></span></p>
+      <p class="muted small">Each square is 5 ft. Drag in the picture to aim the effect, move it (it snaps to where it sits: see Placing), or move the token. <span id="fx-saved" class="fxsaved"></span></p>
       <div id="fx-users">${fxUsersHtml(id)}</div></div>
     <div class="fxright" id="fx-form">${fxFormHtml()}</div></div></section>`;
 }
@@ -101,6 +120,10 @@ function fxFormHtml() {
     <div class="fxvary"><span class="fxlab">Each play <small class="muted">so no two look the same</small></span>
       ${num("@vary.size%", D.vary && D.vary.size != null ? Math.round(D.vary.size * 100) : "", { l: "Size ±", u: "%", min: 0, max: 90, step: 5, ph: "0" })}${num("@vary.turn", D.vary && D.vary.turn, { l: "Turn ±", u: "degrees", min: 0, max: 180, step: 5, ph: "0" })}
       <label class="fxf chk"><input type="checkbox" data-fx="@vary.flip"${D.vary && D.vary.flip ? " checked" : ""}><span>Mirror at random</span></label></div>
+    ${(P => `<div class="fxvary"><span class="fxlab">Placing <small class="muted">where it sits on the map</small></span>
+      ${sel("@place.at", P.at, [["centre", "A square's centre"], ["corner", "A corner (where lines cross)"], ["edge", "The middle of an edge"], ["free", "Anywhere"]], "Sits on")}
+      <label class="fxf chk"><input type="checkbox" data-fx="@place.token"${P.token ? " checked" : ""}><span>On a token (follows it)</span></label>
+      <label class="fxf chk"><input type="checkbox" data-fx="@place.fit"${P.fit ? " checked" : ""}><span>Grows with the token's size</span></label></div>`)(fxPlaceOf(D))}
     <div class="fxtabs" role="tablist">${D.em.map((e, i) => `<button type="button" role="tab" class="fxtab${i === FXE.sel ? " on" : ""}${e.off ? " off" : ""}" data-act="fxemsel" data-v="${i}">${esc(e.name || `Emitter ${i + 1}`)}</button>`).join("")}<button type="button" class="fxtab add" data-act="fxemadd" title="Add an emitter">＋</button></div>
     <div class="fxemtools"><label class="fxf grow"><span>Emitter name</span><input type="text" data-fx="name" value="${esc(E.name || "")}" maxlength="40"></label>
       <button class="btn ghost small" data-act="fxemoff" title="Hide or show it">${E.off ? "Show" : "Hide"}</button><button class="btn ghost small" data-act="fxemmove" data-v="-1" title="Draw it earlier (underneath)"${FXE.sel ? "" : " disabled"}>▲</button><button class="btn ghost small" data-act="fxemmove" data-v="1" title="Draw it later (on top)"${FXE.sel < D.em.length - 1 ? "" : " disabled"}>▼</button>
@@ -182,27 +205,36 @@ function fxSprites() { document.querySelectorAll("#fx-form canvas[data-sp]").for
 // The preview: the effect playing at the middle, aimed where you drag; it starts again when it ends.
 function fxMountPreview() {
   const cv = document.getElementById("fx-canvas"); if (!cv || !FXE.def) return; if (FXE.view && FXE.view.canvas === cv) return; fxSprites();
-  const r = cv.getBoundingClientRect(); if (!FXE.ppu) { const F = fxFrameOf(FXE.def, fxShowAt(FXE.def), r.width, r.height, FXE.dir); FXE.ppu = F.ppu; FXE.cx = F.cx; FXE.cy = F.cy; }
-  FXE.view = fxView(cv, { ppu: FXE.ppu, cx: FXE.cx, cy: FXE.cy, always: true, bg: (ctx, view) => fxBg(ctx, view, FXE.bg),
-    onFrame: (ctx, view, v) => { const p = view.ppu, x = (0 - view.ox) * p, y = (0 - view.oy) * p, a = FXE.dir * Math.PI / 180, L = Math.max(18, p * 0.9);
-      ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.fillStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = Math.max(1, p / 30); ctx.beginPath(); ctx.arc(x, y, Math.max(3, p * 0.08), 0, FX_TAU); ctx.fill();
+  if (!FXE.ppu) fxFit(cv);
+  FXE.view = fxView(cv, { ppu: FXE.ppu, cx: FXE.cx, cy: FXE.cy, always: true, bg: (ctx, view) => { fxBg(ctx, view, FXE.bg); fxTokDraw(ctx, view, FXE.tok); },
+    onFrame: (ctx, view, v) => { const W = fxWhere(), p = view.ppu, x = (W.x - view.ox) * p, y = (W.y - view.oy) * p, a = FXE.dir * Math.PI / 180, L = Math.max(18, p * 0.9);
+      ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = Math.max(1, p / 30); ctx.beginPath(); ctx.arc(x, y, Math.max(3, p * 0.07), 0, FX_TAU); ctx.fill();
       ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); ctx.stroke(); ctx.setLineDash([]);
       const n = v.fx.reduce((s, fx) => s + fxCount(fx), 0), c = document.getElementById("fx-count"); if (c && (v._n !== n)) { v._n = n; c.textContent = `${n} particle${n === 1 ? "" : "s"}`; } },
     onDone: () => { clearTimeout(FXE.again); FXE.again = setTimeout(() => { if (FXE.view && !FXE.view.fx.length) fxReplay(); }, 500); } });
   fxReplay();
-  let drag = null; const aim = ev => { const b = cv.getBoundingClientRect(), v = FXE.view, x = (ev.clientX - b.left) / v.ppu + (v.cx - b.width / 2 / v.ppu), y = (ev.clientY - b.top) / v.ppu + (v.cy - b.height / 2 / v.ppu);
-    FXE.dir = Math.round(Math.atan2(y, x) * 180 / Math.PI); };
-  cv.addEventListener("pointerdown", ev => { drag = true; cv.setPointerCapture(ev.pointerId); aim(ev); fxReplay(true); });
-  cv.addEventListener("pointermove", ev => { if (drag) { aim(ev); fxReplay(true); } });
+  const world = ev => { const b = cv.getBoundingClientRect(), v = FXE.view; return { x: (ev.clientX - b.left) / v.ppu + (v.cx - b.width / 2 / v.ppu), y: (ev.clientY - b.top) / v.ppu + (v.cy - b.height / 2 / v.ppu) }; };
+  let drag = null;
+  const act = (ev, first) => { const w = world(ev), P = fxPlaceOf(FXE.def), T = FXE.tok;
+    let mode = FXE.mode; if (mode === "move" && P.token && T.n) mode = "token"; // (sitting on the token: moving it moves the token)
+    if (mode === "aim") { const W = fxWhere(); FXE.dir = Math.round(Math.atan2(w.y - W.y, w.x - W.x) * 180 / Math.PI); fxReplay(true); return; }
+    if (mode === "token") { if (!T.n) { if (first) toast("Choose a token size first."); return; } const o = fxTokOcc(T.n), nx = Math.round(w.x - o / 2), ny = Math.round(w.y - o / 2); if (nx === T.x && ny === T.y) return; T.x = nx; T.y = ny; fxReplay(true); return; }
+    const sn = fxSnap(w.x, w.y, P.at); if (sn.x === FXE.pos.x && sn.y === FXE.pos.y) return; FXE.pos = sn; fxReplay(true); };
+  cv.addEventListener("pointerdown", ev => { drag = true; cv.setPointerCapture(ev.pointerId); act(ev, true); });
+  cv.addEventListener("pointermove", ev => { if (drag) act(ev); });
   cv.addEventListener("pointerup", () => { drag = false; });
   cv.addEventListener("wheel", ev => { ev.preventDefault(); fxZoom(ev.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
 }
 // Every play gets a new seed (so it comes out differently), unless "New each play" is off: then the same one, to compare changes.
-function fxReplay(keep) { const v = FXE.view; if (!v || !FXE.def) return; if (!keep && FXE.fresh) FXE.seed = Math.floor(Math.random() * 1e9);
-  if (keep && v.fx.length && FXE.def.loop) { const t = v.fx[0].t; v.fx = [fxPlay(FXE.def, { dir: FXE.dir, seed: FXE.seed, at: Math.min(t, 3) })]; }
-  else v.fx = [fxPlay(FXE.def, { dir: FXE.dir, seed: FXE.seed })]; fxKick(); }
+function fxReplay(keep) { const v = FXE.view; if (!v || !FXE.def) return; if (!keep && FXE.fresh) FXE.seed = Math.floor(Math.random() * 1e9); const W = fxWhere();
+  const o = { x: W.x, y: W.y, scale: W.k, dir: FXE.dir, seed: FXE.seed };
+  if (keep && v.fx.length && FXE.def.loop) o.at = Math.min(v.fx[0].t, 3); v.fx = [fxPlay(FXE.def, o)]; fxKick(); }
 function fxZoom(f) { const v = FXE.view; if (!v) return; v.ppu = FXE.ppu = Math.max(4, Math.min(160, v.ppu * f)); }
-function fxFit() { const v = FXE.view; if (!v) return; const r = v.canvas.getBoundingClientRect(), F = fxFrameOf(FXE.def, fxShowAt(FXE.def), r.width, r.height, FXE.dir); v.ppu = FXE.ppu = F.ppu; v.cx = FXE.cx = F.cx; v.cy = FXE.cy = F.cy; }
+// Frame the effect (and the token, if there is one).
+function fxFit(cv0) { const cv = cv0 || (FXE.view && FXE.view.canvas); if (!cv) return; const r = cv.getBoundingClientRect(), W = fxWhere(), F = fxFrameOf(FXE.def, fxShowAt(FXE.def), r.width, r.height, FXE.dir, W.k);
+  let ppu = F.ppu, cx = F.cx + W.x, cy = F.cy + W.y; const T = FXE.tok;
+  if (T.n) { const c = fxTokCentre(T), half = fxTokOcc(T.n) / 2 + 0.6; ppu = Math.min(ppu, r.width / 2 / (Math.abs(c.x - cx) + half), r.height / 2 / (Math.abs(c.y - cy) + half)); }
+  FXE.ppu = Math.max(6, Math.min(120, ppu)); FXE.cx = cx; FXE.cy = cy; const v = FXE.view; if (v && v.canvas === cv) { v.ppu = FXE.ppu; v.cx = cx; v.cy = cy; } }
 
 // Inputs.
 document.addEventListener("input", ev => { const t = ev.target; if (!t.closest || !t.closest(".fxed")) return;
@@ -211,7 +243,7 @@ document.addEventListener("input", ev => { const t = ev.target; if (!t.closest |
     if (p === "main.color.m") { const C = fxGet("main.color") || {}; fxSet("main.color", v === "g" ? { m: "g", g: C.g || [[0, C.c || "#ffffff", 1], [1, C.c2 || "#ffffff", 1]] } : v === "r" ? { m: "r", c: C.c || "#ffffff", c2: C.c2 || "#ffd27a", a: C.a, a2: C.a2 } : { c: C.c || "#ffffff", a: C.a }); fxChanged(true); return; }
     if (p === "shape.type") { fxSet(p, v); fxChanged(true); return; }
     if (/^subs\.\d+\.e$/.test(p)) v = v === "" ? undefined : Number(v);
-    fxSet(p, v); fxChanged(p === "name" || p === "@loop");
+    fxSet(p, v); if (p === "@place.at") FXE.pos = fxSnap(FXE.pos.x, FXE.pos.y, v); fxChanged(p === "name" || p === "@loop");
     if (p === "name") { const tab = document.querySelector(".fxtab.on"); if (tab) tab.textContent = v || `Emitter ${FXE.sel + 1}`; }
     return; }
   if (t.dataset.gcol || t.dataset.galpha || t.dataset.gpos) { const path = t.dataset.gcol || t.dataset.galpha || t.dataset.gpos, g = fxGet(path), i = (FXE.gsel && FXE.gsel[path]) || 0; if (!g || !g[i]) return;
@@ -224,6 +256,7 @@ document.addEventListener("change", ev => { const t = ev.target; if (!t.closest 
   if (t.id === "fx-speed") { if (FXE.view) FXE.view.speed = Number(t.value) || 1; return; }
   if (t.id === "fx-bg") { FXE.bg = t.value; return; }
   if (t.id === "fx-fresh") { FXE.fresh = t.checked; return; }
+  if (t.id === "fx-tok") { const T = FXE.tok, n = Number(t.value) || 0, was = T.n; T.n = n; if (n && !was) { const o = fxTokOcc(n); T.x = Math.round(FXE.pos.x - o / 2); T.y = Math.round(FXE.pos.y - o / 2); } fxReplay(true); return; }
   if (t.dataset.mmmode) { const p = t.dataset.mmmode, cur = fxGet(p), base = typeof cur === "number" ? cur : cur && cur.m === "r" ? (cur.a + cur.b) / 2 : cur && cur.s != null ? cur.s : 1;
     fxSet(p, t.value === "c0" ? base : t.value === "r" ? { m: "r", a: +(base * 0.8).toFixed(3), b: +(base * 1.2).toFixed(3) } : { m: "c", k: [[0, 1], [1, 1]], s: base || 1 }); fxChanged(true); return; }
   if (t.dataset.cpre) { const p = t.dataset.cpre, cur = fxGet(p) || {}; if (!FX_CURVES[t.value]) return; fxSet(p, { m: "c", k: JSON.parse(JSON.stringify(FX_CURVES[t.value])), s: cur.s == null ? 1 : cur.s }); fxChanged(true); return; }
@@ -249,6 +282,7 @@ document.addEventListener("click", async ev => {
   if (a === "fxplay") { const v = FXE.view; if (!v) return; v.paused = !v.paused; b.textContent = v.paused ? "Play" : "Pause"; fxKick(); return; }
   if (a === "fxrestart") { fxReplay(); return; }
   if (a === "fxfit") { fxFit(); return; }
+  if (a === "fxmode") { FXE.mode = b.dataset.v; b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return; }
   if (a === "fxzoom") { fxZoom(Number(b.dataset.v) || 1); return; }
   if (a === "fxemsel") { FXE.sel = Number(b.dataset.v) || 0; fxRedrawForm(); return; }
   if (a === "fxemadd") { D.em.push(fxBlankEm(`Emitter ${D.em.length + 1}`)); FXE.sel = D.em.length - 1; fxChanged(true); return; }
