@@ -384,7 +384,7 @@ const vPfxClean = d => JSON.parse(JSON.stringify(d, (k, v) => k === "_c" || k ==
 // Every effect there is to choose: the presets, then yours. src "p:<preset>" or "m:<yours>".
 function vPfxAll() { return FX_PRESETS.map(p => ({ src: "p:" + p.id, name: p.name, tags: [p.group], d: p, pre: true }))
   .concat(fxLib().map(([id, d]) => ({ src: "m:" + id, name: d.name || "Effect", tags: d.tags || [], d, pre: false }))); }
-const vPfxDef = src => { const [k, id] = String(src).split(/:(.*)/); return k === "p" ? FX_PRESETS.find(p => p.id === id) : S.effects && S.effects.get(id); };
+const vPfxDef = src => { const [k, id] = String(src).split(/:(.*)/); return k === "p" ? (String(id).startsWith("auto-") ? fxAutoDef(id) : FX_PRESETS.find(p => p.id === id)) : S.effects && S.effects.get(id); };
 const vPfxLen = d => fxLength(d) + 0.6;
 // The effects playing on this map: [{ key, e, tok, where }].
 function vPfxNow(cur) { const out = []; if (!cur || !cur.p) return out;
@@ -547,8 +547,24 @@ document.addEventListener("click", ev => { const b = ev.target.closest && ev.tar
 // condition plays it.
 const FX_PHASES = [["i", "Instant", "plays once when it's cast"], ["l", "Lingering", "stays until you end it"], ["f", "Final", "plays when the lingering one ends"]];
 function spellFx(key) { const m = S.spellFx && S.spellFx.map && S.spellFx.map[key]; if (m) return Object.keys(m).length ? m : null;
-  const def = typeof FX_SPELL_DEFAULTS !== "undefined" && FX_SPELL_DEFAULTS[key]; if (!def) return null; const out = {}; Object.entries(def).forEach(([k, id]) => { const d = FX_PRESETS.find(p => p.id === id); if (d) out[k] = { src: "p:" + id, d }; }); return out; }
-function fxOptionsHtml(cur) { const all = vPfxAll(); return `<option value="">None</option><optgroup label="Yours">${all.filter(x => !x.pre).map(x => `<option value="${esc(x.src)}"${x.src === cur ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>
+  const def = (typeof FX_SPELL_DEFAULTS !== "undefined" && FX_SPELL_DEFAULTS[key]) || spellAutoFx(key); if (!def) return null; const out = {}; Object.entries(def).forEach(([k, id]) => { const d = vPfxDef("p:" + id); if (d) out[k] = { src: "p:" + id, d }; }); return Object.keys(out).length ? out : null; }
+// Combat spells get simple effects from their rules: their damage type (or healing, or school) and their area.
+//  - a cone or line: that, in the damage's colours; a sphere, cube or cylinder: a burst, and a lingering zone if it lasts;
+//  - one target: a hit (and an aura on them, for a spell that lasts on a creature, like Hold Person or Bane).
+const FX_SCHOOL_PAL = { Abjuration: "abj", Conjuration: "force", Divination: "light", Enchantment: "ench", Evocation: "force", Illusion: "ill", Necromancy: "necrotic", Transmutation: "trans" };
+const FX_DMG_PAL = { fire: "fire", cold: "cold", lightning: "lightning", thunder: "thunder", acid: "acid", poison: "poison", necrotic: "necrotic", radiant: "radiant", force: "force", psychic: "psychic", bludgeoning: "physical", piercing: "physical", slashing: "physical" };
+let FX_SPIDX = null, FX_SPCOUNT = -1;
+function spellAutoFx(key) {
+  const n = S.entries ? S.entries.size : 0; if (!FX_SPIDX || FX_SPCOUNT !== n) { FX_SPIDX = new Map(allSpells().map(sp => [sp.id, sp])); FX_SPCOUNT = n; FX_AUTOMAP.clear(); }
+  if (FX_AUTOMAP.has(key)) return FX_AUTOMAP.get(key); const sp = FX_SPIDX.get(key); let r = null;
+  if (sp && isCombatSpell(sp)) { const nm = String(sp.name || "").toLowerCase(), ao = sp.aoe, shape = ao && (ao.shape === "cylinder" ? "sphere" : ao.shape), lasts = !/instant/i.test(sp.dur || "");
+    let pal = FX_DMG_PAL[String(sp.dtype || "").toLowerCase()] || (sp.heal ? "heal" : /entangle|grease|web|spike|thorn|vine|plant/.test(nm) ? "nature" : /light|faerie|daylight/.test(nm) ? "light" : FX_SCHOOL_PAL[sp.school] || "force");
+    if (shape === "cone") r = { i: "auto-cone-" + pal }; else if (shape === "line") r = { i: "auto-line-" + pal };
+    else if (shape === "sphere" || shape === "cube") r = lasts ? (sp.dtype || sp.heal ? { i: "auto-burst-" + pal, l: "auto-zone-" + pal } : { l: "auto-zone-" + pal }) : { i: "auto-burst-" + pal };
+    else if (sp.heal) r = { i: "heal" }; else r = lasts && /minute|hour|day|round/i.test(sp.dur || "") && !sp.dtype ? { i: "auto-impact-" + pal, l: "auto-aura-" + pal } : { i: "auto-impact-" + pal }; }
+  FX_AUTOMAP.set(key, r); return r; }
+const FX_AUTOMAP = new Map();
+function fxOptionsHtml(cur) { const all = vPfxAll(), au = cur && /^p:auto-/.test(cur) && vPfxDef(cur); return `<option value="">None</option>${au ? `<option value="${esc(cur)}" selected>${esc(au.name)} (spell template)</option>` : ""}<optgroup label="Yours">${all.filter(x => !x.pre).map(x => `<option value="${esc(x.src)}"${x.src === cur ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>
   <optgroup label="Presets">${all.filter(x => x.pre).map(x => `<option value="${esc(x.src)}"${x.src === cur ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>`; }
 // On a spell's card (GM only): its three effects.
 function spellFxHtml(sp) {
@@ -584,7 +600,7 @@ function vPfxCastBar() { const v = document.getElementById("vview"); if (!v) ret
 // The area to aim with: the spell's (the rules), else the instant (or lingering) effect's own.
 function vPfxCastArea(c) { if (c.aoe && c.aoe.size) return c.aoe; const d = (c.phases.i || c.phases.l || {}).d; const a = d && fxAreaOf(d); return a ? { shape: a.shape, size: Number(a.size) || 0, w: a.w } : null; }
 // The scale for an effect to fill an area: its own area as made, against the one wanted.
-function vPfxScaleFor(d, ar) { const own = d && fxAreaOf(d); return own && ar && Number(own.size) ? ar.size / Number(own.size) : 1; }
+function vPfxScaleFor(d, ar) { const own = d && fxAreaOf(d); if (!own || !ar || !Number(own.size)) return 1; const want = own.shape === "sphere" && ar.shape === "cube" ? ar.size / 2 : ar.size; return want / Number(own.size); }
 document.addEventListener("click", ev => { if (ev.target.closest && ev.target.closest("[data-act=vpfxcancel]")) vPfxCastEnd(); });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && VPFX.cast) vPfxCastEnd(); });
 // The press: like placing an effect, but from the caster and with the spell's phases.
