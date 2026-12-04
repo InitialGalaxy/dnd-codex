@@ -473,7 +473,7 @@ function viewVttCamp(camp) {
       <div class="vview" id="vview" tabindex="0" aria-label="Board"><div class="vstage" id="vstage"></div>
         ${gm ? "" : `<div class="vptools" id="vptools">${vMeasToolsHtml(false)}</div>`}
         <div class="vzoom"><button class="iconbtn" data-act="vttzoom" data-v="-1" aria-label="Zoom out">−</button><button class="iconbtn" data-act="vttzoom" data-v="0" aria-label="Fit board">⤢</button><button class="iconbtn" data-act="vttzoom" data-v="1" aria-label="Zoom in">+</button></div>
-        <canvas class="vfxp" id="vfxp" aria-hidden="true"></canvas>
+        <canvas class="vfxp" id="vfxp" aria-hidden="true"></canvas><canvas class="vpfx" id="vpfx" aria-hidden="true"></canvas>
         <div class="vturns" id="vturns"></div>
         <div class="vquests" id="vquests"></div>
         <div class="vhint" id="vhint"></div><div class="vfloors" id="vfloors" role="group" aria-label="Which floor to show"></div></div>
@@ -483,12 +483,12 @@ function viewVttCamp(camp) {
 }
 function vToolsHtml() {
   const L = [["map", "Map", "Battle maps and backgrounds, under the grid"], ["token", "Tokens", "Creatures and things players can see"], ["gm", "GM", "Only you can see these"], ["walls", "Walls", "Lines that block sight"], ["lights", "Lights", "Torches, lanterns and glows: click to place one, drag to move it"]];
-  const T = [["select", "↖", "Select and move (V)"], ["pan", "✋", "Pan (H, or drag empty space)"], ["measure", "📏", "Measure (M)"], ["wall", "╱", "Draw walls (W): click points, double-click or Enter to finish"], ["area", "▦", "Raised squares (A): drag over the squares that are up on the level you're editing (a rooftop or upper floor). Alt-drag to remove squares."], ["link", "⇅", "Stairs or lift (S): drag over the squares; tokens standing there get a button to change level"], ["draw", "✏️", "Draw (D): doodle on the map for everyone to see"], ["scale", "📐", "Travel scale: drag a line and say how much travel it is (e.g. one day)"], ["gridfit", "#", "Move the grid: drag the grid onto the squares drawn in the picture, size it with the corner handle, then Apply. Every level moves together."], ["align", "⊞", "Line up with the grid: drag across something on the map (a corridor, a door) and say how many squares it is. Every level moves together."], ["travel", "🧭", "Travel (T): click out a route to see how long it takes; double-click or Enter to finish"], ["ping", "📍", "Ping (P): click to flash a spot for everyone; Shift-click to move everyone's view there. Or hold the mouse still on the map anywhere."]];
+  const T = [["select", "↖", "Select and move (V)"], ["pan", "✋", "Pan (H, or drag empty space)"], ["measure", "📏", "Measure (M)"], ["wall", "╱", "Draw walls (W): click points, double-click or Enter to finish"], ["area", "▦", "Raised squares (A): drag over the squares that are up on the level you're editing (a rooftop or upper floor). Alt-drag to remove squares."], ["link", "⇅", "Stairs or lift (S): drag over the squares; tokens standing there get a button to change level"], ["draw", "✏️", "Draw (D): doodle on the map for everyone to see"], ["scale", "📐", "Travel scale: drag a line and say how much travel it is (e.g. one day)"], ["gridfit", "#", "Move the grid: drag the grid onto the squares drawn in the picture, size it with the corner handle, then Apply. Every level moves together."], ["align", "⊞", "Line up with the grid: drag across something on the map (a corridor, a door) and say how many squares it is. Every level moves together."], ["travel", "🧭", "Travel (T): click out a route to see how long it takes; double-click or Enter to finish"], ["ping", "📍", "Ping (P): click to flash a spot for everyone; Shift-click to move everyone's view there. Or hold the mouse still on the map anywhere."], ["pfx", "✨", "Particles: choose an effect, then click a token or a square (drag to aim it)"]];
   { const hp = (vPageNow() || {}).p; if (hp && vHexOf(hp)) T.splice(T.findIndex(x => x[0] === "scale") + 1 || T.length, 0, ["terrain", "🛣", "Roads and impassable hexes: paint them for the route planner"]); }
   // Each kind of map has the tools it needs: a live map's or base's walls, raised floors and stairs come from its plan
   // (✏️ Edit map changes them); only a travel map travels; only a battlemap's grid is fitted to a picture. (Ping: hold still.)
   { const hp = (vPageNow() || {}).p, k = vKind(hp), plan = k === "live" || k === "base", veh = hp && hp.vehicle;
-    const keep = v => v === "ping" || v === "align" ? false : (v === "wall" || v === "area" || v === "link") ? !plan && k !== "travel" : v === "gridfit" ? k === "battle" || veh : v === "scale" ? k === "travel" && !vHexOf(hp) : v === "travel" || v === "terrain" ? k === "travel" : true;
+    const keep = v => v === "ping" || v === "align" ? false : v === "pfx" ? VTT.layer === "token" : (v === "wall" || v === "area" || v === "link") ? !plan && k !== "travel" : v === "gridfit" ? k === "battle" || veh : v === "scale" ? k === "travel" && !vHexOf(hp) : v === "travel" || v === "terrain" ? k === "travel" : true;
     for (let i = T.length - 1; i >= 0; i--) if (!keep(T[i][0])) T.splice(i, 1);
     const gf = T.find(x => x[0] === "gridfit"); if (gf) gf[2] = "Fit the grid to the map picture: drag the grid onto it, or measure something on it"; }
   return `<div class="vgroup"><span class="vlab">Layer</span>${L.map(([v, l, t]) => `<button class="vbtn${VTT.layer === v ? " on" : ""}" data-act="vttlayer" data-v="${v}" title="${t}" aria-pressed="${VTT.layer === v}">${l}</button>`).join("")}</div>
@@ -553,6 +553,7 @@ function vDraw() {
   const p = cur.p, W = p.w * VCELL, H = p.h * VCELL, gm = vCanEdit(), toks = vTokens(cur.id);
   stage.style.width = W + "px"; stage.style.height = H + "px";
   vApplyView();
+  if (typeof vPfxSync === "function") vPfxSync(cur);
   const objs = (p.objs || []);
   if (VTT.lvlShowPid !== cur.id) { VTT.lvlShowPid = cur.id; VTT.lvlShow = null; }
   { const sig = cur.id + "|" + vKind(p) + "|" + vMinLevel(p) + "|" + vMaxLevel(p) + "|" + JSON.stringify(p.levelNames || {}); if (VTT.lvlSig !== sig || !document.querySelector("#vtools .vlvgroup")) { VTT.lvlSig = sig; const tl = document.getElementById("vtools"); if (tl) tl.innerHTML = vToolsHtml(); } }
@@ -770,7 +771,7 @@ function vFog(pid, p, toks) {
   const cv = document.getElementById("vfog"); if (!cv) return;
   const gm = vCanEdit(), dark = vDarkOn(p), on = (p.light || dark) && (!gm || VTT.preview);
   document.querySelectorAll(".vstage .gmonly").forEach(el => el.classList.toggle("vhide", gm && VTT.preview));
-  if (!on) { cv.style.display = "none"; document.querySelectorAll(".vtok.vhide:not(.gmonly),.vdoor.vhide").forEach(el => el.classList.remove("vhide")); const vv = vViewers(p, toks); if (!gm || VTT.preview) { vRoofs(p, vv); vFloorHide(vv); } else document.querySelectorAll(".vtok.vflooroff").forEach(el => el.classList.remove("vflooroff")); return; }
+  if (!on) { VTT.fogSeen = null; cv.style.display = "none"; document.querySelectorAll(".vtok.vhide:not(.gmonly),.vdoor.vhide").forEach(el => el.classList.remove("vhide")); const vv = vViewers(p, toks); if (!gm || VTT.preview) { vRoofs(p, vv); vFloorHide(vv); } else document.querySelectorAll(".vtok.vflooroff").forEach(el => el.classList.remove("vflooroff")); return; }
   const viewers = vViewers(p, toks);
   // Each viewer is blocked only by the walls on its own height: standing level plus flight band.
   // Without dynamic lighting, walls don't block sight and only darkness limits it.
@@ -815,6 +816,8 @@ function vFog(pid, p, toks) {
   // Doors and windows show where the party can see, or has seen.
   const gw = p.w * VFOG_RES, seenBit = (x, y) => { if (p.fogMem === false || !VTT.fogBits) return false; const i = Math.floor(y * VFOG_RES) * gw + Math.floor(x * VFOG_RES); return !!(VTT.fogBits[i >> 3] & (1 << (i & 7))); };
   const lit = (x, y) => em.some(e => Math.hypot(x - e.x, y - e.y) <= e.r && vInPoly(x, y, e.poly));
+  // Particles placed on the map show only where the party can see right now (or where light reaches, in the dark).
+  VTT.fogSeen = (x, y) => vw.some(v => vInPoly(x, y, v.poly) && (!dark || lit(x, y) || Math.hypot(x - v.x, y - v.y) <= v.s + 0.5 + v.dv));
   // Door and window markers show only while one of the party's tokens can see them right now.
   document.querySelectorAll(".vdoor").forEach(el => { const x = Number(el.dataset.x), y = Number(el.dataset.y); el.classList.toggle("vhide", ![[0, 0], [0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15]].some(([a, b]) => vw.some(v => vInPoly(x + a, y + b, v.poly) && (!dark || lit(x + a, y + b) || Math.hypot(x + a - v.x, y + b - v.y) <= v.s + 0.5 + v.dv)))); });
   document.querySelectorAll(".vtok").forEach(el => {
@@ -844,6 +847,7 @@ function vSideHtml() {
   const cur = vPageNow(); if (!cur) return "";
   const p = cur.p, sel = VTT.sel;
   if (VTT.tool === "travel" && vHexOf(p)) return `<div class="vtrpanel">${vTrPanelHtml(cur)}</div>`;
+  if (VTT.tool === "pfx" && vCanEdit() && typeof vPfxSideHtml === "function") return vPfxSideHtml(cur);
   if (VTT.multi.size > 1) return vMultiSideHtml();
   if (sel && sel.kind === "tok") { const t = S.vttTokens.get(sel.id); return t ? vTokSideHtml(sel.id, t) : vSideHelp(p); }
   if (sel && sel.kind === "obj") {
@@ -893,6 +897,7 @@ function vWire(view) {
     const wh = gm && ev.target.closest(".vwh"); if (wh && VTT.sel && VTT.sel.kind === "wall") { const w = cur.p.walls[VTT.sel.i]; if (w) { ev.preventDefault(); const e = Number(wh.dataset.wh), pt = e ? [w[2], w[3]] : [w[0], w[1]]; drag = { kind: "wend", pt, lvl: w[4] || 0, el: wh }; view.setPointerCapture(ev.pointerId); return; } }
     const pan = () => { drag = { kind: "pan", sx: ev.clientX, sy: ev.clientY, px: VTT.panX, py: VTT.panY }; view.setPointerCapture(ev.pointerId); };
     if (ev.button === 1 || ev.button === 2 || (gm && VTT.tool === "pan")) return pan();
+    if (gm && VTT.tool === "pfx" && typeof vPfxDown === "function") { ev.preventDefault(); vPfxDown(ev, cur, x, y); return; }
     if (gm && VTT.tool === "area") { ev.preventDefault(); if (!VTT.lvl) vAreaPickLevel(); const sx = Math.floor(x), sy = Math.floor(y); drag = { kind: "area", sx, sy, ex: sx, ey: sy, rm: ev.altKey }; view.setPointerCapture(ev.pointerId); vLinkDraft(drag); return; }
     if (gm && VTT.tool === "wall") { ev.preventDefault(); return vWallClick(x, y, ev); }
     if (VTT.tool === "measure") { const sp = ev.altKey ? [x, y] : vHexOf(cur.p) ? vHexSnapPt(cur.p, x, y) : [Math.round(x * 2) / 2, Math.round(y * 2) / 2]; VTT.meas = { s: sp, e: sp, shape: VTT.mshape, bw: VTT.mbeam }; drag = { kind: "meas" }; view.setPointerCapture(ev.pointerId); vMeasDraw(); vLiveMeas(); vMeasToolsRefresh(); return; }
@@ -1457,7 +1462,7 @@ async function vttAction(a, el, ev) {
   else if (a === "vttaddpage") { const name = await vAsk("New map", "Name", "Map " + (vPages(camp).length + 1), "Create"); if (!name) return; VTT.page = await vNewPage(camp, name, vPages(camp).length); render(); }
   else if (a === "vttsend") { await vPatch("vttcamps/" + camp, { playerPage: VTT.page }); toast("The party is on this map"); }
   else if (a === "vttsettings") { VTT.sel = null; VTT.multi.clear(); vRefresh(); const sd = document.getElementById("vside"); if (sd) { sd.scrollTop = 0; const f = sd.querySelector("#ps-name"); if (f) f.focus(); } }
-  else if (a === "vttlayer") { vToolsAutoClose(); VTT.layer = el.dataset.v; VTT.sel = null; if (VTT.tool === "wall" && VTT.layer !== "walls") VTT.tool = "select"; document.getElementById("vtools").innerHTML = vToolsHtml(); vRefresh(); }
+  else if (a === "vttlayer") { vToolsAutoClose(); VTT.layer = el.dataset.v; VTT.sel = null; if (VTT.tool === "wall" && VTT.layer !== "walls") VTT.tool = "select"; if (VTT.tool === "pfx" && VTT.layer !== "token") VTT.tool = "select"; document.getElementById("vtools").innerHTML = vToolsHtml(); vRefresh(); }
   else if (a === "vtttool") { vSetTool(el.dataset.v); vToolsAutoClose(); }
   else if (a === "vttpreview") { VTT.preview = el.checked; vDraw(); }
   else if (a === "vttaddimg") vAddImage();

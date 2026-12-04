@@ -57,15 +57,18 @@ function fxHoverOn(cv, def) { if (FX_HOVER.has(cv)) return; const r = cv.getBoun
 function fxHoverOff(cv, def) { const v = FX_HOVER.get(cv); if (!v) return; FX_HOVER.delete(cv); FXV.delete(v); fxThumb(cv, def); }
 
 // ----- The library -----
+const FXL = { tag: "" };
 function fxLibHtml(camp) {
-  const list = fxLib();
+  const all = fxLib(), tags = [...new Set(all.flatMap(([, d]) => d.tags || []))].sort((a, b) => a.localeCompare(b)); if (FXL.tag && !tags.includes(FXL.tag)) FXL.tag = "";
+  const list = all.filter(([, d]) => !FXL.tag || (d.tags || []).includes(FXL.tag));
   setTimeout(() => document.querySelectorAll(".fxlib canvas[data-fx]").forEach(cv => { const d = S.effects.get(cv.dataset.fx); if (d) fxThumb(cv, d); }), 0);
   return `<section class="page fxlib"><a href="${genH(camp)}" class="vback">← Generator</a><h1>Particle effects</h1>
     <p class="muted">Fire, smoke, magic and weather, made from code: no pictures. Make one from a preset, then change anything. Give effects to creatures so their auras and actions show on the tabletop (coming next). Only you can see these.</p>
     <div class="acts"><button class="btn" data-act="fxnew">＋ New effect</button></div>
+    ${tags.length ? `<div class="gentags">${["", ...tags].map(t => `<button class="chip${FXL.tag === t ? " on" : ""}" data-act="fxltag" data-v="${esc(t)}">${t ? esc(t) : "All tags"}</button>`).join("")}</div>` : ""}
     ${list.length ? `<div class="fxcards">${list.map(([id, d]) => { const u = fxUsers(id).length;
       return `<article class="fxcard"><a class="fxpic" href="${genH(camp)}/effects/${esc(id)}" data-fxhover="${esc(id)}"><canvas data-fx="${esc(id)}"></canvas></a><div class="fxcbody"><strong>${esc(d.name || "Effect")}</strong>
-        <span class="muted small">${d.loop ? "Loops" : `Plays once, ${fxNum(d.dur || 1)} s`} · ${(d.em || []).length} emitter${(d.em || []).length === 1 ? "" : "s"}${u ? ` · ${u} creature${u === 1 ? "" : "s"}` : ""}</span>
+        ${(d.tags || []).length ? `<span class="gentaglist">${d.tags.map(t => `<span class="chip small">${esc(t)}</span>`).join("")}</span>` : ""}<span class="muted small">${d.loop ? "Loops" : `Plays once, ${fxNum(d.dur || 1)} s`} · ${(d.em || []).length} emitter${(d.em || []).length === 1 ? "" : "s"}${u ? ` · ${u} creature${u === 1 ? "" : "s"}` : ""}</span>
         <div class="acts"><a class="btn small" href="${genH(camp)}/effects/${esc(id)}">Edit</a><button class="btn ghost small" data-act="fxdup" data-id="${esc(id)}">Duplicate</button><button class="btn ghost small danger" data-act="fxdel" data-id="${esc(id)}">Delete</button></div></div></article>`; }).join("")}</div>`
       : `<p class="muted">No effects yet. Press <b>New effect</b> and start from a preset.</p>`}</section>`;
 }
@@ -116,7 +119,9 @@ function fxFormHtml() {
   const shapeF = { point: [], circle: ["r", "arc", "edge"], ring: ["r", "thick", "arc"], cone: ["a", "r", "len"], line: ["len", "w", "jag"], box: ["w", "h"] }[S_.type || "point"] || [];
   const C = M.color || {};
   return `<div class="fxtop"><label class="fxf grow"><span>Name</span><input type="text" data-fx="@name" value="${esc(D.name || "")}" maxlength="80"></label>
-      ${num("@dur", D.dur, { l: "Lasts", u: "seconds", min: 0.05, step: 0.05 })}<label class="fxf chk"><input type="checkbox" data-fx="@loop"${D.loop ? " checked" : ""}><span>Loops</span></label></div>
+      ${num("@dur", D.dur, { l: "Lasts", u: "seconds", min: 0.05, step: 0.05 })}<label class="fxf chk"><input type="checkbox" data-fx="@loop"${D.loop ? " checked" : ""}><span>Loops</span></label>
+      <label class="fxf grow fxtagsf"><span>Tags <small class="muted">commas between: Conditions, Fire, a boss's name…</small></span><input type="text" data-fxtags value="${esc((D.tags || []).join(", "))}" maxlength="200" list="fx-taglist"></label>
+      <datalist id="fx-taglist">${[...new Set(fxLib().flatMap(([, d]) => d.tags || []))].map(t => `<option value="${esc(t)}">`).join("")}</datalist></div>
     <div class="fxvary"><span class="fxlab">Each play <small class="muted">so no two look the same</small></span>
       ${num("@vary.size%", D.vary && D.vary.size != null ? Math.round(D.vary.size * 100) : "", { l: "Size ±", u: "%", min: 0, max: 90, step: 5, ph: "0" })}${num("@vary.turn", D.vary && D.vary.turn, { l: "Turn ±", u: "degrees", min: 0, max: 180, step: 5, ph: "0" })}
       <label class="fxf chk"><input type="checkbox" data-fx="@vary.flip"${D.vary && D.vary.flip ? " checked" : ""}><span>Mirror at random</span></label></div>
@@ -238,6 +243,7 @@ function fxFit(cv0) { const cv = cv0 || (FXE.view && FXE.view.canvas); if (!cv) 
 
 // Inputs.
 document.addEventListener("input", ev => { const t = ev.target; if (!t.closest || !t.closest(".fxed")) return;
+  if (t.dataset.fxtags != null) { const tags = [...new Set(t.value.split(",").map(x => x.trim()).filter(Boolean))]; if (tags.length) FXE.def.tags = tags; else delete FXE.def.tags; fxChanged(false); return; }
   if (t.dataset.fx) { const p = t.dataset.fx; let v;
     if (t.type === "checkbox") v = t.checked; else if (t.type === "number" || t.type === "range") { if (t.value === "") v = undefined; else { v = Number(t.value); if (!isFinite(v)) return; } } else v = t.value;
     if (p === "main.color.m") { const C = fxGet("main.color") || {}; fxSet("main.color", v === "g" ? { m: "g", g: C.g || [[0, C.c || "#ffffff", 1], [1, C.c2 || "#ffffff", 1]] } : v === "r" ? { m: "r", c: C.c || "#ffffff", c2: C.c2 || "#ffd27a", a: C.a, a2: C.a2 } : { c: C.c || "#ffffff", a: C.a }); fxChanged(true); return; }
@@ -272,6 +278,7 @@ document.addEventListener("click", async ev => {
     FXE.open = FXE.open || {}; FXE.open[k] = on.checked; fxChanged(true); return; }
   const b = ev.target.closest && ev.target.closest("[data-act^=fx]"); if (!b) return; const a = b.dataset.act, D = FXE.def;
   if (a === "fxnew") { fxNewAsk(); return; }
+  if (a === "fxltag") { FXL.tag = b.dataset.v; render(); return; }
   if (a === "fxmake") { const p = FX_PRESETS.find(x => x.id === b.dataset.v), def = p ? JSON.parse(JSON.stringify(p)) : FX_BLANK(); if (p) def.name = p.name.replace(/\s*\(.*\)$/, ""); closeModal();
     const id = await fxCreate(def); FXE.id = null; location.hash = `${genH((route() || {}).camp)}/effects/${id}`; return; }
   if (a === "fxdup") { const d = S.effects.get(b.dataset.id); if (!d) return; await fxCreate(Object.assign(JSON.parse(JSON.stringify(d)), { name: (d.name || "Effect") + " (copy)" })); toast("Copied."); render(); return; }
@@ -361,3 +368,119 @@ document.addEventListener("click", async ev => { const b = ev.target.closest && 
   const fx = (e.fx || []).slice(); fx.splice(Number(b.dataset.k), 1); await safeWrite(() => S.db.doc("entries/" + b.dataset.id).update({ fx })); });
 // Leaving the editor with changes waiting: save them now.
 window.addEventListener("hashchange", () => { if (FXE.dirty) { clearTimeout(FXE.saveT); fxSave(); } const r = route(); if (!(r.v === "gen" && r.kind === "effects" && r.type === FXE.id)) { FXE.view = null; FXE.def = null; FXE.id = null; } });
+
+// ===== Particles on the tabletop =====
+// What's playing is saved with the map: on a token (vtttokens/<id>.pfx) or on the map itself (vttpages/<id>.pfx), as
+// [{ k, src, n (name), d (a copy of the effect), s (seed), t (when it started, ms), dir, x, y (map ones) }]. Every
+// screen plays it from those (same seed, same start), so players see what the GM sees, and the effect needs nothing
+// from the GM's library. Looping ones keep going until stopped; one-off ones take themselves off when they end.
+// An effect on a token is drawn only where the token is: hidden by fog, a level or the GM layer, its effects are too.
+const VPFX = { inst: new Map(), view: null, pick: "", q: "", kind: "all", tag: "", sweep: 0, aim: null, vis: 0 };
+const vPfxClean = d => JSON.parse(JSON.stringify(d, (k, v) => k === "_c" || k === "created" || k === "updated" ? undefined : v));
+// Every effect there is to choose: the presets, then yours. src "p:<preset>" or "m:<yours>".
+function vPfxAll() { return FX_PRESETS.map(p => ({ src: "p:" + p.id, name: p.name, tags: [p.group], d: p, pre: true }))
+  .concat(fxLib().map(([id, d]) => ({ src: "m:" + id, name: d.name || "Effect", tags: d.tags || [], d, pre: false }))); }
+const vPfxDef = src => { const [k, id] = String(src).split(/:(.*)/); return k === "p" ? FX_PRESETS.find(p => p.id === id) : S.effects && S.effects.get(id); };
+const vPfxLen = d => fxLength(d) + 0.6;
+// The effects playing on this map: [{ key, e, tok, where }].
+function vPfxNow(cur) { const out = []; if (!cur || !cur.p) return out;
+  (cur.p.pfx || []).forEach(e => out.push({ key: "p:" + e.k, e, tok: null }));
+  (S.vttTokens || new Map()).forEach((t, id) => { if (t.page === cur.id && Array.isArray(t.pfx)) t.pfx.forEach(e => out.push({ key: "t:" + id + ":" + e.k, e, tok: id })); });
+  return out; }
+// Keep what's drawn in step with what's saved: start new ones (from when they began), let stopped ones fade out.
+function vPfxSync(cur) {
+  const cv = document.getElementById("vpfx"); if (!cv) return; const now = Date.now(), want = new Set();
+  if (VPFX.page !== (cur && cur.id)) { VPFX.page = cur && cur.id; VPFX.inst.clear(); }
+  vPfxNow(cur).forEach(({ key, e, tok }) => { want.add(key); if (VPFX.inst.has(key) || !e.d) return; const at = Math.max(0, (now - (e.t || now)) / 1000);
+    if (!e.d.loop && at > vPfxLen(e.d)) return; const t = tok && S.vttTokens.get(tok), P = fxPlaceOf(e.d);
+    const fx = fxPlay(e.d, { x: e.x || 0, y: e.y || 0, dir: e.dir || 0, seed: e.s || 1, scale: t && P.fit ? vTokSz(t) : 1, at }); fx.tok = tok; fx.key = key; VPFX.inst.set(key, fx); });
+  VPFX.inst.forEach((fx, key) => { if (!want.has(key)) fx.stopped = true; });
+  if (!VPFX.view || VPFX.view.canvas !== cv) { if (VPFX.view) FXV.delete(VPFX.view);
+    VPFX.view = fxView(cv, { lift: 0.8, pre: vPfxPre, onDone: fx => VPFX.inst.delete(fx.key) }); }
+  VPFX.view.fx = [...VPFX.inst.values()]; if (VPFX.view.fx.length || VPFX.aim) fxKick();
+  if (vCanEdit() && now - VPFX.sweep > 3000) { VPFX.sweep = now; vPfxSweep(cur); }
+}
+// Each frame: the camera follows the map's pan and zoom; effects on tokens follow them (even mid-drag), and hide with them.
+function vPfxPre(v) {
+  const st = document.getElementById("vstage"); if (!st) return; const sr = st.getBoundingClientRect(), cr = v.canvas.getBoundingClientRect(), ppu = (VTT.zoom || 1) * VCELL;
+  v.ppu = ppu; v.cx = (cr.left + cr.width / 2 - sr.left) / ppu; v.cy = (cr.top + cr.height / 2 - sr.top) / ppu;
+  const check = performance.now() - VPFX.vis > 200; if (check) VPFX.vis = performance.now();
+  v.fx.forEach(fx => { if (!fx.tok) { if (check) fx.hidden = !!VTT.fogSeen && !VTT.fogSeen(fx.x, fx.y); return; } const el = document.querySelector(`.vtok[data-tid="${CSS.escape(fx.tok)}"]`);
+    if (!el) { fx.hidden = true; return; } fx.x = (el.offsetLeft + el.offsetWidth / 2) / VCELL; fx.y = (el.offsetTop + el.offsetHeight / 2) / VCELL;
+    if (check || fx.hidden == null) { const cs = getComputedStyle(el); fx.hidden = cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) < 0.1 || el.classList.contains("lvlhid"); } });
+  v.always = !!VPFX.aim;
+}
+// Aiming: a line from where it'll start to the pointer, drawn over the map while you drag.
+function vPfxAimDraw(ctx, view) { const A = VPFX.aim; if (!A) return; const p = view.ppu, x = (A.x - view.ox) * p, y = (A.y - view.oy) * p, a = A.dir * Math.PI / 180, L = Math.max(30, A.len * p);
+  ctx.strokeStyle = "rgba(255,220,140,.9)"; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = "rgba(255,220,140,.9)"; ctx.beginPath(); ctx.arc(x, y, 4, 0, FX_TAU); ctx.fill(); }
+// A press on the map with the Particles tool: on a token, or a square (snapped the way the effect sits); drag to aim; let go to play it.
+function vPfxDown(ev, cur, x, y) {
+  const d = vPfxDef(VPFX.pick); if (!d) { toast("Choose an effect in the panel first."); return; }
+  const te = ev.target.closest && ev.target.closest(".vtok"), tid = te && te.dataset.tid, t = tid && S.vttTokens.get(tid), P = fxPlaceOf(d);
+  let ox, oy; if (t) { const s = vTokSz(t); ox = t.x + s / 2; oy = t.y + s / 2; } else { const sn = fxSnap(x, y, P.at); ox = sn.x; oy = sn.y; }
+  VPFX.aim = { x: ox, y: oy, dir: VPFX.lastDir || 0, len: 0, tok: tid || null }; if (VPFX.view) { VPFX.view.onFrame = (ctx, view) => vPfxAimDraw(ctx, view); fxKick(); }
+  const move = e => { const [mx, my] = vPt(e), dx = mx - VPFX.aim.x, dy = my - VPFX.aim.y; VPFX.aim.len = Math.hypot(dx, dy); if (VPFX.aim.len > 0.35) VPFX.aim.dir = Math.round(Math.atan2(dy, dx) * 180 / Math.PI); };
+  const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); const A = VPFX.aim; VPFX.aim = null; if (VPFX.view) VPFX.view.onFrame = null;
+    VPFX.lastDir = A.dir; vPfxPlay(cur, A.tok, A.x, A.y, A.dir); };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+}
+async function vPfxPlay(cur, tid, x, y, dir) {
+  const d = vPfxDef(VPFX.pick); if (!d || !cur) return; const e = { k: "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), src: VPFX.pick, n: d.name || "Effect", d: vPfxClean(d), s: Math.floor(Math.random() * 1e9), t: Date.now(), dir: dir || 0 };
+  if (tid) { const t = S.vttTokens.get(tid); if (!t) return; const list = (t.pfx || []).concat([e]); S.vttTokens.set(tid, Object.assign({}, t, { pfx: list })); vPatch("vtttokens/" + tid, { pfx: list }); }
+  else { e.x = x; e.y = y; const list = (cur.p.pfx || []).concat([e]); cur.p.pfx = list; vPatch("vttpages/" + cur.id, { pfx: list }); }
+  vPfxSync(cur); vPfxPanelRefresh();
+  if (!d.loop) setTimeout(() => vPfxStop(tid, e.k, true), vPfxLen(d) * 1000 + 800);
+}
+// Stop one (its particles fade out), or every one on this map.
+async function vPfxStop(tid, k, quiet) {
+  const cur = vPageNow(); if (!cur) return;
+  if (tid) { const t = S.vttTokens.get(tid); if (!t || !(t.pfx || []).some(e => e.k === k)) return; const list = t.pfx.filter(e => e.k !== k); S.vttTokens.set(tid, Object.assign({}, t, { pfx: list })); vPatch("vtttokens/" + tid, { pfx: list }); }
+  else { if (!(cur.p.pfx || []).some(e => e.k === k)) return; const list = cur.p.pfx.filter(e => e.k !== k); cur.p.pfx = list; vPatch("vttpages/" + cur.id, { pfx: list }); }
+  vPfxSync(cur); if (!quiet || VTT.tool === "pfx") vPfxPanelRefresh(); }
+// One-off effects that ended while nobody was here to take them off.
+function vPfxSweep(cur) { const now = Date.now(); vPfxNow(cur).forEach(({ e, tok }) => { if (e.d && !e.d.loop && now - (e.t || 0) > (vPfxLen(e.d) + 5) * 1000) vPfxStop(tok, e.k, true); }); }
+setInterval(() => { if (route().v === "vttc") { const cur = vPageNow(); if (cur && vCanEdit()) vPfxSweep(cur); } }, 10000);
+
+// The Particles panel (right-hand side, with the tool on): what's playing, then every effect to choose from.
+function vPfxSideHtml(cur) {
+  const all = vPfxAll(), tags = [...new Set(all.filter(x => VPFX.kind === "all" || (VPFX.kind === "pre") === x.pre).flatMap(x => x.tags))].sort((a, b) => a.localeCompare(b));
+  if (VPFX.tag && !tags.includes(VPFX.tag)) VPFX.tag = "";
+  // For the creatures on this map: the effects given to them, and any tagged with their name.
+  const crea = []; (S.vttTokens || new Map()).forEach((t, id) => { if (t.page !== cur.id) return; const e = t.ref && t.ref.startsWith("e:") ? S.entries.get(t.ref.slice(2)) : null; const names = [vTokName(t), e && e.title].filter(Boolean).map(s => s.toLowerCase());
+    const own = all.filter(x => (!x.pre && e && (e.fx || []).some(f => "m:" + f.id === x.src)) || x.tags.some(g => names.includes(String(g).toLowerCase())));
+    own.forEach(x => { if (!crea.some(c => c.src === x.src && c.who === (e ? e.title : vTokName(t)))) crea.push({ src: x.src, name: x.name, who: e ? e.title : vTokName(t) }); }); });
+  const playing = vPfxNow(cur);
+  return `<div class="vpfxside"><h2>Particles</h2>
+    ${playing.length ? `<div class="vpfxplay"><span class="vlab">Playing here</span>${playing.map(({ e, tok }) => { const t = tok && S.vttTokens.get(tok);
+      return `<div class="vpfxon"><span>${esc(e.n || "Effect")} <small class="muted">${t ? "on " + esc(vTokName(t)) : "on the map"}${e.d && !e.d.loop ? " · once" : ""}</small></span><button class="iconbtn" data-act="vpfxstop" data-id="${esc(tok || "")}" data-k="${esc(e.k)}" title="Stop it" aria-label="Stop ${esc(e.n || "effect")}">■</button></div>`; }).join("")}
+      ${playing.length > 1 ? `<button class="btn ghost small" data-act="vpfxstopall">Stop them all</button>` : ""}</div>` : ""}
+    <p class="muted small">${VPFX.pick ? `<b>${esc((vPfxDef(VPFX.pick) || {}).name || "")}</b>: click a token to put it on them, or a square to put it there. Press and drag to aim it.` : "Choose an effect, then click a token or a square."} Looping ones keep going until you stop them.</p>
+    ${crea.length ? `<span class="vlab">For creatures here</span><div class="vpfxcrea">${crea.map(c => `<button class="chip${VPFX.pick === c.src ? " on" : ""}" data-act="vpfxpick" data-v="${esc(c.src)}" title="${esc(c.who)}">${esc(c.name)} <small class="muted">${esc(c.who)}</small></button>`).join("")}</div>` : ""}
+    <input type="search" id="vpfx-q" placeholder="Search effects…" value="${esc(VPFX.q)}" aria-label="Search effects">
+    <div class="seg vpfxkind">${[["all", "All"], ["pre", "Presets"], ["mine", "Mine"]].map(([k, l]) => `<button class="${VPFX.kind === k ? "on" : ""}" data-act="vpfxkind" data-v="${k}" aria-pressed="${VPFX.kind === k}">${l}</button>`).join("")}</div>
+    ${tags.length ? `<div class="vpfxtags">${["", ...tags].map(g => `<button class="chip small${VPFX.tag === g ? " on" : ""}" data-act="vpfxtag" data-v="${esc(g)}">${g ? esc(g) : "Any tag"}</button>`).join("")}</div>` : ""}
+    <div class="vpfxlist" id="vpfx-list">${vPfxListHtml(all)}</div>
+    <p class="muted small">Make and change effects in <a href="#gen/effects">Generator → Effects</a>.</p></div>`;
+}
+function vPfxListHtml(all) {
+  const words = VPFX.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const list = (all || vPfxAll()).filter(x => (VPFX.kind === "all" || (VPFX.kind === "pre") === x.pre) && (!VPFX.tag || x.tags.includes(VPFX.tag)) && words.every(w => (x.name + " " + x.tags.join(" ")).toLowerCase().includes(w)));
+  setTimeout(vPfxThumbs, 0);
+  return list.length ? list.map(x => `<button type="button" class="vpfxrow${VPFX.pick === x.src ? " on" : ""}" data-act="vpfxpick" data-v="${esc(x.src)}" aria-pressed="${VPFX.pick === x.src}"><canvas data-pfxthumb="${esc(x.src)}"></canvas><span><b>${esc(x.name)}</b><small class="muted">${x.pre ? "Preset" : "Yours"}${x.tags.length ? " · " + x.tags.map(esc).join(", ") : ""} · ${x.d.loop ? "loops" : "once"}</small></span></button>`).join("")
+    : `<p class="muted small">No effects match.</p>`;
+}
+// Little pictures, made once each (and again if the effect changes).
+const VPFX_TH = new Map();
+function vPfxThumbs() { document.querySelectorAll("canvas[data-pfxthumb]").forEach(cv => { const d = vPfxDef(cv.dataset.pfxthumb); if (!d) return; const key = cv.dataset.pfxthumb + "|" + (d.updated || "");
+  let src = VPFX_TH.get(key); if (!src) { src = document.createElement("canvas"); src.style.cssText = "width:96px;height:60px;position:absolute;left:-9999px"; document.body.appendChild(src); fxThumb(src, d); src.remove(); VPFX_TH.set(key, src); }
+  cv.width = src.width; cv.height = src.height; cv.getContext("2d").drawImage(src, 0, 0); }); }
+function vPfxPanelRefresh() { if (VTT.tool !== "pfx") return; const s = document.getElementById("vside"); if (!s) return; const a = document.activeElement, typing = a && a.id === "vpfx-q", pos = typing ? a.selectionStart : 0;
+  s.innerHTML = vPfxSideHtml(vPageNow()); if (typing) { const q = document.getElementById("vpfx-q"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (e) { } } } }
+document.addEventListener("input", ev => { if (ev.target && ev.target.id === "vpfx-q") { VPFX.q = ev.target.value; const l = document.getElementById("vpfx-list"); if (l) l.innerHTML = vPfxListHtml(); } });
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act^=vpfx]"); if (!b) return; const a = b.dataset.act;
+  if (a === "vpfxpick") { VPFX.pick = VPFX.pick === b.dataset.v ? "" : b.dataset.v; vPfxPanelRefresh(); return; }
+  if (a === "vpfxkind") { VPFX.kind = b.dataset.v; vPfxPanelRefresh(); return; }
+  if (a === "vpfxtag") { VPFX.tag = b.dataset.v; vPfxPanelRefresh(); return; }
+  if (a === "vpfxstop") { vPfxStop(b.dataset.id || null, b.dataset.k); return; }
+  if (a === "vpfxstopall") { const cur = vPageNow(); vPfxNow(cur).forEach(({ e, tok }) => vPfxStop(tok, e.k, true)); setTimeout(vPfxPanelRefresh, 50); return; } });
