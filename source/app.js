@@ -486,6 +486,8 @@ function connectDb(db) {
   }, onErr);
   // The GM's list of features to add to the app (its own collection, so it never reaches players).
   if (!READONLY) db.doc("devlist/main").onSnapshot(snap => { S.devlist = snap.exists ? snap.data() : null; if (route().v === "home" && !(document.activeElement && document.activeElement.id === "dl-new")) render(); }, () => {});
+  // Particle effects (the GM's; made in the Generator).
+  if (!READONLY) db.collection("effects").onSnapshot(snap => { S.effects = new Map(snap.docs.filter(d => d.exists).map(d => [d.id, d.data()])); fxLibChanged(); }, () => {});
   db.doc("settings/harvest").onSnapshot(snap => { S.harvestCfg = snap.exists ? snap.data() : {}; }, () => {});
   db.doc("settings/vttlights").onSnapshot(snap => { S.vttLightDoc = snap.exists ? snap.data() : null; if (typeof vRefresh === "function" && document.getElementById("vstage")) vRefresh(); }, () => {});
   db.doc("settings/vttconds").onSnapshot(snap => { S.vttCondDoc = snap.exists ? snap.data() : null; if (typeof vRefresh === "function" && document.getElementById("vstage")) vRefresh(); }, () => {});
@@ -565,6 +567,7 @@ function render() {
   beLeave(r);
   // The book editor stays put while snapshots arrive; only its embedded previews refresh.
   if (r.v === "bookedit" && BE.id === r.id && document.querySelector(".bookeditor")) { beRefresh(); return; }
+  if (r.v === "gen" && r.kind === "effects" && r.type && typeof FXE !== "undefined" && FXE.id === r.type && FXE.def && document.querySelector(".fxed")) { fxUsersRefresh(); return; } // (the effect editor keeps its own state)
   // The tabletop board stays mounted while updates arrive; only its layers redraw.
   if (r.v === "vttc" && S.vttCamps && S.vttCamps.has(r.id)) { const root = document.querySelector(".vtt"); if (root && root.dataset.camp === r.id && VTT.mountedKey === r.id + "|" + vCurrentPage(r.id) && document.getElementById("vstage") && !!document.getElementById("vmaps") === !!(VTT.mapsOpen && !READONLY)) { vMapsRefresh(); const bar = root.querySelector(".vttbar"), fresh = document.createElement("div"); fresh.innerHTML = viewVttCamp(r.id); const nb = fresh.querySelector(".vttbar"); if (bar && nb && bar.innerHTML !== nb.innerHTML) bar.innerHTML = nb.innerHTML; vRefresh(); return; } }
   const main = $("#main");
@@ -1173,6 +1176,7 @@ function creatureHtml(id, e) {
     ${lootHtml(e.loot, "Harvest table", creatureSizeNum(e))}
     ${e.body && e.body.trim() ? `<h2 class="sect">Lore</h2><div class="prose main">${md(e.body, { entryId: id })}</div>` : ""}
     ${sb.features ? `<h2 class="sect">Traits and actions</h2>${featuresHtml(sb, id)}` : ""}
+    ${typeof fxCreatureHtml === "function" ? fxCreatureHtml(id, e) : ""}
     ${ssEntryHtml(id, e)}`;
 }
 // Magic items, styled after the Google Docs style guide: Cinzel title in deep red, grey italic subtitle over a gold line,
@@ -1683,7 +1687,7 @@ async function migrateAverages() {
 
 // ----- Library file -----
 function libraryData() {
-  return { kind: "lore-codex-backup", version: 2, at: new Date().toISOString(), entries: Object.fromEntries(S.entries), tags: Object.fromEntries(S.tags), books: Object.fromEntries(S.books), characters: Object.fromEntries(S.chars), encounters: Object.fromEntries(S.encs || new Map()), vttcamps: Object.fromEntries(S.vttCamps || new Map()), vttpages: Object.fromEntries(S.vttPages || new Map()), vtttokens: Object.fromEntries(S.vttTokens || new Map()), vttfog: Object.fromEntries(S.vttFog || new Map()), vttdraw: Object.fromEntries(S.vttDraw || new Map()), devlist: S.devlist ? { main: S.devlist } : {}, map: S.meta ? { meta: S.meta, towns: S.towns } : null };
+  return { kind: "lore-codex-backup", version: 2, at: new Date().toISOString(), entries: Object.fromEntries(S.entries), tags: Object.fromEntries(S.tags), books: Object.fromEntries(S.books), characters: Object.fromEntries(S.chars), encounters: Object.fromEntries(S.encs || new Map()), vttcamps: Object.fromEntries(S.vttCamps || new Map()), vttpages: Object.fromEntries(S.vttPages || new Map()), vtttokens: Object.fromEntries(S.vttTokens || new Map()), vttfog: Object.fromEntries(S.vttFog || new Map()), vttdraw: Object.fromEntries(S.vttDraw || new Map()), devlist: S.devlist ? { main: S.devlist } : {}, effects: Object.fromEntries(S.effects || new Map()), map: S.meta ? { meta: S.meta, towns: S.towns } : null };
 }
 function itemStatsHtml(it, noCost) {
   const st = it.stats || {}, u = useInfo(it);
@@ -1724,7 +1728,7 @@ async function exportReadOnly() {
   const btn = document.querySelector('[data-act="exportro"]'); if (btn) { btn.disabled = true; btn.textContent = "Packing…"; }
   try {
     const data = libraryData();
-    delete data.kind; delete data.settings; delete data.devlist;
+    delete data.kind; delete data.settings; delete data.devlist; delete data.effects;
     // Anything marked hidden from players stays out of the friends' copy.
     for (const [id, e] of Object.entries(data.entries)) if (e.hidden) delete data.entries[id];
     for (const [id, b] of Object.entries(data.books)) if (b.hidden) delete data.books[id];

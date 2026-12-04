@@ -1617,8 +1617,9 @@ function viewGen(camp, kind, type) {
       <div class="gencards">${card("building", "🏠", "Buildings", "Houses, shops, taverns, temples, castles, or draw your own: every floor, room, door and stair.", true)}${card("village", "🏡", "Villages", "Houses along the roads, the church and mill, fields, woods, rivers and mountains.", true)}${card("town", "🏘", "Towns", "Streets from the gates to the market place, burgage plots, the church, the wall and its towers.", true)}${card("city", "🏰", "Cities", "A walled city with its districts, river, castle and guild halls.", true)}${card("rooms", "🚪", "Rooms", "Every room in every building: an example of it furnished, and what it's for.", true)}${card("furniture", "🪑", "Furniture", "The pieces buildings are furnished with: see them, change them, add your own.", true)}</div>
       ${genSavedHtml(camp)}
       <h2 class="sect">Effects</h2>
-      <div class="gencards">${card("effects", "✨", "Particle effects", "Fire, smoke, magic and weather for the tabletop.", false)}</div></section>`;
+      <div class="gencards">${card("effects", "✨", "Particle effects", "Fire, smoke, magic and weather, made from code. Give them to creatures.", true)}</div></section>`;
   }
+  if (kind === "effects") return type ? fxEditorHtml(camp, type) : fxLibHtml(camp);
   if (kind === "furniture") return genFurnView(camp, back);
   if (kind === "rooms") return genRoomsView(camp, back);
   if (kind === "village") return viewVillageGen(camp);

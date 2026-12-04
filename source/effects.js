@@ -1,0 +1,322 @@
+// ===== Particle effects: the library and the editor (Generator → Effects), and creatures' effects =====
+// An effect is saved in effects/<id>: { name, dur, loop, em: [emitters], created, updated }. Creatures list theirs in
+// entry.fx: [{ id, on: "aura" | "action", act: "Fire Breath" }]. GM only.
+
+const FXE = { id: null, def: null, sel: 0, view: null, dir: 0, bg: "grass", ppu: 0, saveT: 0, playT: 0, dirty: false };
+const fxLib = () => [...(S.effects || new Map()).entries()].sort((a, b) => String(a[1].name || "").localeCompare(String(b[1].name || "")));
+const fxUsers = id => [...(S.entries || new Map()).entries()].filter(([, e]) => e && e.type === "creature" && Array.isArray(e.fx) && e.fx.some(f => f.id === id));
+function fxLibChanged() { const r = route(); if (r.v !== "gen" || r.kind !== "effects") { if (r.v === "entry" && document.querySelector(".fxcre")) render(); return; }
+  if (r.type && FXE.id === r.type && FXE.def) return; // (the editor keeps its own copy while it's open)
+  if (!(document.activeElement && document.activeElement.closest && document.activeElement.closest(".fxlib"))) render(); }
+
+// ----- Pictures of effects: a still frame for a card, or one playing on hover -----
+// Where the particles are after some time, to frame the picture: centre and pixels per square.
+function fxFrameOf(def, secs, w, h, dir) {
+  const fx = fxPlay(def, { seed: 5, dir: dir || 0 }); fxAdvance(fx, secs); const xs = [], ys = [], ss = [];
+  fx.ems.forEach(E => { for (let i = 0; i < E.n; i++) { xs.push(E.x[i]); ys.push(E.y[i] - E.z[i] * 0.8); ss.push(E.s0[i]); } });
+  // Frame most of them (leaving out the farthest few: a wisp of smoke shouldn't shrink the fire).
+  const q = (a, f) => { const b = a.slice().sort((u, v) => u - v); return b[Math.min(b.length - 1, Math.max(0, Math.round((b.length - 1) * f)))]; };
+  let x0 = -1, y0 = -1, x1 = 1, y1 = 1; if (xs.length) { const pad = q(ss, 0.5) * 0.8 + 0.2; x0 = q(xs, 0.04) - pad; x1 = q(xs, 0.96) + pad; y0 = q(ys, 0.04) - pad; y1 = q(ys, 0.96) + pad; } const bw = Math.max(1.5, x1 - x0), bh = Math.max(1.5, y1 - y0), ppu = Math.max(6, Math.min(90, Math.min(w / bw, h / bh) * 0.82));
+  return { fx, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, ppu };
+}
+const fxShowAt = def => def.loop ? 2.5 : Math.min(fxLength(def) * 0.35, (def.dur || 1) * 0.6 + 0.15);
+function fxThumb(cv, def) {
+  try { const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.round((cv.clientWidth || 200) * dpr), h = Math.round((cv.clientHeight || 120) * dpr); cv.width = w; cv.height = h;
+    const ctx = cv.getContext("2d"), F = fxFrameOf(def, fxShowAt(def), w, h), view = { ppu: F.ppu, ox: F.cx - w / 2 / F.ppu, oy: F.cy - h / 2 / F.ppu };
+    fxBg(ctx, view, "grass"); fxDraw(ctx, F.fx, view); } catch (e) { console.warn(e); }
+}
+// A background under the preview: ground and the map's squares.
+const FX_BGS = { grass: ["Grass", "#2b3326", "rgba(255,255,255,.07)"], stone: ["Stone floor", "#3b3b3e", "rgba(0,0,0,.35)"], wood: ["Wooden floor", "#4a3526", "rgba(0,0,0,.3)"], night: ["Night", "#0d1015", "rgba(255,255,255,.05)"], light: ["Parchment", "#d9ccb0", "rgba(0,0,0,.12)"] };
+function fxBg(ctx, view, bg) {
+  const B = FX_BGS[bg] || FX_BGS.grass, W = ctx.canvas.width, H = ctx.canvas.height, p = view.ppu; ctx.fillStyle = B[1]; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = B[2]; ctx.lineWidth = 1; ctx.beginPath(); const fx = -((view.ox % 1) + 1) % 1 * p, fy = -((view.oy % 1) + 1) % 1 * p;
+  for (let x = fx; x < W; x += p) { ctx.moveTo(Math.round(x) + 0.5, 0); ctx.lineTo(Math.round(x) + 0.5, H); } for (let y = fy; y < H; y += p) { ctx.moveTo(0, Math.round(y) + 0.5); ctx.lineTo(W, Math.round(y) + 0.5); } ctx.stroke();
+}
+// A card's canvas playing while the pointer is over it.
+const FX_HOVER = new WeakMap();
+function fxHoverOn(cv, def) { if (FX_HOVER.has(cv)) return; const r = cv.getBoundingClientRect(), F = fxFrameOf(def, fxShowAt(def), r.width, r.height);
+  const v = fxView(cv, { ppu: F.ppu, cx: F.cx, cy: F.cy, bg: (ctx, view) => fxBg(ctx, view, "grass"), onDone: () => setTimeout(() => { if (FX_HOVER.get(cv) === v) v.fx.push(fxPlay(def, {})); }, 400) });
+  v.fx.push(fxPlay(def, {})); FX_HOVER.set(cv, v); }
+function fxHoverOff(cv, def) { const v = FX_HOVER.get(cv); if (!v) return; FX_HOVER.delete(cv); FXV.delete(v); fxThumb(cv, def); }
+
+// ----- The library -----
+function fxLibHtml(camp) {
+  const list = fxLib();
+  setTimeout(() => document.querySelectorAll(".fxlib canvas[data-fx]").forEach(cv => { const d = S.effects.get(cv.dataset.fx); if (d) fxThumb(cv, d); }), 0);
+  return `<section class="page fxlib"><a href="${genH(camp)}" class="vback">← Generator</a><h1>Particle effects</h1>
+    <p class="muted">Fire, smoke, magic and weather, made from code: no pictures. Make one from a preset, then change anything. Give effects to creatures so their auras and actions show on the tabletop (coming next). Only you can see these.</p>
+    <div class="acts"><button class="btn" data-act="fxnew">＋ New effect</button></div>
+    ${list.length ? `<div class="fxcards">${list.map(([id, d]) => { const u = fxUsers(id).length;
+      return `<article class="fxcard"><a class="fxpic" href="${genH(camp)}/effects/${esc(id)}" data-fxhover="${esc(id)}"><canvas data-fx="${esc(id)}"></canvas></a><div class="fxcbody"><strong>${esc(d.name || "Effect")}</strong>
+        <span class="muted small">${d.loop ? "Loops" : `Plays once, ${fxNum(d.dur || 1)} s`} · ${(d.em || []).length} emitter${(d.em || []).length === 1 ? "" : "s"}${u ? ` · ${u} creature${u === 1 ? "" : "s"}` : ""}</span>
+        <div class="acts"><a class="btn small" href="${genH(camp)}/effects/${esc(id)}">Edit</a><button class="btn ghost small" data-act="fxdup" data-id="${esc(id)}">Duplicate</button><button class="btn ghost small danger" data-act="fxdel" data-id="${esc(id)}">Delete</button></div></div></article>`; }).join("")}</div>`
+      : `<p class="muted">No effects yet. Press <b>New effect</b> and start from a preset.</p>`}</section>`;
+}
+const fxNum = v => String(Math.round(v * 100) / 100);
+function fxNewAsk() {
+  const groups = [...new Set(FX_PRESETS.map(p => p.group))];
+  openModal(`<h2>New effect</h2><p class="muted small">Start from a preset, or from nothing.</p><div class="fxpresets">
+    <button type="button" class="fxpre blank" data-act="fxmake" data-v=""><canvas></canvas><span>Blank</span></button>
+    ${groups.map(g => `<h3 class="sect">${esc(g)}</h3><div class="fxpregrid">${FX_PRESETS.filter(p => p.group === g).map(p => `<button type="button" class="fxpre" data-act="fxmake" data-v="${esc(p.id)}" data-fxhoverp="${esc(p.id)}"><canvas data-pre="${esc(p.id)}"></canvas><span>${esc(p.name)}</span></button>`).join("")}</div>`).join("")}</div>
+    <div class="acts"><button class="btn ghost" data-act="closemodal">Cancel</button></div>`, m => {
+    m.querySelector(".mbox").classList.add("fxprebox"); requestAnimationFrame(() => m.querySelectorAll("canvas[data-pre]").forEach(cv => fxThumb(cv, FX_PRESETS.find(p => p.id === cv.dataset.pre)))); });
+}
+const FX_BLANK = () => ({ name: "New effect", dur: 1, loop: true, em: [fxBlankEm()] });
+const fxBlankEm = n => ({ name: n || "Particles", main: { life: fxR(0.8, 1.4), speed: fxR(0.5, 1.5), size: fxR(0.1, 0.2), color: { c: "#ffd27a" }, max: 200 }, emit: { rate: 30 }, shape: { type: "circle", r: 0.3 }, col: { on: true, g: [[0, "#ffffff", 0], [0.15, "#ffffff", 1], [1, "#ffffff", 0]] }, render: { sp: "glow", blend: "add" } });
+async function fxCreate(def) { const id = "fx" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), doc = Object.assign(JSON.parse(JSON.stringify(def)), { created: new Date().toISOString(), updated: new Date().toISOString() });
+  delete doc.id; delete doc.group; S.effects = S.effects || new Map(); S.effects.set(id, doc); await safeWrite(() => S.db.doc("effects/" + id).set(doc)); return id; }
+
+// ----- The editor -----
+function fxEditorHtml(camp, id) {
+  const d0 = S.effects && S.effects.get(id); if (!d0) return `<section class="page"><a href="${genH(camp)}/effects" class="vback">← Effects</a><p class="muted">${S.effects ? "That effect isn't here any more." : "Opening…"}</p></section>`;
+  if (FXE.id !== id || !FXE.def) Object.assign(FXE, { id, def: JSON.parse(JSON.stringify(d0)), sel: 0, dir: 0, ppu: 0, dirty: false });
+  setTimeout(fxMountPreview, 0);
+  return `<section class="page fxed"><a href="${genH(camp)}/effects" class="vback">← Effects</a>
+    <div class="fxedgrid"><div class="fxleft"><div class="fxprev"><canvas id="fx-canvas"></canvas><div class="fxhud"><span id="fx-count"></span></div></div>
+      <div class="fxbar"><button class="btn small" data-act="fxplay" id="fx-pp" title="Play or pause">Pause</button><button class="btn ghost small" data-act="fxrestart" title="From the start">↺ Again</button>
+        <label class="fxsel"><span>Speed</span><select id="fx-speed">${[0.25, 0.5, 1, 2].map(v => `<option value="${v}"${v === 1 ? " selected" : ""}>${v}×</option>`).join("")}</select></label>
+        <label class="fxsel"><span>Ground</span><select id="fx-bg">${Object.entries(FX_BGS).map(([k, b]) => `<option value="${k}"${k === FXE.bg ? " selected" : ""}>${b[0]}</option>`).join("")}</select></label>
+        <button class="btn ghost small" data-act="fxfit" title="Frame the effect">⤢ Fit</button><button class="btn ghost small" data-act="fxzoom" data-v="1.25" title="Zoom in">＋</button><button class="btn ghost small" data-act="fxzoom" data-v="0.8" title="Zoom out">−</button></div>
+      <p class="muted small">Each square is 5 ft. Drag in the picture to aim it (cones, lines and anything with a direction). <span id="fx-saved" class="fxsaved"></span></p>
+      <div id="fx-users">${fxUsersHtml(id)}</div></div>
+    <div class="fxright" id="fx-form">${fxFormHtml()}</div></div></section>`;
+}
+function fxUsersHtml(id) { const u = fxUsers(id);
+  return `<h2 class="sect">Creatures <span>${u.length}</span></h2>${u.length ? `<div class="fxusers">${u.map(([eid, e]) => { const f = e.fx.find(x => x.id === id); return `<span class="chip fxuser"><a href="#entry-${esc(eid)}">${esc(e.title || "Creature")}</a><small class="muted">${f.on === "action" ? esc(f.act || "an action") : "always on"}</small><button type="button" data-act="fxunassign" data-id="${esc(eid)}" title="Take it off" aria-label="Take it off">×</button></span>`; }).join("")}</div>` : `<p class="muted small">No creatures have this yet.</p>`}
+    <button class="btn ghost small" data-act="fxassign">Give it to creatures…</button>`; }
+
+// The settings: the effect, its emitters (tabs), and the chosen emitter's modules.
+function fxFormHtml() {
+  const D = FXE.def, E = D.em[FXE.sel] || D.em[0]; if (!E) return `<p class="muted">No emitters.</p><button class="btn" data-act="fxemadd">＋ Add an emitter</button>`; fxNorm(E);
+  const M = E.main, S_ = E.shape, others = D.em.map((e, i) => [i, e.name || `Emitter ${i + 1}`]).filter(([i]) => i !== FXE.sel);
+  const num = (path, v, o) => `<label class="fxf"><span>${o.l}${o.u ? ` <small class="muted">${o.u}</small>` : ""}</span><input type="number" data-fx="${path}" value="${v == null ? "" : esc(v)}"${o.min != null ? ` min="${o.min}"` : ""}${o.max != null ? ` max="${o.max}"` : ""} step="${o.step || "any"}"${o.ph ? ` placeholder="${o.ph}"` : ""}></label>`;
+  const sel = (path, v, opts, l) => `<label class="fxf"><span>${l}</span><select data-fx="${path}">${opts.map(([k, t]) => `<option value="${esc(k)}"${String(v) === String(k) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
+  const mod = (key, title, body, help) => { const on = key === "main" || key === "emit" || key === "shape" || key === "render" || key === "subs" || (E[key] && E[key].on);
+    return `<details class="fxmod${on ? " on" : ""}" data-mod="${key}"${FXE.open && FXE.open[key] ? " open" : ""}><summary>${["main", "emit", "shape", "render", "subs"].includes(key) ? "" : `<input type="checkbox" class="fxon" data-fxon="${key}"${on ? " checked" : ""} title="On or off" aria-label="${esc(title)} on">`}<span>${title}</span>${help ? `<small class="muted">${help}</small>` : ""}</summary><div class="fxmodbody">${body}</div></details>`; };
+  const shapeF = { point: [], circle: ["r", "arc", "edge"], ring: ["r", "thick", "arc"], cone: ["a", "r", "len"], line: ["len", "w", "jag"], box: ["w", "h"] }[S_.type || "point"] || [];
+  const C = M.color || {};
+  return `<div class="fxtop"><label class="fxf grow"><span>Name</span><input type="text" data-fx="@name" value="${esc(D.name || "")}" maxlength="80"></label>
+      ${num("@dur", D.dur, { l: "Lasts", u: "seconds", min: 0.05, step: 0.05 })}<label class="fxf chk"><input type="checkbox" data-fx="@loop"${D.loop ? " checked" : ""}><span>Loops</span></label></div>
+    <div class="fxtabs" role="tablist">${D.em.map((e, i) => `<button type="button" role="tab" class="fxtab${i === FXE.sel ? " on" : ""}${e.off ? " off" : ""}" data-act="fxemsel" data-v="${i}">${esc(e.name || `Emitter ${i + 1}`)}</button>`).join("")}<button type="button" class="fxtab add" data-act="fxemadd" title="Add an emitter">＋</button></div>
+    <div class="fxemtools"><label class="fxf grow"><span>Emitter name</span><input type="text" data-fx="name" value="${esc(E.name || "")}" maxlength="40"></label>
+      <button class="btn ghost small" data-act="fxemoff" title="Hide or show it">${E.off ? "Show" : "Hide"}</button><button class="btn ghost small" data-act="fxemmove" data-v="-1" title="Draw it earlier (underneath)"${FXE.sel ? "" : " disabled"}>▲</button><button class="btn ghost small" data-act="fxemmove" data-v="1" title="Draw it later (on top)"${FXE.sel < D.em.length - 1 ? "" : " disabled"}>▼</button>
+      <button class="btn ghost small" data-act="fxemdup">Duplicate</button><button class="btn ghost small danger" data-act="fxemdel"${D.em.length > 1 ? "" : " disabled"}>Delete</button></div>
+    ${mod("main", "Main", `<div class="fxgrid">
+      ${fxMMHtml("main.life", M.life, "Lifetime", "seconds")}${fxMMHtml("main.speed", M.speed, "Speed", "squares/s")}${fxMMHtml("main.size", M.size, "Size", "squares")}
+      ${fxMMHtml("main.lift", M.lift, "Upward speed", "squares/s")}${fxMMHtml("main.z0", M.z0, "Start height", "squares")}${num("main.gravity", M.gravity, { l: "Gravity", u: "+ falls, − rises", step: 0.1 })}
+      ${fxMMHtml("main.rot", M.rot, "Rotation", "degrees")}${fxMMHtml("main.spin", M.spin, "Spin", "degrees/s")}${num("main.delay", M.delay, { l: "Delay", u: "seconds", min: 0, step: 0.05 })}
+      ${num("main.max", M.max, { l: "Most at once", min: 1, max: FX_MAXP, step: 1 })}${sel("main.land", M.land || "bounce", [["bounce", "Bounce"], ["stop", "Stay where it lands"], ["die", "Vanish"]], "On the ground")}${num("main.bounce", M.bounce, { l: "Bounce", u: "0–1", min: 0, max: 1, step: 0.05 })}</div>
+      <div class="fxcolour"><span class="fxlab">Start colour</span>${sel("main.color.m", C.m || "c", [["c", "One colour"], ["r", "Random between two"], ["g", "Random from a gradient"]], "")}
+        ${(C.m || "c") === "c" ? `<input type="color" data-fx="main.color.c" value="${esc(C.c || "#ffffff")}">${fxAlphaHtml("main.color.a", C.a)}`
+        : C.m === "r" ? `<input type="color" data-fx="main.color.c" value="${esc(C.c || "#ffffff")}">${fxAlphaHtml("main.color.a", C.a)}<input type="color" data-fx="main.color.c2" value="${esc(C.c2 || "#ffffff")}">${fxAlphaHtml("main.color.a2", C.a2)}`
+        : fxGradHtml("main.color.g", C.g || [[0, "#ffffff", 1], [1, "#ffffff", 1]])}</div>`, "how each particle starts")}
+    ${mod("emit", "Emission", `${fxMMHtml("emit.rate", E.emit.rate, "Rate", "a second", true)}
+      <div class="fxbursts"><span class="fxlab">Bursts <small class="muted">many at once, at a time in the effect</small></span>${(E.emit.bursts || []).map((b, k) => `<div class="fxburst">${num(`emit.bursts.${k}.t`, b.t || 0, { l: "At", u: "s", min: 0, step: 0.05 })}${fxMMHtml(`emit.bursts.${k}.n`, b.n, "How many", "")}${num(`emit.bursts.${k}.cycles`, b.cycles || 1, { l: "Times", min: 1, step: 1 })}${num(`emit.bursts.${k}.every`, b.every || 0.1, { l: "Every", u: "s", min: 0.01, step: 0.01 })}<button type="button" class="btn ghost small danger" data-act="fxburstdel" data-v="${k}" aria-label="Remove burst">×</button></div>`).join("")}
+        <button type="button" class="btn ghost small" data-act="fxburstadd">＋ Burst</button></div>`, "how many, and when")}
+    ${mod("shape", "Shape", `<div class="fxgrid">${sel("shape.type", S_.type || "point", [["point", "Point"], ["circle", "Circle (sphere)"], ["ring", "Ring"], ["cone", "Cone"], ["line", "Line"], ["box", "Box (cube)"]], "Shape")}
+      ${shapeF.includes("r") ? num("shape.r", S_.r, { l: S_.type === "cone" ? "Base radius" : "Radius", u: "squares", min: 0, step: 0.05 }) : ""}${shapeF.includes("a") ? num("shape.a", S_.a == null ? 30 : S_.a, { l: "Angle", u: "degrees (5e cone ≈ 53)", min: 0, max: 360, step: 1 }) : ""}
+      ${shapeF.includes("len") ? num("shape.len", S_.len, { l: "Length", u: "squares", min: 0, step: 0.5 }) : ""}${shapeF.includes("w") ? num("shape.w", S_.w, { l: "Width", u: "squares", min: 0, step: 0.1 }) : ""}${shapeF.includes("h") ? num("shape.h", S_.h, { l: "Depth", u: "squares", min: 0, step: 0.1 }) : ""}
+      ${shapeF.includes("arc") ? num("shape.arc", S_.arc == null ? 360 : S_.arc, { l: "Arc", u: "degrees", min: 0, max: 360, step: 5 }) : ""}${shapeF.includes("thick") ? num("shape.thick", S_.thick, { l: "Thickness", u: "0 = edge, 1 = filled", min: 0, max: 1, step: 0.05 }) : ""}
+      ${shapeF.includes("edge") ? `<label class="fxf chk"><input type="checkbox" data-fx="shape.edge"${S_.edge ? " checked" : ""}><span>From the edge only</span></label>` : ""}${shapeF.includes("jag") ? num("shape.jag", S_.jag, { l: "Zig-zag", u: "squares (lightning)", min: 0, step: 0.1 }) : ""}
+      ${sel("shape.dir", S_.dir || "shape", [["shape", "Outwards from the shape"], ["fwd", "Forwards (where it's aimed)"], ["random", "Any direction"], ["in", "Inwards"]], "Heading")}${num("shape.spread", S_.spread, { l: "Scatter", u: "0–1", min: 0, max: 1, step: 0.05 })}
+      ${num("shape.rot", S_.rot, { l: "Turn", u: "degrees", step: 5 })}${num("shape.ox", S_.ox, { l: "Offset forward", u: "squares", step: 0.1 })}${num("shape.oy", S_.oy, { l: "Offset sideways", u: "squares", step: 0.1 })}</div>`, "where they start, which way they go")}
+    ${mod("col", "Colour over lifetime", fxGradHtml("col.g", (E.col && E.col.g) || [[0, "#ffffff", 1], [1, "#ffffff", 0]]) + `<p class="muted small">Multiplies the start colour; the bar's opacity fades them in and out.</p>`)}
+    ${mod("sizeL", "Size over lifetime", fxMMHtml("sizeL.v", (E.sizeL && E.sizeL.v) || fxC([[0, 1], [1, 1]]), "Size ×", "", true))}
+    ${mod("vel", "Velocity over lifetime", `<div class="fxgrid">${fxMMHtml("vel.x", E.vel && E.vel.x, "Forward", "squares/s")}${fxMMHtml("vel.y", E.vel && E.vel.y, "Sideways", "squares/s")}${fxMMHtml("vel.orb", E.vel && E.vel.orb, "Orbit", "degrees/s")}${fxMMHtml("vel.rad", E.vel && E.vel.rad, "Outwards", "squares/s")}</div>`)}
+    ${mod("force", "Force (wind)", `<div class="fxgrid">${fxMMHtml("force.x", E.force && E.force.x, "Forward", "squares/s²")}${fxMMHtml("force.y", E.force && E.force.y, "Sideways", "squares/s²")}</div>`)}
+    ${mod("drag", "Drag", num("drag.v", E.drag && E.drag.v, { l: "Slow down", u: "per second", min: 0, step: 0.1 }), "they slow as they go")}
+    ${mod("noise", "Noise (turbulence)", `<div class="fxgrid">${fxMMHtml("noise.str", E.noise && E.noise.str, "Strength", "squares/s²")}${num("noise.freq", E.noise && E.noise.freq, { l: "Size of swirls", u: "small = big swirls", min: 0.05, step: 0.1 })}${num("noise.speed", E.noise && E.noise.speed, { l: "Swirl speed", min: 0, step: 0.1 })}</div>`, "swirls, flicker")}
+    ${mod("subs", "Sub-emitters", `${(E.subs || []).map((s, k) => `<div class="fxburst">${sel(`subs.${k}.when`, s.when || "death", [["birth", "When one appears"], ["death", "When one dies"]], "When")}${sel(`subs.${k}.e`, s.e == null ? "" : s.e, [["", "Choose…"], ...others], "Make particles from")}${fxMMHtml(`subs.${k}.n`, s.n == null ? 1 : s.n, "How many", "")}${num(`subs.${k}.p`, s.p == null ? 1 : s.p, { l: "Chance", u: "0–1", min: 0, max: 1, step: 0.05 })}${num(`subs.${k}.inherit`, s.inherit || 0, { l: "Keep its speed", u: "0–1", min: 0, max: 1, step: 0.05 })}<button type="button" class="btn ghost small danger" data-act="fxsubdel" data-v="${k}" aria-label="Remove">×</button></div>`).join("")}
+      ${others.length ? `<button type="button" class="btn ghost small" data-act="fxsubadd">＋ Sub-emitter</button><p class="muted small">Particles from this emitter make particles of another, where they are: embers trailing smoke, rain splashing. The other emitter usually has a rate of 0.</p>` : `<p class="muted small">Add another emitter first: sub-emitters make its particles where this one's are.</p>`}`, "particles that make particles")}
+    ${mod("render", "Look", `<div class="fxsprites">${Object.entries(FX_SPRITES).map(([k, n]) => `<button type="button" class="fxsp${(E.render.sp || "glow") === k ? " on" : ""}" data-act="fxsprite" data-v="${k}" title="${esc(n)}"><canvas data-sp="${k}" width="40" height="40"></canvas><span>${esc(n)}</span></button>`).join("")}</div>
+      <div class="fxgrid">${sel("render.blend", E.render.blend || "add", [["add", "Glowing (adds light)"], ["normal", "Solid (smoke, dust, blood)"]], "Blend")}${num("render.stretch", E.render.stretch, { l: "Stretch with speed", u: "0 = off; sparks, rain", min: 0, step: 0.01 })}
+        ${num("render.fadeIn", E.render.fadeIn, { l: "Fade in", u: "seconds", min: 0, step: 0.05 })}${num("render.min", E.render.min, { l: "Smallest", u: "pixels", min: 0, step: 0.5, ph: "1" })}</div>`, "the particle's picture and how it's drawn")}`;
+}
+// A value that can be fixed, random between two, or a curve (over the particle's life, or the effect's for rates).
+function fxMMHtml(path, v, label, unit, curveDefault) {
+  const m = typeof v === "number" || v == null ? "c0" : v.m === "r" ? "r" : "curve", val = v == null ? "" : v;
+  return `<div class="fxmm" data-mm="${path}"><div class="fxmmhead"><span class="fxlab">${label}${unit ? ` <small class="muted">${unit}</small>` : ""}</span><select class="fxmmmode" data-mmmode="${path}" aria-label="${esc(label)}: kind" title="Fixed, random between two, or a curve">${[["c0", "Fixed"], ["r", "Random"], ["curve", "Curve"]].map(([k, t]) => `<option value="${k}"${k === m ? " selected" : ""}>${t} ▾</option>`).join("")}</select></div><div class="fxmmrow">
+    ${m === "c0" ? `<input type="number" step="any" data-fx="${path}" data-num="1" value="${val === "" ? "" : esc(val)}" placeholder="0">`
+      : m === "r" ? `<input type="number" step="any" data-fx="${path}.a" value="${esc(v.a)}"><span class="muted">to</span><input type="number" step="any" data-fx="${path}.b" value="${esc(v.b)}">`
+      : `<span class="muted small">×</span><input type="number" step="any" data-fx="${path}.s" value="${esc(v.s == null ? 1 : v.s)}" title="Multiplier" class="fxmul">`}</div>
+    ${m === "curve" ? fxCurveHtml(path, v.k || [[0, 1], [1, 1]]) : ""}</div>`;
+}
+const FX_CURVES = { flat: [[0, 1], [1, 1]], rise: [[0, 0], [1, 1]], fall: [[0, 1], [1, 0]], grow: [[0, 0.3], [0.3, 1], [1, 1.6]], bell: [[0, 0], [0.3, 1], [1, 0]], pulse: [[0, 0.4], [0.25, 1], [0.5, 0.4], [0.75, 1], [1, 0.4]], burst: [[0, 1], [0.15, 1], [0.2, 0], [1, 0]] };
+function fxCurveHtml(path, k) {
+  const W = 220, H = 70, top = Math.max(1, ...k.map(p => p[1])) * 1.15, X = t => 6 + t * (W - 12), Y = v => H - 6 - (v / top) * (H - 12);
+  return `<div class="fxcurve" data-curve="${path}" data-top="${top}"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><rect x="6" y="6" width="${W - 12}" height="${H - 12}" class="fxcbg"/>
+    <line x1="6" x2="${W - 6}" y1="${Y(1)}" y2="${Y(1)}" class="fxc1"/><polyline points="${k.map(p => `${X(p[0])},${Y(p[1])}`).join(" ")}" class="fxcl"/>
+    ${k.map((p, i) => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" data-pt="${i}" class="fxcp"><title>${fxNum(p[0])}: ${fxNum(p[1])}</title></circle>`).join("")}</svg>
+    <select class="fxcpre" data-cpre="${path}" aria-label="Curve shape"><option value="">Shape…</option>${Object.keys(FX_CURVES).map(n => `<option value="${n}">${n[0].toUpperCase() + n.slice(1)}</option>`).join("")}</select>
+    <small class="muted">Drag the points; click the line to add one; double-click a point to remove it.</small></div>`;
+}
+function fxAlphaHtml(path, a) { return `<label class="fxalpha" title="Opacity"><input type="range" min="0" max="1" step="0.05" data-fx="${path}" value="${a == null ? 1 : a}"></label>`; }
+// A gradient: a bar with stops under it; pick a stop to set its colour and opacity.
+function fxGradHtml(path, g) {
+  const sel = Math.min((FXE.gsel && FXE.gsel[path]) || 0, g.length - 1), cs = g.map(s => { const c = fxHex(s[1]); return `rgba(${c[0]},${c[1]},${c[2]},${s[2] == null ? 1 : s[2]}) ${Math.round(s[0] * 100)}%`; }).join(",");
+  const st = g[sel] || [0, "#ffffff", 1];
+  return `<div class="fxgrad" data-grad="${path}"><div class="fxgbar" title="Click to add a colour"><i style="background:linear-gradient(90deg,${cs})"></i></div>
+    <div class="fxgstops">${g.map((s, i) => `<button type="button" class="fxgstop${i === sel ? " on" : ""}" data-gstop="${i}" style="left:${s[0] * 100}%;background:${esc(s[1])}" aria-label="Stop ${i + 1}"></button>`).join("")}</div>
+    <div class="fxgedit"><input type="color" data-gcol="${path}" value="${esc(st[1])}" aria-label="Colour"><label class="fxalpha" title="Opacity"><input type="range" min="0" max="1" step="0.05" data-galpha="${path}" value="${st[2] == null ? 1 : st[2]}"></label>
+      <input type="number" min="0" max="1" step="0.01" data-gpos="${path}" value="${fxNum(st[0])}" title="Where (0 = start, 1 = end)" class="fxmul">${g.length > 2 ? `<button type="button" class="btn ghost small danger" data-act="fxgdel" data-v="${path}">Remove</button>` : ""}</div></div>`;
+}
+
+// ----- Editing: values go into FXE.def; the preview starts again; it saves itself shortly after -----
+const fxEm = () => FXE.def.em[FXE.sel];
+function fxGet(path) { if (path[0] === "@") return FXE.def[path.slice(1)]; return path.split(".").reduce((o, k) => o == null ? o : o[k], fxEm()); }
+function fxSet(path, v) { let o = path[0] === "@" ? FXE.def : fxEm(), ks = path[0] === "@" ? [path.slice(1)] : path.split(".");
+  for (let i = 0; i < ks.length - 1; i++) { const k = ks[i]; if (o[k] == null || typeof o[k] !== "object") o[k] = /^\d+$/.test(ks[i + 1]) ? [] : {}; o = o[k]; }
+  const last = ks[ks.length - 1]; if (v === undefined) delete o[last]; else o[last] = v; }
+function fxChanged(form) { FXE.dirty = true; clearTimeout(FXE.playT); FXE.playT = setTimeout(fxReplay, 120); clearTimeout(FXE.saveT); FXE.saveT = setTimeout(fxSave, 900); const s = document.getElementById("fx-saved"); if (s) s.textContent = "Saving…";
+  if (form) fxRedrawForm(); }
+function fxRedrawForm() { const f = document.getElementById("fx-form"); if (!f) return; const y = f.scrollTop; FXE.open = {}; f.querySelectorAll("details.fxmod").forEach(d => { FXE.open[d.dataset.mod] = d.open; }); f.innerHTML = fxFormHtml(); f.scrollTop = y; fxSprites(); }
+async function fxSave() { if (!FXE.id || !FXE.def) return; const id = FXE.id, doc = Object.assign(JSON.parse(JSON.stringify(FXE.def)), { updated: new Date().toISOString() });
+  const clean = JSON.parse(JSON.stringify(doc, (k, v) => k === "_c" ? undefined : v));
+  S.effects.set(id, clean); await safeWrite(() => S.db.doc("effects/" + id).set(clean)); FXE.dirty = false; const s = document.getElementById("fx-saved"); if (s) s.textContent = "Saved."; }
+function fxSprites() { document.querySelectorAll("#fx-form canvas[data-sp]").forEach(cv => { const c = cv.getContext("2d"); c.clearRect(0, 0, 40, 40); c.fillStyle = "#1b1f1a"; c.fillRect(0, 0, 40, 40); c.globalCompositeOperation = "lighter"; c.drawImage(fxTinted(cv.dataset.sp, 255, 210, 140), 4, 4, 32, 32); c.globalCompositeOperation = "source-over"; }); }
+
+// The preview: the effect playing at the middle, aimed where you drag; it starts again when it ends.
+function fxMountPreview() {
+  const cv = document.getElementById("fx-canvas"); if (!cv || !FXE.def) return; if (FXE.view && FXE.view.canvas === cv) return; fxSprites();
+  const r = cv.getBoundingClientRect(); if (!FXE.ppu) { const F = fxFrameOf(FXE.def, fxShowAt(FXE.def), r.width, r.height, FXE.dir); FXE.ppu = F.ppu; FXE.cx = F.cx; FXE.cy = F.cy; }
+  FXE.view = fxView(cv, { ppu: FXE.ppu, cx: FXE.cx, cy: FXE.cy, always: true, bg: (ctx, view) => fxBg(ctx, view, FXE.bg),
+    onFrame: (ctx, view, v) => { const p = view.ppu, x = (0 - view.ox) * p, y = (0 - view.oy) * p, a = FXE.dir * Math.PI / 180, L = Math.max(18, p * 0.9);
+      ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.fillStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = Math.max(1, p / 30); ctx.beginPath(); ctx.arc(x, y, Math.max(3, p * 0.08), 0, FX_TAU); ctx.fill();
+      ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); ctx.stroke(); ctx.setLineDash([]);
+      const n = v.fx.reduce((s, fx) => s + fxCount(fx), 0), c = document.getElementById("fx-count"); if (c && (v._n !== n)) { v._n = n; c.textContent = `${n} particle${n === 1 ? "" : "s"}`; } },
+    onDone: () => { clearTimeout(FXE.again); FXE.again = setTimeout(() => { if (FXE.view && !FXE.view.fx.length) fxReplay(); }, 500); } });
+  fxReplay();
+  let drag = null; const aim = ev => { const b = cv.getBoundingClientRect(), v = FXE.view, x = (ev.clientX - b.left) / v.ppu + (v.cx - b.width / 2 / v.ppu), y = (ev.clientY - b.top) / v.ppu + (v.cy - b.height / 2 / v.ppu);
+    FXE.dir = Math.round(Math.atan2(y, x) * 180 / Math.PI); };
+  cv.addEventListener("pointerdown", ev => { drag = true; cv.setPointerCapture(ev.pointerId); aim(ev); fxReplay(true); });
+  cv.addEventListener("pointermove", ev => { if (drag) { aim(ev); fxReplay(true); } });
+  cv.addEventListener("pointerup", () => { drag = false; });
+  cv.addEventListener("wheel", ev => { ev.preventDefault(); fxZoom(ev.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
+}
+function fxReplay(keep) { const v = FXE.view; if (!v || !FXE.def) return; if (keep && v.fx.length && FXE.def.loop) { const t = v.fx[0].t; v.fx = [fxPlay(FXE.def, { dir: FXE.dir, seed: 11, at: Math.min(t, 3) })]; }
+  else v.fx = [fxPlay(FXE.def, { dir: FXE.dir, seed: 11 })]; fxKick(); }
+function fxZoom(f) { const v = FXE.view; if (!v) return; v.ppu = FXE.ppu = Math.max(4, Math.min(160, v.ppu * f)); }
+function fxFit() { const v = FXE.view; if (!v) return; const r = v.canvas.getBoundingClientRect(), F = fxFrameOf(FXE.def, fxShowAt(FXE.def), r.width, r.height, FXE.dir); v.ppu = FXE.ppu = F.ppu; v.cx = FXE.cx = F.cx; v.cy = FXE.cy = F.cy; }
+
+// Inputs.
+document.addEventListener("input", ev => { const t = ev.target; if (!t.closest || !t.closest(".fxed")) return;
+  if (t.dataset.fx) { const p = t.dataset.fx; let v;
+    if (t.type === "checkbox") v = t.checked; else if (t.type === "number" || t.type === "range") { if (t.value === "") v = undefined; else { v = Number(t.value); if (!isFinite(v)) return; } } else v = t.value;
+    if (p === "main.color.m") { const C = fxGet("main.color") || {}; fxSet("main.color", v === "g" ? { m: "g", g: C.g || [[0, C.c || "#ffffff", 1], [1, C.c2 || "#ffffff", 1]] } : v === "r" ? { m: "r", c: C.c || "#ffffff", c2: C.c2 || "#ffd27a", a: C.a, a2: C.a2 } : { c: C.c || "#ffffff", a: C.a }); fxChanged(true); return; }
+    if (p === "shape.type") { fxSet(p, v); fxChanged(true); return; }
+    if (/^subs\.\d+\.e$/.test(p)) v = v === "" ? undefined : Number(v);
+    fxSet(p, v); fxChanged(p === "name" || p === "@loop");
+    if (p === "name") { const tab = document.querySelector(".fxtab.on"); if (tab) tab.textContent = v || `Emitter ${FXE.sel + 1}`; }
+    return; }
+  if (t.dataset.gcol || t.dataset.galpha || t.dataset.gpos) { const path = t.dataset.gcol || t.dataset.galpha || t.dataset.gpos, g = fxGet(path), i = (FXE.gsel && FXE.gsel[path]) || 0; if (!g || !g[i]) return;
+    if (t.dataset.gcol) g[i][1] = t.value; else if (t.dataset.galpha) g[i][2] = Number(t.value); else { g[i][0] = fxClamp(Number(t.value) || 0, 0, 1); g.sort((a, b) => a[0] - b[0]); FXE.gsel[path] = g.indexOf(g.find(s => s[0] === fxClamp(Number(t.value) || 0, 0, 1))); }
+    g.forEach(s => delete s._c); fxChanged(false); fxGradRefresh(path); return; }
+});
+function fxGradRefresh(path) { const box = document.querySelector(`.fxgrad[data-grad="${CSS.escape(path)}"]`); if (!box) return; const tmp = document.createElement("div"); tmp.innerHTML = fxGradHtml(path, fxGet(path)); const n = tmp.firstElementChild;
+  box.querySelector(".fxgbar").replaceWith(n.querySelector(".fxgbar")); box.querySelector(".fxgstops").replaceWith(n.querySelector(".fxgstops")); }
+document.addEventListener("change", ev => { const t = ev.target; if (!t.closest || !t.closest(".fxed")) return;
+  if (t.id === "fx-speed") { if (FXE.view) FXE.view.speed = Number(t.value) || 1; return; }
+  if (t.id === "fx-bg") { FXE.bg = t.value; return; }
+  if (t.dataset.mmmode) { const p = t.dataset.mmmode, cur = fxGet(p), base = typeof cur === "number" ? cur : cur && cur.m === "r" ? (cur.a + cur.b) / 2 : cur && cur.s != null ? cur.s : 1;
+    fxSet(p, t.value === "c0" ? base : t.value === "r" ? { m: "r", a: +(base * 0.8).toFixed(3), b: +(base * 1.2).toFixed(3) } : { m: "c", k: [[0, 1], [1, 1]], s: base || 1 }); fxChanged(true); return; }
+  if (t.dataset.cpre) { const p = t.dataset.cpre, cur = fxGet(p) || {}; if (!FX_CURVES[t.value]) return; fxSet(p, { m: "c", k: JSON.parse(JSON.stringify(FX_CURVES[t.value])), s: cur.s == null ? 1 : cur.s }); fxChanged(true); return; }
+});
+// Clicks: tabs, emitters, bursts, sub-emitters, sprites, gradient stops, the toolbar; and the library's buttons.
+document.addEventListener("click", async ev => {
+  const g = ev.target.closest && ev.target.closest(".fxgbar"); if (g && g.closest(".fxed")) { const box = g.closest(".fxgrad"), path = box.dataset.grad, arr = fxGet(path), b = g.getBoundingClientRect(), t = fxClamp((ev.clientX - b.left) / b.width, 0, 1), c = fxGrad(arr, t, [0, 0, 0, 0]);
+    arr.push([+t.toFixed(3), "#" + [c[0], c[1], c[2]].map(v => Math.round(v).toString(16).padStart(2, "0")).join(""), +c[3].toFixed(2)]); arr.sort((a, b2) => a[0] - b2[0]); FXE.gsel = FXE.gsel || {}; FXE.gsel[path] = arr.findIndex(s => s[0] === +t.toFixed(3)); fxChanged(true); return; }
+  const gs = ev.target.closest && ev.target.closest("[data-gstop]"); if (gs && gs.closest(".fxed")) { const path = gs.closest(".fxgrad").dataset.grad; FXE.gsel = FXE.gsel || {}; FXE.gsel[path] = Number(gs.dataset.gstop); fxRedrawForm(); return; }
+  const on = ev.target.closest && ev.target.closest("[data-fxon]"); if (on) { ev.stopPropagation(); const k = on.dataset.fxon, E = fxEm();
+    E[k] = Object.assign(E[k] || {}, { on: on.checked }); if (on.checked) { if (k === "col" && !E.col.g) E.col.g = [[0, "#ffffff", 1], [1, "#ffffff", 0]]; if (k === "sizeL" && !E.sizeL.v) E.sizeL.v = fxC([[0, 1], [1, 0.3]]); if (k === "drag" && E.drag.v == null) E.drag.v = 1;
+      if (k === "noise" && E.noise.str == null) Object.assign(E.noise, { str: 0.6, freq: 1, speed: 1 }); if (k === "force" && E.force.x == null) Object.assign(E.force, { x: 0, y: 0.5 }); if (k === "vel" && E.vel.orb == null) Object.assign(E.vel, { orb: 45 }); }
+    FXE.open = FXE.open || {}; FXE.open[k] = on.checked; fxChanged(true); return; }
+  const b = ev.target.closest && ev.target.closest("[data-act^=fx]"); if (!b) return; const a = b.dataset.act, D = FXE.def;
+  if (a === "fxnew") { fxNewAsk(); return; }
+  if (a === "fxmake") { const p = FX_PRESETS.find(x => x.id === b.dataset.v), def = p ? JSON.parse(JSON.stringify(p)) : FX_BLANK(); if (p) def.name = p.name.replace(/\s*\(.*\)$/, ""); closeModal();
+    const id = await fxCreate(def); FXE.id = null; location.hash = `${genH((route() || {}).camp)}/effects/${id}`; return; }
+  if (a === "fxdup") { const d = S.effects.get(b.dataset.id); if (!d) return; await fxCreate(Object.assign(JSON.parse(JSON.stringify(d)), { name: (d.name || "Effect") + " (copy)" })); toast("Copied."); render(); return; }
+  if (a === "fxdel") { const id = b.dataset.id, d = S.effects.get(id); if (!d) return; const u = fxUsers(id);
+    if (!(await confirmBox(`Delete “${d.name || "Effect"}”?${u.length ? ` ${u.length} creature${u.length === 1 ? "" : "s"} will lose it.` : ""}`, "Delete"))) return;
+    for (const [eid, e] of u) await safeWrite(() => S.db.doc("entries/" + eid).update({ fx: e.fx.filter(f => f.id !== id) })); S.effects.delete(id); await safeWrite(() => S.db.doc("effects/" + id).delete()); if (FXE.id === id) FXE.id = null; render(); return; }
+  if (!D) return;
+  if (a === "fxplay") { const v = FXE.view; if (!v) return; v.paused = !v.paused; b.textContent = v.paused ? "Play" : "Pause"; fxKick(); return; }
+  if (a === "fxrestart") { fxReplay(); return; }
+  if (a === "fxfit") { fxFit(); return; }
+  if (a === "fxzoom") { fxZoom(Number(b.dataset.v) || 1); return; }
+  if (a === "fxemsel") { FXE.sel = Number(b.dataset.v) || 0; fxRedrawForm(); return; }
+  if (a === "fxemadd") { D.em.push(fxBlankEm(`Emitter ${D.em.length + 1}`)); FXE.sel = D.em.length - 1; fxChanged(true); return; }
+  if (a === "fxemdup") { const c = JSON.parse(JSON.stringify(fxEm())); c.name = (c.name || "Emitter") + " 2"; D.em.splice(FXE.sel + 1, 0, c); fixSubs(FXE.sel + 1, 1); FXE.sel++; fxChanged(true); return; }
+  if (a === "fxemdel") { if (D.em.length < 2) return; if (!(await confirmBox(`Delete the “${fxEm().name || "emitter"}” emitter?`, "Delete"))) return; D.em.splice(FXE.sel, 1); fixSubs(FXE.sel, -1); FXE.sel = Math.max(0, FXE.sel - 1); fxChanged(true); return; }
+  if (a === "fxemoff") { const E = fxEm(); if (E.off) delete E.off; else E.off = true; fxChanged(true); return; }
+  if (a === "fxemmove") { const i = FXE.sel, j = i + Number(b.dataset.v); if (j < 0 || j >= D.em.length) return; [D.em[i], D.em[j]] = [D.em[j], D.em[i]];
+    D.em.forEach(e => (e.subs || []).forEach(s => { if (s.e === i) s.e = j; else if (s.e === j) s.e = i; })); FXE.sel = j; fxChanged(true); return; }
+  if (a === "fxburstadd") { const E = fxEm(); E.emit.bursts = (E.emit.bursts || []).concat([{ t: 0, n: 20 }]); fxChanged(true); return; }
+  if (a === "fxburstdel") { fxEm().emit.bursts.splice(Number(b.dataset.v), 1); fxChanged(true); return; }
+  if (a === "fxsubadd") { const E = fxEm(), o = D.em.findIndex((e, i) => i !== FXE.sel); E.subs = (E.subs || []).concat([{ when: "death", e: o, n: 1 }]); fxChanged(true); return; }
+  if (a === "fxsubdel") { fxEm().subs.splice(Number(b.dataset.v), 1); fxChanged(true); return; }
+  if (a === "fxsprite") { fxEm().render.sp = b.dataset.v; fxChanged(true); return; }
+  if (a === "fxgdel") { const p = b.dataset.v, arr = fxGet(p), i = (FXE.gsel && FXE.gsel[p]) || 0; if (arr.length > 2) { arr.splice(i, 1); FXE.gsel[p] = Math.max(0, i - 1); fxChanged(true); } return; }
+  if (a === "fxassign") { fxAssignAsk(FXE.id); return; }
+  if (a === "fxunassign") { const e = S.entries.get(b.dataset.id); if (!e) return; await safeWrite(() => S.db.doc("entries/" + b.dataset.id).update({ fx: (e.fx || []).filter(f => f.id !== FXE.id) })); setTimeout(fxUsersRefresh, 300); return; }
+});
+// Emitters moved: sub-emitters that point at them follow.
+function fixSubs(at, d) { FXE.def.em.forEach(e => { if (!e.subs) return; e.subs = e.subs.filter(s => !(d < 0 && s.e === at)); e.subs.forEach(s => { if (s.e >= at) s.e += d; }); }); }
+function fxUsersRefresh() { const b = document.getElementById("fx-users"); if (b && FXE.id) b.innerHTML = fxUsersHtml(FXE.id); }
+// Hover to play a card (library and presets).
+document.addEventListener("pointerover", ev => { const a = ev.target.closest && ev.target.closest("[data-fxhover],[data-fxhoverp]"); if (!a) return; const cv = a.querySelector("canvas"); if (!cv) return;
+  const def = a.dataset.fxhover ? S.effects && S.effects.get(a.dataset.fxhover) : FX_PRESETS.find(p => p.id === a.dataset.fxhoverp); if (!def) return; fxHoverOn(cv, def);
+  const out = e2 => { if (a.contains(e2.relatedTarget)) return; a.removeEventListener("pointerout", out); fxHoverOff(cv, def); }; a.addEventListener("pointerout", out); });
+// Curves: drag points, click to add, double-click to remove.
+let FX_CDRAG = null;
+document.addEventListener("pointerdown", ev => { const svg = ev.target.closest && ev.target.closest(".fxcurve svg"); if (!svg || !svg.closest(".fxed")) return; ev.preventDefault();
+  const box = svg.closest(".fxcurve"), path = box.dataset.curve, top = Number(box.dataset.top) || 1, cur = fxGet(path); if (!cur || !cur.k) return; const k = cur.k, W = 220, H = 70;
+  const at = e => { const b = svg.getBoundingClientRect(); return [fxClamp(((e.clientX - b.left) / b.width * W - 6) / (W - 12), 0, 1), fxClamp((H - 6 - (e.clientY - b.top) / b.height * H) / (H - 12) * top, 0, top * 3)]; };
+  let i = ev.target.dataset && ev.target.dataset.pt != null ? Number(ev.target.dataset.pt) : -1;
+  if (i < 0) { const [t, v] = at(ev); k.push([+t.toFixed(3), +v.toFixed(3)]); k.sort((a, b) => a[0] - b[0]); i = k.findIndex(p => p[0] === +t.toFixed(3)); }
+  FX_CDRAG = { svg, path, i, at, k }; svg.setPointerCapture(ev.pointerId); fxCurveDraw(svg, k, top); fxChanged(false); });
+document.addEventListener("pointermove", ev => { const d = FX_CDRAG; if (!d) return; const [t, v] = d.at(ev), p = d.k[d.i], last = d.k.length - 1;
+  p[0] = d.i === 0 ? 0 : d.i === last ? 1 : fxClamp(+t.toFixed(3), d.k[d.i - 1][0] + 0.01, d.k[d.i + 1][0] - 0.01); p[1] = Math.max(0, +v.toFixed(3)); fxCurveDraw(d.svg, d.k, Number(d.svg.closest(".fxcurve").dataset.top) || 1); fxChanged(false); });
+document.addEventListener("pointerup", () => { if (FX_CDRAG) { FX_CDRAG = null; fxRedrawForm(); } });
+document.addEventListener("dblclick", ev => { const c = ev.target.closest && ev.target.closest(".fxcurve circle[data-pt]"); if (!c) return; const path = c.closest(".fxcurve").dataset.curve, k = fxGet(path).k, i = Number(c.dataset.pt);
+  if (k.length > 2 && i > 0 && i < k.length - 1) { k.splice(i, 1); fxChanged(true); } });
+function fxCurveDraw(svg, k, top) { const W = 220, H = 70, X = t => 6 + t * (W - 12), Y = v => H - 6 - (v / top) * (H - 12); svg.querySelector("polyline").setAttribute("points", k.map(p => `${X(p[0])},${Y(p[1])}`).join(" "));
+  svg.querySelectorAll("circle").forEach(c => c.remove()); k.forEach((p, i) => { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); c.setAttribute("cx", X(p[0])); c.setAttribute("cy", Y(p[1])); c.setAttribute("r", 5); c.setAttribute("class", "fxcp"); c.dataset.pt = i; svg.appendChild(c); }); }
+
+// ----- Creatures' effects -----
+// The names of a creature's traits and actions (from its stat block's ***Name.*** lines).
+function fxActionsOf(e) { const f = (e && e.statblock && e.statblock.features) || "", out = []; let m; const re = /\*\*\*([^*]+?)\*\*\*/g;
+  while ((m = re.exec(f))) { const n = m[1].replace(/\s*\([^)]*\)/g, "").replace(/\.\s*$/, "").trim(); if (n && !out.includes(n)) out.push(n); } return out; }
+function fxAssignAsk(fid) {
+  const d = S.effects.get(fid); if (!d) return; const all = [...S.entries.entries()].filter(([, e]) => e && e.type === "creature").sort((a, b) => String(a[1].title || "").localeCompare(String(b[1].title || "")));
+  openModal(`<h2>Give “${esc(d.name || "Effect")}” to creatures</h2><form class="fxassign"><input type="search" class="fxafind" placeholder="Find a creature…" aria-label="Find a creature">
+    <div class="fxalist">${all.map(([id, e]) => { const has = (e.fx || []).some(f => f.id === fid); return `<label class="fxarow"><input type="checkbox" value="${esc(id)}"${has ? " checked" : ""}><span>${esc(e.title || "Creature")}${isBossCreature(e) ? ` <small class="uqpill bosspill">Boss</small>` : isUniqueCreature(e) ? ` <small class="uqpill">Unique</small>` : ""}</span></label>`; }).join("") || `<p class="muted">No creatures in the bestiary yet.</p>`}</div>
+    <label class="fxf"><span>For the ones newly ticked</span><select class="fxawhen"><option value="aura">Always on (an aura)</option><option value="action">When it uses an action (choose which on its page)</option></select></label>
+    <div class="acts"><button class="btn" type="submit">Save</button><button class="btn ghost" type="button" data-act="closemodal">Cancel</button></div></form>`, m => {
+    const f = m.querySelector(".fxafind"); f.addEventListener("input", () => { const q = f.value.trim().toLowerCase(); m.querySelectorAll(".fxarow").forEach(r => { r.hidden = !!q && !r.textContent.toLowerCase().includes(q); }); });
+    m.querySelector("form").addEventListener("submit", async ev => { ev.preventDefault(); const on = new Set([...m.querySelectorAll(".fxalist input:checked")].map(i => i.value)), when = m.querySelector(".fxawhen").value; closeModal(); let n = 0;
+      for (const [id, e] of all) { const cur = Array.isArray(e.fx) ? e.fx : [], has = cur.some(x => x.id === fid); if (has === on.has(id)) continue; n++;
+        const next = has ? cur.filter(x => x.id !== fid) : cur.concat([when === "action" ? { id: fid, on: "action", act: fxActionsOf(e)[0] || "" } : { id: fid, on: "aura" }]);
+        await safeWrite(() => S.db.doc("entries/" + id).update({ fx: next })); }
+      if (n) toast(`Updated ${n} creature${n === 1 ? "" : "s"}.`); setTimeout(fxUsersRefresh, 300); }); });
+}
+// On a creature's page (GM only): its effects, a little preview of each, when it plays, and adding one.
+function fxCreatureHtml(id, e) {
+  if (READONLY || !e || e.type !== "creature" || !S.effects) return ""; const list = (Array.isArray(e.fx) ? e.fx : []).filter(f => S.effects.has(f.id)), acts = fxActionsOf(e), lib = fxLib();
+  if (!list.length && !lib.length) return "";
+  setTimeout(() => document.querySelectorAll(".fxcre canvas[data-fx]").forEach(cv => { const d = S.effects.get(cv.dataset.fx); if (d) fxThumb(cv, d); }), 0);
+  return `<section class="fxcre"><h2 class="sect">Effects</h2>${list.length ? `<div class="fxcrelist">${list.map((f, k) => { const d = S.effects.get(f.id);
+      return `<div class="fxcreitem"><a class="fxpic small" href="#gen/effects/${esc(f.id)}" data-fxhover="${esc(f.id)}" title="Edit the effect"><canvas data-fx="${esc(f.id)}"></canvas></a><div><strong>${esc(d.name || "Effect")}</strong>
+        <select data-fxwhen="${k}" data-id="${esc(id)}" aria-label="When it plays"><option value="aura"${f.on !== "action" ? " selected" : ""}>Always on (an aura)</option>${acts.map(a => `<option value="act:${esc(a)}"${f.on === "action" && f.act === a ? " selected" : ""}>When it uses ${esc(a)}</option>`).join("")}${f.on === "action" && f.act && !acts.includes(f.act) ? `<option value="act:${esc(f.act)}" selected>When it uses ${esc(f.act)}</option>` : ""}</select>
+        <button type="button" class="linkbtn small" data-act="fxcredel" data-k="${k}" data-id="${esc(id)}">Remove</button></div></div>`; }).join("")}</div>` : ""}
+    ${lib.length ? `<label class="fxcreadd"><select data-fxadd="${esc(id)}" aria-label="Add an effect"><option value="">＋ Add an effect…</option>${lib.filter(([fid]) => !list.some(f => f.id === fid)).map(([fid, d]) => `<option value="${esc(fid)}">${esc(d.name || "Effect")}</option>`).join("")}</select></label>` : ""}
+    <p class="muted small">Only you see this. They'll play on the tabletop in the next update. Make effects in <a href="#gen/effects">Generator → Effects</a>.</p></section>`;
+}
+document.addEventListener("change", async ev => { const t = ev.target;
+  if (t.dataset && t.dataset.fxwhen != null) { const e = S.entries.get(t.dataset.id); if (!e) return; const fx = JSON.parse(JSON.stringify(e.fx || [])), f = fx[Number(t.dataset.fxwhen)]; if (!f) return;
+    if (t.value === "aura") { f.on = "aura"; delete f.act; } else { f.on = "action"; f.act = t.value.slice(4); } await safeWrite(() => S.db.doc("entries/" + t.dataset.id).update({ fx })); return; }
+  if (t.dataset && t.dataset.fxadd) { if (!t.value) return; const e = S.entries.get(t.dataset.fxadd); if (!e) return; const acts = fxActionsOf(e);
+    await safeWrite(() => S.db.doc("entries/" + t.dataset.fxadd).update({ fx: (e.fx || []).concat([{ id: t.value, on: "aura" }]) })); return; } });
+document.addEventListener("click", async ev => { const b = ev.target.closest && ev.target.closest("[data-act=fxcredel]"); if (!b) return; const e = S.entries.get(b.dataset.id); if (!e) return;
+  const fx = (e.fx || []).slice(); fx.splice(Number(b.dataset.k), 1); await safeWrite(() => S.db.doc("entries/" + b.dataset.id).update({ fx })); });
+// Leaving the editor with changes waiting: save them now.
+window.addEventListener("hashchange", () => { if (FXE.dirty) { clearTimeout(FXE.saveT); fxSave(); } const r = route(); if (!(r.v === "gen" && r.kind === "effects" && r.type === FXE.id)) { FXE.view = null; FXE.def = null; FXE.id = null; } });

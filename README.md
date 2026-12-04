@@ -125,7 +125,7 @@ phone-version files are build output copied from `source/`; change them there.
 | Books | `bookedit.js`, `bookside.js`, `booklib.js`, `bookmigrate.js`, `handout.js`, `srd_books.js` |
 | Characters | `characters.js`, `mechanics.js` (what features do to the numbers), `backgrounds.js` (backgrounds, race and background pickers, the level-up bar), `quickchar.js`, `multiclass.js`, `levelup.js`, `inventory.js`, `itemres.js`, `proficiency.js`, `summons.js`, `shapeshift.js`, `spells.js`, `spellbook.js`, `aoe.js`, `encounters.js` |
 | Tabletop | `vtt.js` (maps, tokens, walls, lighting, turn order), `travel.js` (travel maps), `vehicles.js`, `ships.js`, `campaigns.js` |
-| Generators | `gen.js` (buildings), `builder.js` (custom buildings and map editing), `furniture.js`, `rooms.js`, `village.js`, `town.js` (towns and cities), `live.js` (drawing live maps) |
+| Generators | `gen.js` (buildings), `builder.js` (custom buildings and map editing), `furniture.js`, `rooms.js`, `village.js`, `town.js` (towns and cities), `live.js` (drawing live maps), `particles.js` (the particle engine), `fx_presets.js` (its presets), `effects.js` (the effects editor and creatures' effects) |
 | Rules data | `srd_*.js`, `phb_subclasses.js`, `gen_room_catalog.js` (SRD 5.1 content is CC-BY-4.0) |
 | Server | `server/server.js` → copied to `server.js` |
 | Phone version | `web/make_web.py` (builds `index.html`), `web/sw.js`, `web/manifest.webmanifest`, `web/icon-*.png` → copied to the top level |

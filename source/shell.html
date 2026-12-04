@@ -87,7 +87,7 @@ code { background: var(--panel-2); padding: 0 .3em; border-radius: 3px; font-siz
 .topin .searchtog { display: none; }
 .iconbtn { padding: 7px 10px; line-height: 0; }
 .topnew { white-space: nowrap; }
-input[type=search], input[type=text], input[type=password], .enced input[type=number], .enced input:not([type]), .holdsopts input[type=number], .qcform input[type=number], .itresrow input[type=number], .sbhpctl input[type=number], .sbsprow input[type=number], .mrow input[type=number], .vform input[type=number], .usepanel input[type=number], .vllrow input[type=number], .vcondadd input[type=number], .vturns input[type=number], .vhpbox input[type=number], select, textarea {
+input[type=search], input[type=text], input[type=password], .fxed input[type=number], .enced input[type=number], .enced input:not([type]), .holdsopts input[type=number], .qcform input[type=number], .itresrow input[type=number], .sbhpctl input[type=number], .sbsprow input[type=number], .mrow input[type=number], .vform input[type=number], .usepanel input[type=number], .vllrow input[type=number], .vcondadd input[type=number], .vturns input[type=number], .vhpbox input[type=number], select, textarea {
   width: 100%; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px;
 }
 textarea { font-family: var(--body); font-size: 1.05rem; line-height: 1.55; resize: vertical; }
@@ -475,6 +475,48 @@ button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--bra
 .dlpk { display: flex !important; flex-direction: row !important; align-items: flex-start; gap: 8px; padding: 2px 4px; cursor: pointer; } .dlpk input { width: auto !important; margin-top: 3px; } .dlpk[hidden] { display: none !important; }
 .dlfind { width: 100%; margin-bottom: 6px; } .dlwarn { color: #e05a4a !important; }
 .dldone { margin-top: 8px; } .dldone summary { cursor: pointer; }
+/* Particle effects */
+.fxcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 12px; }
+.fxcard { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); display: flex; flex-direction: column; }
+.fxpic { display: block; aspect-ratio: 16 / 10; background: #2b3326; } .fxpic canvas { width: 100%; height: 100%; display: block; } .fxpic.small { width: 132px; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; flex: none; }
+.fxcbody { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; } .fxcbody .acts { margin-top: 4px; }
+.mbox.fxprebox { width: min(900px, 94vw); max-width: none; } .fxpregrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.fxpre { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: inherit; font: inherit; cursor: pointer; text-align: left; } .fxpre:hover { border-color: var(--brass); }
+.fxpre canvas { width: 100%; aspect-ratio: 16 / 10; border-radius: 6px; display: block; background: #2b3326; } .fxpre span { font-size: .85em; } .fxpre.blank { width: 150px; } .fxpre.blank canvas { background: #2b3326; }
+.fxedgrid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; } @media (max-width: 980px) { .fxedgrid { grid-template-columns: 1fr; } }
+.fxleft { position: sticky; top: 64px; } @media (max-width: 980px) { .fxleft { position: static; } }
+.fxprev { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); } .fxprev canvas { width: 100%; height: min(56vh, 460px); display: block; cursor: crosshair; touch-action: none; }
+.fxhud { position: absolute; right: 8px; bottom: 6px; font-size: .72em; color: rgba(255,255,255,.6); pointer-events: none; }
+.fxbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 4px; } .fxsel { display: flex !important; flex-direction: row !important; align-items: center; gap: 4px; font-size: .85em; } .fxsel select { padding: 2px 4px; }
+.fxsaved { margin-left: 6px; }
+.fxright { max-height: calc(100vh - 90px); overflow: auto; padding-right: 4px; } @media (max-width: 980px) { .fxright { max-height: none; } }
+.fxtop, .fxemtools { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 8px; } .fxemtools .btn { margin-bottom: 2px; }
+.fxf { display: flex; flex-direction: column; gap: 2px; font-size: .85em; min-width: 0; } .fxf > span { color: var(--muted); } .fxf input, .fxf select { width: 100%; min-width: 0; } .fxf.grow { flex: 1 1 160px; }
+.fxf.chk { flex-direction: row; align-items: center; gap: 6px; } .fxf.chk input { width: auto; }
+.fxtabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.fxtab { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--muted); font: inherit; font-size: .88em; cursor: pointer; } .fxtab.on { border-color: var(--brass); color: var(--text); background: rgba(232,194,122,.1); } .fxtab.off { opacity: .5; text-decoration: line-through; } .fxtab.add { color: var(--brass); }
+.fxmod { border: 1px solid var(--line); border-radius: 10px; margin: 6px 0; background: rgba(255,255,255,.02); } .fxmod:not(.on) > summary span { color: var(--muted); }
+.fxmod > summary { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; font-weight: 600; list-style: none; } .fxmod > summary::-webkit-details-marker { display: none; }
+.fxmod > summary::before { content: "▸"; color: var(--muted); font-size: .8em; } .fxmod[open] > summary::before { content: "▾"; } .fxmod > summary small { font-weight: 400; margin-left: auto; text-align: right; }
+.fxmod > summary input { width: auto !important; accent-color: var(--brass); } .fxmodbody { padding: 4px 10px 10px; display: flex; flex-direction: column; gap: 8px; }
+.fxgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 10px; }
+.fxmm { display: flex; flex-direction: column; gap: 3px; font-size: .85em; min-width: 0; } .fxlab { color: var(--muted); font-size: .85em; }
+.fxmmhead { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; } .fxmmmode { font-size: .8em !important; padding: 1px 2px !important; max-width: 96px; border-color: transparent !important; background: none !important; color: var(--brass) !important; cursor: pointer; text-align: right; }
+.fxmmrow { display: flex; gap: 4px; align-items: center; } .fxmmrow input { width: 100%; min-width: 0; padding: 4px 6px !important; } .fxmul { max-width: 70px; } .fxf input, .fxf select { padding: 4px 6px !important; }
+.fxcurve { display: flex; flex-direction: column; gap: 3px; grid-column: 1 / -1; } .fxcurve svg { touch-action: none; cursor: crosshair; max-width: 100%; height: auto; } .fxcurve select { max-width: 130px; font-size: .9em; }
+.fxcbg { fill: rgba(0,0,0,.25); stroke: var(--line); } .fxc1 { stroke: rgba(255,255,255,.12); stroke-dasharray: 3 3; } .fxcl { fill: none; stroke: var(--brass); stroke-width: 2; } .fxcp { fill: var(--brass); stroke: #000; stroke-width: 1; cursor: grab; }
+.fxmm:has(.fxcurve) { grid-column: 1 / -1; }
+.fxcolour { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .fxcolour .fxf { min-width: 160px; } .fxcolour input[type=color] { width: 40px; height: 30px; padding: 1px; }
+.fxalpha input { width: 90px; } .fxgrad { display: flex; flex-direction: column; gap: 4px; min-width: 220px; } .fxcolour .fxgrad { flex: 1 1 260px; }
+.fxgbar { height: 22px; border-radius: 6px; border: 1px solid var(--line); cursor: copy; background-image: linear-gradient(45deg, #555 25%, transparent 25%), linear-gradient(-45deg, #555 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #555 75%), linear-gradient(-45deg, transparent 75%, #555 75%); background-size: 10px 10px; background-position: 0 0, 0 5px, 5px -5px, -5px 0; background-color: #888; overflow: hidden; }
+.fxgbar i { display: block; height: 100%; } .fxgstops { position: relative; height: 16px; } .fxgstop { position: absolute; top: 0; width: 14px; height: 14px; margin-left: -7px; border-radius: 3px; border: 2px solid #ccc; cursor: pointer; padding: 0; } .fxgstop.on { border-color: var(--brass); box-shadow: 0 0 0 2px rgba(232,194,122,.5); }
+.fxgedit { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .fxgedit input[type=color] { width: 40px; height: 28px; padding: 1px; }
+.fxbursts { display: flex; flex-direction: column; gap: 6px; } .fxburst { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)) auto; gap: 6px; align-items: end; padding: 6px; border: 1px dashed var(--line); border-radius: 8px; }
+.fxsprites { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; } .fxsp { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--muted); font: inherit; font-size: .72em; cursor: pointer; } .fxsp.on { border-color: var(--brass); color: var(--text); } .fxsp canvas { width: 40px; height: 40px; border-radius: 4px; }
+.fxusers { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; } .fxuser { display: inline-flex; gap: 6px; align-items: center; } .fxuser button { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 2px; } .fxuser button:hover { color: #e05a4a; }
+.fxassign { display: flex; flex-direction: column; gap: 10px; } .fxalist { max-height: 48vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; } .fxarow { display: flex !important; flex-direction: row !important; gap: 8px; align-items: center; padding: 3px 4px; cursor: pointer; } .fxarow input { width: auto !important; } .fxarow[hidden] { display: none !important; }
+.fxcre { margin-top: 10px; } .fxcrelist { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; } .fxcreitem { display: flex; gap: 10px; align-items: center; } .fxcreitem > div { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; } .fxcreitem select { max-width: 280px; }
+.fxcreadd select { max-width: 280px; }
 .rankbtns { display: flex; gap: 10px; margin: 10px 0 12px; flex-wrap: wrap; }
 .rankbtn { flex: 1 1 160px; padding: 12px 16px; border-radius: 12px; font: 700 1rem var(--ui); letter-spacing: .04em; cursor: pointer; border: 2px solid var(--line); background: var(--panel); color: var(--muted); transition: background .15s, box-shadow .15s, color .15s; }
 .rankbtn:hover { color: var(--text); } .rankbtn.uq:hover { border-color: var(--unique); } .rankbtn.boss:hover { border-color: var(--boss); }

@@ -256,7 +256,7 @@ setInterval(() => { const now = Date.now(); for (const [k, t] of tries) if (t.un
 let docs = {};
 function fromFile(data) {
   const out = {};
-  for (const col of ["entries", "tags", "books", "characters", "encounters", "settings", "vttcamps", "vttpages", "vtttokens", "vttfog", "vttdraw", "devlist"]) for (const [id, v] of Object.entries((data && data[col]) || {})) out[col + "/" + id] = v;
+  for (const col of ["entries", "tags", "books", "characters", "encounters", "settings", "vttcamps", "vttpages", "vtttokens", "vttfog", "vttdraw", "devlist", "effects"]) for (const [id, v] of Object.entries((data && data[col]) || {})) out[col + "/" + id] = v;
   if (data && data.map && data.map.meta && Array.isArray(data.map.towns)) {
     const importId = data.map.meta.importId || "local", per = 300, chunks = Math.ceil(data.map.towns.length / per);
     for (let k = 0; k < chunks; k++) out["maptowns/c" + k] = { importId, idx: k, towns: data.map.towns.slice(k * per, (k + 1) * per) };
@@ -268,7 +268,7 @@ function toFile() {
   const pick = col => { const o = {}; for (const [k, v] of Object.entries(docs)) { const p = k.split("/"); if (p.length === 2 && p[0] === col) o[p[1]] = v; } return o; };
   const meta = docs["map/meta"]; let towns = [];
   if (meta) for (let k = 0; k < (meta.chunks || 0); k++) { const c = docs["maptowns/c" + k]; if (c && c.importId === meta.importId) towns = towns.concat(c.towns); }
-  return { kind: "lore-codex-backup", version: 2, at: new Date().toISOString(), entries: pick("entries"), tags: pick("tags"), books: pick("books"), characters: pick("characters"), encounters: pick("encounters"), vttcamps: pick("vttcamps"), vttpages: pick("vttpages"), vtttokens: pick("vtttokens"), vttfog: pick("vttfog"), vttdraw: pick("vttdraw"), devlist: pick("devlist"), settings: pick("settings"), map: meta ? { meta, towns } : null };
+  return { kind: "lore-codex-backup", version: 2, at: new Date().toISOString(), entries: pick("entries"), tags: pick("tags"), books: pick("books"), characters: pick("characters"), encounters: pick("encounters"), vttcamps: pick("vttcamps"), vttpages: pick("vttpages"), vtttokens: pick("vtttokens"), vttfog: pick("vttfog"), vttdraw: pick("vttdraw"), devlist: pick("devlist"), effects: pick("effects"), settings: pick("settings"), map: meta ? { meta, towns } : null };
 }
 function load() {
   if (!fs.existsSync(LIB)) { docs = {}; return; }
