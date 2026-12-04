@@ -41,7 +41,7 @@ const FX_PRESETS = [
       emit: { rate: 50 }, shape: { type: "cone", a: 50, r: 0.2 }, col: { on: true, g: [[0, "#6a6058", 0], [0.35, "#5a524c", 0], [0.55, "#4a443f", 0.55], [1, "#2a2624", 0]] }, sizeL: { on: true, v: fxC([[0, 0.6], [1, 2.8]]) }, drag: { on: true, v: 1.1 }, noise: { on: true, str: 0.8, freq: 0.6, speed: 0.8 }, render: { sp: "smoke", blend: "normal" } },
     { name: "Embers", main: { life: fxR(0.8, 1.5), speed: fxR(8, 13), size: fxR(0.05, 0.09), lift: fxR(0.5, 2), gravity: 2, bounce: 0.3, color: { c: "#ffffff" }, max: 120 },
       emit: { rate: 70 }, shape: { type: "cone", a: 56, r: 0.1 }, col: { on: true, g: FXG.ember }, drag: { on: true, v: 0.8 }, render: { sp: "ember", blend: "add", stretch: 0.05 } }] },
-  { id: "fireball", name: "Fireball (20 ft burst)", group: "Fire", dur: 0.6, loop: false, em: [
+  { id: "fireball", name: "Fireball (20 ft burst)", group: "Fire", dur: 0.6, loop: false, vary: { size: 0.08, turn: 180, flip: true }, em: [
     { name: "Flash", main: { life: 0.28, speed: 0, size: 7, color: { c: "#ffe7b0" }, max: 2 }, emit: { bursts: [{ t: 0, n: 1 }] }, shape: { type: "point" }, col: { on: true, g: [[0, "#ffffff", 0.9], [1, "#ff7a1a", 0]] }, render: { sp: "glow", blend: "add" } },
     { name: "Smoke", main: { life: fxR(1.6, 2.6), speed: fxR(2, 4.2), size: fxR(1, 1.7), lift: fxR(0.4, 1.2), gravity: -0.25, rot: fxR(0, 360), spin: fxR(-30, 30), color: { c: "#ffffff" }, max: 70, delay: 0.12 },
       emit: { bursts: [{ t: 0, n: 55 }] }, shape: { type: "circle", r: 0.6 }, col: { on: true, g: FXG.smoke }, sizeL: { on: true, v: fxC([[0, 0.7], [1, 2]]) }, drag: { on: true, v: 2.2 }, noise: { on: true, str: 0.5, freq: 0.5, speed: 0.6 }, render: { sp: "smoke", blend: "normal" } },
@@ -50,7 +50,7 @@ const FX_PRESETS = [
       noise: { on: true, str: 1.5, freq: 0.6, speed: 2 }, render: { sp: "flame", blend: "add" } },
     { name: "Embers", main: { life: fxR(0.9, 1.6), speed: fxR(4, 8), size: fxR(0.05, 0.1), lift: fxR(1, 3.5), gravity: 4, bounce: 0.35, color: { c: "#ffffff" }, max: 90 },
       emit: { bursts: [{ t: 0, n: 70 }] }, shape: { type: "point" }, col: { on: true, g: FXG.ember }, drag: { on: true, v: 1 }, render: { sp: "ember", blend: "add", stretch: 0.04 } }] },
-  { id: "sparks", name: "Sparks", group: "Fire", dur: 1.3, loop: true, em: [
+  { id: "sparks", name: "Sparks", group: "Fire", dur: 1.3, loop: true, vary: { size: 0.2, turn: 180, flip: true }, em: [
     { name: "Sparks", main: { life: fxR(0.5, 1.1), speed: fxR(1.5, 4), size: fxR(0.05, 0.08), lift: fxR(1, 3), gravity: 7, bounce: 0.4, color: { c: "#ffffff" }, max: 120 },
       emit: { bursts: [{ t: 0, n: fxR(18, 34) }, { t: 0.55, n: fxR(6, 12) }] }, shape: { type: "point" }, col: { on: true, g: [[0, "#ffffff", 1], [0.3, "#ffe28a", 1], [1, "#ff5a0a", 0]] }, render: { sp: "spark", blend: "add", stretch: 0.06 } }] },
   { id: "frostbreath", name: "Frost breath (60 ft cone)", group: "Cold", dur: 1.4, loop: false, em: [
@@ -65,7 +65,7 @@ const FX_PRESETS = [
       emit: { rate: 26 }, shape: { type: "circle", r: 3.4 }, col: { on: true, g: FXG.poison }, sizeL: { on: true, v: fxC([[0, 0.7], [1, 1.3]]) }, noise: { on: true, str: 0.3, freq: 0.4, speed: 0.4 }, render: { sp: "smoke", blend: "normal" } },
     { name: "Bubbles", main: { life: fxR(1, 2), speed: 0, size: fxR(0.06, 0.12), lift: fxR(0.2, 0.6), color: { c: "#b8ff7a" }, max: 60 },
       emit: { rate: 18 }, shape: { type: "circle", r: 3.4 }, col: { on: true, g: FXG.fadein }, render: { sp: "ember", blend: "add" } }] },
-  { id: "heal", name: "Healing", group: "Radiant", dur: 1.6, loop: false, em: [
+  { id: "heal", name: "Healing", group: "Radiant", dur: 1.6, loop: false, vary: { size: 0.1, turn: 180 }, em: [
     { name: "Ring", main: { life: 0.9, speed: 0, size: 0.6, color: { c: "#9dffb8" }, max: 2 }, emit: { bursts: [{ t: 0, n: 1 }] }, shape: { type: "point" }, col: { on: true, g: [[0, "#ffffff", 0.9], [1, "#1fae5a", 0]] }, sizeL: { on: true, v: fxC([[0, 0.4], [1, 6]]) }, render: { sp: "ring", blend: "add" } },
     { name: "Motes", main: { life: fxR(0.9, 1.6), speed: fxR(0.1, 0.4), size: fxR(0.08, 0.16), lift: fxR(0.8, 1.8), gravity: -0.4, rot: fxR(0, 90), color: { c: "#ffffff" }, max: 120 },
       emit: { rate: fxC([[0, 1], [0.7, 1], [0.75, 0]], 60) }, shape: { type: "circle", r: 0.7 }, col: { on: true, g: FXG.heal }, noise: { on: true, str: 0.6, freq: 1.2, speed: 1 }, render: { sp: "star", blend: "add" } }] },
@@ -83,10 +83,10 @@ const FX_PRESETS = [
       emit: { rate: 22 }, shape: { type: "ring", r: 0.9, thick: 0.4, dir: "random" }, col: { on: true, g: FXG.necro }, sizeL: { on: true, v: fxC([[0, 0.6], [1, 1.8]]) }, noise: { on: true, str: 0.5, freq: 0.8, speed: 0.6 }, render: { sp: "smoke", blend: "normal" } },
     { name: "Wisps", main: { life: fxR(1, 1.8), speed: 0, size: fxR(0.07, 0.12), lift: fxR(0.4, 1), color: { c: "#9aff6a" }, max: 40 },
       emit: { rate: 12 }, shape: { type: "ring", r: 0.9 }, col: { on: true, g: FXG.fadein }, vel: { on: true, orb: -50 }, render: { sp: "ember", blend: "add" } }] },
-  { id: "blood", name: "Blood splatter", group: "Impact", dur: 3, loop: false, em: [
+  { id: "blood", name: "Blood splatter", group: "Impact", dur: 3, loop: false, vary: { size: 0.25, turn: 30, flip: true }, em: [
     { name: "Drops", main: { life: fxR(2, 3), speed: fxR(1, 3.5), size: fxR(0.07, 0.18), lift: fxR(0.4, 1.6), gravity: 9, land: "stop", rot: fxR(0, 360), color: { c: "#8a0d0d" }, max: 60 },
       emit: { bursts: [{ t: 0, n: fxR(18, 30) }] }, shape: { type: "cone", a: 110 }, col: { on: true, g: FXG.fade }, render: { sp: "droplet", blend: "normal" } }] },
-  { id: "rubble", name: "Dust and rubble", group: "Impact", dur: 3, loop: false, em: [
+  { id: "rubble", name: "Dust and rubble", group: "Impact", dur: 3, loop: false, vary: { size: 0.2, turn: 180, flip: true }, em: [
     { name: "Dust", main: { life: fxR(1.5, 2.6), speed: fxR(0.8, 2.4), size: fxR(0.7, 1.3), lift: fxR(0.2, 0.7), gravity: -0.1, rot: fxR(0, 360), spin: fxR(-30, 30), color: { c: "#b79f84" }, max: 60 },
       emit: { bursts: [{ t: 0, n: 40 }] }, shape: { type: "circle", r: 0.5 }, col: { on: true, g: [[0, "#ffffff", 0], [0.1, "#ffffff", 0.55], [1, "#ffffff", 0]] }, sizeL: { on: true, v: fxC([[0, 0.6], [1, 2.2]]) }, drag: { on: true, v: 1.6 }, render: { sp: "smoke", blend: "normal" } },
     { name: "Rubble", main: { life: fxR(2, 3), speed: fxR(1.5, 4), size: fxR(0.08, 0.2), lift: fxR(1, 3), gravity: 9, bounce: 0.3, land: "bounce", rot: fxR(0, 360), spin: fxR(-300, 300), color: { m: "r", c: "#6e6257", c2: "#9b8c7c" }, max: 60 },

@@ -2,7 +2,7 @@
 // An effect is saved in effects/<id>: { name, dur, loop, em: [emitters], created, updated }. Creatures list theirs in
 // entry.fx: [{ id, on: "aura" | "action", act: "Fire Breath" }]. GM only.
 
-const FXE = { id: null, def: null, sel: 0, view: null, dir: 0, bg: "grass", ppu: 0, saveT: 0, playT: 0, dirty: false };
+const FXE = { id: null, def: null, sel: 0, view: null, dir: 0, bg: "grass", ppu: 0, saveT: 0, playT: 0, dirty: false, fresh: true, seed: 11 };
 const fxLib = () => [...(S.effects || new Map()).entries()].sort((a, b) => String(a[1].name || "").localeCompare(String(b[1].name || "")));
 const fxUsers = id => [...(S.entries || new Map()).entries()].filter(([, e]) => e && e.type === "creature" && Array.isArray(e.fx) && e.fx.some(f => f.id === id));
 function fxLibChanged() { const r = route(); if (r.v !== "gen" || r.kind !== "effects") { if (r.v === "entry" && document.querySelector(".fxcre")) render(); return; }
@@ -76,6 +76,7 @@ function fxEditorHtml(camp, id) {
       <div class="fxbar"><button class="btn small" data-act="fxplay" id="fx-pp" title="Play or pause">Pause</button><button class="btn ghost small" data-act="fxrestart" title="From the start">↺ Again</button>
         <label class="fxsel"><span>Speed</span><select id="fx-speed">${[0.25, 0.5, 1, 2].map(v => `<option value="${v}"${v === 1 ? " selected" : ""}>${v}×</option>`).join("")}</select></label>
         <label class="fxsel"><span>Ground</span><select id="fx-bg">${Object.entries(FX_BGS).map(([k, b]) => `<option value="${k}"${k === FXE.bg ? " selected" : ""}>${b[0]}</option>`).join("")}</select></label>
+        <label class="fxsel" title="Off: every play is the same, to compare changes"><input type="checkbox" id="fx-fresh"${FXE.fresh ? " checked" : ""}><span>New each play</span></label>
         <button class="btn ghost small" data-act="fxfit" title="Frame the effect">⤢ Fit</button><button class="btn ghost small" data-act="fxzoom" data-v="1.25" title="Zoom in">＋</button><button class="btn ghost small" data-act="fxzoom" data-v="0.8" title="Zoom out">−</button></div>
       <p class="muted small">Each square is 5 ft. Drag in the picture to aim it (cones, lines and anything with a direction). <span id="fx-saved" class="fxsaved"></span></p>
       <div id="fx-users">${fxUsersHtml(id)}</div></div>
@@ -97,6 +98,9 @@ function fxFormHtml() {
   const C = M.color || {};
   return `<div class="fxtop"><label class="fxf grow"><span>Name</span><input type="text" data-fx="@name" value="${esc(D.name || "")}" maxlength="80"></label>
       ${num("@dur", D.dur, { l: "Lasts", u: "seconds", min: 0.05, step: 0.05 })}<label class="fxf chk"><input type="checkbox" data-fx="@loop"${D.loop ? " checked" : ""}><span>Loops</span></label></div>
+    <div class="fxvary"><span class="fxlab">Each play <small class="muted">so no two look the same</small></span>
+      ${num("@vary.size%", D.vary && D.vary.size != null ? Math.round(D.vary.size * 100) : "", { l: "Size ±", u: "%", min: 0, max: 90, step: 5, ph: "0" })}${num("@vary.turn", D.vary && D.vary.turn, { l: "Turn ±", u: "degrees", min: 0, max: 180, step: 5, ph: "0" })}
+      <label class="fxf chk"><input type="checkbox" data-fx="@vary.flip"${D.vary && D.vary.flip ? " checked" : ""}><span>Mirror at random</span></label></div>
     <div class="fxtabs" role="tablist">${D.em.map((e, i) => `<button type="button" role="tab" class="fxtab${i === FXE.sel ? " on" : ""}${e.off ? " off" : ""}" data-act="fxemsel" data-v="${i}">${esc(e.name || `Emitter ${i + 1}`)}</button>`).join("")}<button type="button" class="fxtab add" data-act="fxemadd" title="Add an emitter">＋</button></div>
     <div class="fxemtools"><label class="fxf grow"><span>Emitter name</span><input type="text" data-fx="name" value="${esc(E.name || "")}" maxlength="40"></label>
       <button class="btn ghost small" data-act="fxemoff" title="Hide or show it">${E.off ? "Show" : "Hide"}</button><button class="btn ghost small" data-act="fxemmove" data-v="-1" title="Draw it earlier (underneath)"${FXE.sel ? "" : " disabled"}>▲</button><button class="btn ghost small" data-act="fxemmove" data-v="1" title="Draw it later (on top)"${FXE.sel < D.em.length - 1 ? "" : " disabled"}>▼</button>
@@ -163,11 +167,11 @@ function fxGradHtml(path, g) {
 
 // ----- Editing: values go into FXE.def; the preview starts again; it saves itself shortly after -----
 const fxEm = () => FXE.def.em[FXE.sel];
-function fxGet(path) { if (path[0] === "@") return FXE.def[path.slice(1)]; return path.split(".").reduce((o, k) => o == null ? o : o[k], fxEm()); }
-function fxSet(path, v) { let o = path[0] === "@" ? FXE.def : fxEm(), ks = path[0] === "@" ? [path.slice(1)] : path.split(".");
+function fxGet(path) { if (path[0] === "@") return path.slice(1).split(".").reduce((o, k) => o == null ? o : o[k], FXE.def); return path.split(".").reduce((o, k) => o == null ? o : o[k], fxEm()); }
+function fxSet(path, v) { if (path === "@vary.size%") { path = "@vary.size"; if (v != null) v = v / 100; } let o = path[0] === "@" ? FXE.def : fxEm(), ks = path[0] === "@" ? path.slice(1).split(".") : path.split(".");
   for (let i = 0; i < ks.length - 1; i++) { const k = ks[i]; if (o[k] == null || typeof o[k] !== "object") o[k] = /^\d+$/.test(ks[i + 1]) ? [] : {}; o = o[k]; }
   const last = ks[ks.length - 1]; if (v === undefined) delete o[last]; else o[last] = v; }
-function fxChanged(form) { FXE.dirty = true; clearTimeout(FXE.playT); FXE.playT = setTimeout(fxReplay, 120); clearTimeout(FXE.saveT); FXE.saveT = setTimeout(fxSave, 900); const s = document.getElementById("fx-saved"); if (s) s.textContent = "Saving…";
+function fxChanged(form) { FXE.dirty = true; clearTimeout(FXE.playT); FXE.playT = setTimeout(() => { const f = FXE.fresh; FXE.fresh = false; fxReplay(); FXE.fresh = f; }, 120); clearTimeout(FXE.saveT); FXE.saveT = setTimeout(fxSave, 900); const s = document.getElementById("fx-saved"); if (s) s.textContent = "Saving…";
   if (form) fxRedrawForm(); }
 function fxRedrawForm() { const f = document.getElementById("fx-form"); if (!f) return; const y = f.scrollTop; FXE.open = {}; f.querySelectorAll("details.fxmod").forEach(d => { FXE.open[d.dataset.mod] = d.open; }); f.innerHTML = fxFormHtml(); f.scrollTop = y; fxSprites(); }
 async function fxSave() { if (!FXE.id || !FXE.def) return; const id = FXE.id, doc = Object.assign(JSON.parse(JSON.stringify(FXE.def)), { updated: new Date().toISOString() });
@@ -193,8 +197,10 @@ function fxMountPreview() {
   cv.addEventListener("pointerup", () => { drag = false; });
   cv.addEventListener("wheel", ev => { ev.preventDefault(); fxZoom(ev.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
 }
-function fxReplay(keep) { const v = FXE.view; if (!v || !FXE.def) return; if (keep && v.fx.length && FXE.def.loop) { const t = v.fx[0].t; v.fx = [fxPlay(FXE.def, { dir: FXE.dir, seed: 11, at: Math.min(t, 3) })]; }
-  else v.fx = [fxPlay(FXE.def, { dir: FXE.dir, seed: 11 })]; fxKick(); }
+// Every play gets a new seed (so it comes out differently), unless "New each play" is off: then the same one, to compare changes.
+function fxReplay(keep) { const v = FXE.view; if (!v || !FXE.def) return; if (!keep && FXE.fresh) FXE.seed = Math.floor(Math.random() * 1e9);
+  if (keep && v.fx.length && FXE.def.loop) { const t = v.fx[0].t; v.fx = [fxPlay(FXE.def, { dir: FXE.dir, seed: FXE.seed, at: Math.min(t, 3) })]; }
+  else v.fx = [fxPlay(FXE.def, { dir: FXE.dir, seed: FXE.seed })]; fxKick(); }
 function fxZoom(f) { const v = FXE.view; if (!v) return; v.ppu = FXE.ppu = Math.max(4, Math.min(160, v.ppu * f)); }
 function fxFit() { const v = FXE.view; if (!v) return; const r = v.canvas.getBoundingClientRect(), F = fxFrameOf(FXE.def, fxShowAt(FXE.def), r.width, r.height, FXE.dir); v.ppu = FXE.ppu = F.ppu; v.cx = FXE.cx = F.cx; v.cy = FXE.cy = F.cy; }
 
@@ -217,6 +223,7 @@ function fxGradRefresh(path) { const box = document.querySelector(`.fxgrad[data-
 document.addEventListener("change", ev => { const t = ev.target; if (!t.closest || !t.closest(".fxed")) return;
   if (t.id === "fx-speed") { if (FXE.view) FXE.view.speed = Number(t.value) || 1; return; }
   if (t.id === "fx-bg") { FXE.bg = t.value; return; }
+  if (t.id === "fx-fresh") { FXE.fresh = t.checked; return; }
   if (t.dataset.mmmode) { const p = t.dataset.mmmode, cur = fxGet(p), base = typeof cur === "number" ? cur : cur && cur.m === "r" ? (cur.a + cur.b) / 2 : cur && cur.s != null ? cur.s : 1;
     fxSet(p, t.value === "c0" ? base : t.value === "r" ? { m: "r", a: +(base * 0.8).toFixed(3), b: +(base * 1.2).toFixed(3) } : { m: "c", k: [[0, 1], [1, 1]], s: base || 1 }); fxChanged(true); return; }
   if (t.dataset.cpre) { const p = t.dataset.cpre, cur = fxGet(p) || {}; if (!FX_CURVES[t.value]) return; fxSet(p, { m: "c", k: JSON.parse(JSON.stringify(FX_CURVES[t.value])), s: cur.s == null ? 1 : cur.s }); fxChanged(true); return; }

@@ -71,10 +71,10 @@ class FxEmitter {
     if (this.n >= this.max) return -1; const d = this.d, M = d.main, R = this.rnd, i = this.n++, fx = this.fx;
     const r0 = R(), r1 = R(), r2 = R(), r3 = R(); this.r0[i] = r0; this.r1[i] = r1; this.r2[i] = r2; this.r3[i] = r3;
     const sp = fxVal(M.speed, tn, r1);
-    if (at) { const o = this.shape(FX_SH); const c = fx.cos, s = fx.sin, dx = o[2] * c - o[3] * s, dy = o[2] * s + o[3] * c;
+    if (at) { const o = this.shape(FX_SH); o[1] *= fx.f; o[3] *= fx.f; const c = fx.cos, s = fx.sin, dx = o[2] * c - o[3] * s, dy = o[2] * s + o[3] * c;
       this.x[i] = at[0] + (o[0] * c - o[1] * s) * fx.k; this.y[i] = at[1] + (o[0] * s + o[1] * c) * fx.k; this.z[i] = at[4] || 0;
       this.vx[i] = dx * sp * fx.k + at[2] * (inherit || 0); this.vy[i] = dy * sp * fx.k + at[3] * (inherit || 0); }
-    else { const o = this.shape(FX_SH), c = fx.cos, s = fx.sin;
+    else { const o = this.shape(FX_SH), c = fx.cos, s = fx.sin; o[1] *= fx.f; o[3] *= fx.f;
       this.x[i] = fx.x + (o[0] * c - o[1] * s) * fx.k; this.y[i] = fx.y + (o[0] * s + o[1] * c) * fx.k; this.z[i] = fxVal(M.z0, tn, r3) * fx.k;
       this.vx[i] = (o[2] * c - o[3] * s) * sp * fx.k; this.vy[i] = (o[2] * s + o[3] * c) * sp * fx.k; }
     this.vz[i] = fxVal(M.lift, tn, r2) * fx.k;
@@ -103,13 +103,13 @@ class FxEmitter {
     for (let i = this.n - 1; i >= 0; i--) {
       const age = this.age[i] += dt, life = this.life[i]; if (age >= life) { this.kill(i); continue; } const tl = age / life;
       let vx = this.vx[i], vy = this.vy[i];
-      if (F) { const fx_ = fxVal(F.x, tl, this.r1[i]), fy = fxVal(F.y, tl, this.r2[i]); vx += (fx_ * c - fy * s) * k * dt; vy += (fx_ * s + fy * c) * k * dt; }
+      if (F) { const fx_ = fxVal(F.x, tl, this.r1[i]), fy = fxVal(F.y, tl, this.r2[i]) * fx.f; vx += (fx_ * c - fy * s) * k * dt; vy += (fx_ * s + fy * c) * k * dt; }
       if (N) { const f = (N.freq || 1) / k, a = fxNoise(this.x[i] * f + this.r0[i] * 7, this.y[i] * f + this.r1[i] * 7, t * (N.speed == null ? 1 : N.speed)) * Math.PI, st = fxVal(N.str, tl, this.r3[i]) * k; vx += Math.cos(a) * st * dt; vy += Math.sin(a) * st * dt; }
       if (drag) { const m = Math.max(0, 1 - drag * dt); vx *= m; vy *= m; this.vz[i] *= Math.max(0, 1 - drag * 0.5 * dt); }
       this.vx[i] = vx; this.vy[i] = vy;
       let mx = vx, my = vy;
-      if (V) { const ax = fxVal(V.x, tl, this.r1[i]), ay = fxVal(V.y, tl, this.r2[i]); mx += (ax * c - ay * s) * k; my += (ax * s + ay * c) * k;
-        const orb = fxVal(V.orb, tl, this.r3[i]), rad = fxVal(V.rad, tl, this.r0[i]); if (orb || rad) { const rx = this.x[i] - fx.x, ry = this.y[i] - fx.y, l = Math.hypot(rx, ry) || 1, w = orb * Math.PI / 180;
+      if (V) { const ax = fxVal(V.x, tl, this.r1[i]), ay = fxVal(V.y, tl, this.r2[i]) * fx.f; mx += (ax * c - ay * s) * k; my += (ax * s + ay * c) * k;
+        const orb = fxVal(V.orb, tl, this.r3[i]), rad = fxVal(V.rad, tl, this.r0[i]); if (orb || rad) { const rx = this.x[i] - fx.x, ry = this.y[i] - fx.y, l = Math.hypot(rx, ry) || 1, w = orb * fx.f * Math.PI / 180;
           mx += -ry * w + (rx / l) * rad * k; my += rx * w + (ry / l) * rad * k; } }
       this.x[i] += mx * dt; this.y[i] += my * dt;
       if (G) this.vz[i] -= G * k * dt; this.z[i] += this.vz[i] * dt;
@@ -124,7 +124,9 @@ const FX_KEYS = ["x", "y", "z", "vx", "vy", "vz", "age", "life", "s0", "rot", "s
 // ----- An effect, playing: fxPlay(def, { x, y, dir (degrees, 0 = east/right), scale (1 = as made), seed }) -----
 function fxPlay(def, o) {
   o = o || {}; const fx = { def, x: o.x || 0, y: o.y || 0, k: o.scale || 1, seed: o.seed == null ? Math.floor(Math.random() * 1e9) : o.seed, t: 0, acc: 0, tn: 0, dur: Math.max(0.05, def.dur || 1), loop: !!def.loop, stopped: false, done: false };
-  const a = (o.dir || 0) * Math.PI / 180; fx.cos = Math.cos(a); fx.sin = Math.sin(a);
+  // Each play can differ (from its seed, so every screen still agrees): bigger or smaller, turned, mirrored.
+  const V = def.vary || {}, vr = fxRng(fx.seed ^ 0x5bd1e995); fx.k *= 1 + ((vr() * 2) - 1) * (V.size || 0); fx.f = V.flip && vr() < 0.5 ? -1 : 1;
+  const a = ((o.dir || 0) + ((vr() * 2) - 1) * (V.turn || 0)) * Math.PI / 180; fx.cos = Math.cos(a); fx.sin = Math.sin(a);
   fx.ems = (def.em || []).map((d, i) => new FxEmitter(fx, fxNorm(JSON.parse(JSON.stringify(d))), i, fx.seed)); fx.delay = Math.max(0, ...fx.ems.map(E => E.d.main.delay || 0));
   fx.ems.forEach((E, i) => { if (def.em[i].off) E.off = true; });
   if (o.at) fxAdvance(fx, o.at); return fx;

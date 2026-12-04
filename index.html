@@ -494,6 +494,7 @@ button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--bra
 .fxtop, .fxemtools { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 8px; } .fxemtools .btn { margin-bottom: 2px; }
 .fxf { display: flex; flex-direction: column; gap: 2px; font-size: .85em; min-width: 0; } .fxf > span { color: var(--muted); } .fxf input, .fxf select { width: 100%; min-width: 0; } .fxf.grow { flex: 1 1 160px; }
 .fxf.chk { flex-direction: row; align-items: center; gap: 6px; } .fxf.chk input { width: auto; }
+.fxvary { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 10px; margin-bottom: 6px; } .fxvary > .fxlab { flex-basis: 100%; } .fxvary .fxf { width: 120px; } .fxvary .fxf.chk { width: auto; }
 .fxtabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
 .fxtab { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--muted); font: inherit; font-size: .88em; cursor: pointer; } .fxtab.on { border-color: var(--brass); color: var(--text); background: rgba(232,194,122,.1); } .fxtab.off { opacity: .5; text-decoration: line-through; } .fxtab.add { color: var(--brass); }
 .fxmod { border: 1px solid var(--line); border-radius: 10px; margin: 6px 0; background: rgba(255,255,255,.02); } .fxmod:not(.on) > summary span { color: var(--muted); }
@@ -17638,10 +17639,10 @@ class FxEmitter {
     if (this.n >= this.max) return -1; const d = this.d, M = d.main, R = this.rnd, i = this.n++, fx = this.fx;
     const r0 = R(), r1 = R(), r2 = R(), r3 = R(); this.r0[i] = r0; this.r1[i] = r1; this.r2[i] = r2; this.r3[i] = r3;
     const sp = fxVal(M.speed, tn, r1);
-    if (at) { const o = this.shape(FX_SH); const c = fx.cos, s = fx.sin, dx = o[2] * c - o[3] * s, dy = o[2] * s + o[3] * c;
+    if (at) { const o = this.shape(FX_SH); o[1] *= fx.f; o[3] *= fx.f; const c = fx.cos, s = fx.sin, dx = o[2] * c - o[3] * s, dy = o[2] * s + o[3] * c;
       this.x[i] = at[0] + (o[0] * c - o[1] * s) * fx.k; this.y[i] = at[1] + (o[0] * s + o[1] * c) * fx.k; this.z[i] = at[4] || 0;
       this.vx[i] = dx * sp * fx.k + at[2] * (inherit || 0); this.vy[i] = dy * sp * fx.k + at[3] * (inherit || 0); }
-    else { const o = this.shape(FX_SH), c = fx.cos, s = fx.sin;
+    else { const o = this.shape(FX_SH), c = fx.cos, s = fx.sin; o[1] *= fx.f; o[3] *= fx.f;
       this.x[i] = fx.x + (o[0] * c - o[1] * s) * fx.k; this.y[i] = fx.y + (o[0] * s + o[1] * c) * fx.k; this.z[i] = fxVal(M.z0, tn, r3) * fx.k;
       this.vx[i] = (o[2] * c - o[3] * s) * sp * fx.k; this.vy[i] = (o[2] * s + o[3] * c) * sp * fx.k; }
     this.vz[i] = fxVal(M.lift, tn, r2) * fx.k;
@@ -17670,13 +17671,13 @@ class FxEmitter {
     for (let i = this.n - 1; i >= 0; i--) {
       const age = this.age[i] += dt, life = this.life[i]; if (age >= life) { this.kill(i); continue; } const tl = age / life;
       let vx = this.vx[i], vy = this.vy[i];
-      if (F) { const fx_ = fxVal(F.x, tl, this.r1[i]), fy = fxVal(F.y, tl, this.r2[i]); vx += (fx_ * c - fy * s) * k * dt; vy += (fx_ * s + fy * c) * k * dt; }
+      if (F) { const fx_ = fxVal(F.x, tl, this.r1[i]), fy = fxVal(F.y, tl, this.r2[i]) * fx.f; vx += (fx_ * c - fy * s) * k * dt; vy += (fx_ * s + fy * c) * k * dt; }
       if (N) { const f = (N.freq || 1) / k, a = fxNoise(this.x[i] * f + this.r0[i] * 7, this.y[i] * f + this.r1[i] * 7, t * (N.speed == null ? 1 : N.speed)) * Math.PI, st = fxVal(N.str, tl, this.r3[i]) * k; vx += Math.cos(a) * st * dt; vy += Math.sin(a) * st * dt; }
       if (drag) { const m = Math.max(0, 1 - drag * dt); vx *= m; vy *= m; this.vz[i] *= Math.max(0, 1 - drag * 0.5 * dt); }
       this.vx[i] = vx; this.vy[i] = vy;
       let mx = vx, my = vy;
-      if (V) { const ax = fxVal(V.x, tl, this.r1[i]), ay = fxVal(V.y, tl, this.r2[i]); mx += (ax * c - ay * s) * k; my += (ax * s + ay * c) * k;
-        const orb = fxVal(V.orb, tl, this.r3[i]), rad = fxVal(V.rad, tl, this.r0[i]); if (orb || rad) { const rx = this.x[i] - fx.x, ry = this.y[i] - fx.y, l = Math.hypot(rx, ry) || 1, w = orb * Math.PI / 180;
+      if (V) { const ax = fxVal(V.x, tl, this.r1[i]), ay = fxVal(V.y, tl, this.r2[i]) * fx.f; mx += (ax * c - ay * s) * k; my += (ax * s + ay * c) * k;
+        const orb = fxVal(V.orb, tl, this.r3[i]), rad = fxVal(V.rad, tl, this.r0[i]); if (orb || rad) { const rx = this.x[i] - fx.x, ry = this.y[i] - fx.y, l = Math.hypot(rx, ry) || 1, w = orb * fx.f * Math.PI / 180;
           mx += -ry * w + (rx / l) * rad * k; my += rx * w + (ry / l) * rad * k; } }
       this.x[i] += mx * dt; this.y[i] += my * dt;
       if (G) this.vz[i] -= G * k * dt; this.z[i] += this.vz[i] * dt;
@@ -17691,7 +17692,9 @@ const FX_KEYS = ["x", "y", "z", "vx", "vy", "vz", "age", "life", "s0", "rot", "s
 // ----- An effect, playing: fxPlay(def, { x, y, dir (degrees, 0 = east/right), scale (1 = as made), seed }) -----
 function fxPlay(def, o) {
   o = o || {}; const fx = { def, x: o.x || 0, y: o.y || 0, k: o.scale || 1, seed: o.seed == null ? Math.floor(Math.random() * 1e9) : o.seed, t: 0, acc: 0, tn: 0, dur: Math.max(0.05, def.dur || 1), loop: !!def.loop, stopped: false, done: false };
-  const a = (o.dir || 0) * Math.PI / 180; fx.cos = Math.cos(a); fx.sin = Math.sin(a);
+  // Each play can differ (from its seed, so every screen still agrees): bigger or smaller, turned, mirrored.
+  const V = def.vary || {}, vr = fxRng(fx.seed ^ 0x5bd1e995); fx.k *= 1 + ((vr() * 2) - 1) * (V.size || 0); fx.f = V.flip && vr() < 0.5 ? -1 : 1;
+  const a = ((o.dir || 0) + ((vr() * 2) - 1) * (V.turn || 0)) * Math.PI / 180; fx.cos = Math.cos(a); fx.sin = Math.sin(a);
   fx.ems = (def.em || []).map((d, i) => new FxEmitter(fx, fxNorm(JSON.parse(JSON.stringify(d))), i, fx.seed)); fx.delay = Math.max(0, ...fx.ems.map(E => E.d.main.delay || 0));
   fx.ems.forEach((E, i) => { if (def.em[i].off) E.off = true; });
   if (o.at) fxAdvance(fx, o.at); return fx;
@@ -17822,7 +17825,7 @@ const FX_PRESETS = [
       emit: { rate: 50 }, shape: { type: "cone", a: 50, r: 0.2 }, col: { on: true, g: [[0, "#6a6058", 0], [0.35, "#5a524c", 0], [0.55, "#4a443f", 0.55], [1, "#2a2624", 0]] }, sizeL: { on: true, v: fxC([[0, 0.6], [1, 2.8]]) }, drag: { on: true, v: 1.1 }, noise: { on: true, str: 0.8, freq: 0.6, speed: 0.8 }, render: { sp: "smoke", blend: "normal" } },
     { name: "Embers", main: { life: fxR(0.8, 1.5), speed: fxR(8, 13), size: fxR(0.05, 0.09), lift: fxR(0.5, 2), gravity: 2, bounce: 0.3, color: { c: "#ffffff" }, max: 120 },
       emit: { rate: 70 }, shape: { type: "cone", a: 56, r: 0.1 }, col: { on: true, g: FXG.ember }, drag: { on: true, v: 0.8 }, render: { sp: "ember", blend: "add", stretch: 0.05 } }] },
-  { id: "fireball", name: "Fireball (20 ft burst)", group: "Fire", dur: 0.6, loop: false, em: [
+  { id: "fireball", name: "Fireball (20 ft burst)", group: "Fire", dur: 0.6, loop: false, vary: { size: 0.08, turn: 180, flip: true }, em: [
     { name: "Flash", main: { life: 0.28, speed: 0, size: 7, color: { c: "#ffe7b0" }, max: 2 }, emit: { bursts: [{ t: 0, n: 1 }] }, shape: { type: "point" }, col: { on: true, g: [[0, "#ffffff", 0.9], [1, "#ff7a1a", 0]] }, render: { sp: "glow", blend: "add" } },
     { name: "Smoke", main: { life: fxR(1.6, 2.6), speed: fxR(2, 4.2), size: fxR(1, 1.7), lift: fxR(0.4, 1.2), gravity: -0.25, rot: fxR(0, 360), spin: fxR(-30, 30), color: { c: "#ffffff" }, max: 70, delay: 0.12 },
       emit: { bursts: [{ t: 0, n: 55 }] }, shape: { type: "circle", r: 0.6 }, col: { on: true, g: FXG.smoke }, sizeL: { on: true, v: fxC([[0, 0.7], [1, 2]]) }, drag: { on: true, v: 2.2 }, noise: { on: true, str: 0.5, freq: 0.5, speed: 0.6 }, render: { sp: "smoke", blend: "normal" } },
@@ -17831,7 +17834,7 @@ const FX_PRESETS = [
       noise: { on: true, str: 1.5, freq: 0.6, speed: 2 }, render: { sp: "flame", blend: "add" } },
     { name: "Embers", main: { life: fxR(0.9, 1.6), speed: fxR(4, 8), size: fxR(0.05, 0.1), lift: fxR(1, 3.5), gravity: 4, bounce: 0.35, color: { c: "#ffffff" }, max: 90 },
       emit: { bursts: [{ t: 0, n: 70 }] }, shape: { type: "point" }, col: { on: true, g: FXG.ember }, drag: { on: true, v: 1 }, render: { sp: "ember", blend: "add", stretch: 0.04 } }] },
-  { id: "sparks", name: "Sparks", group: "Fire", dur: 1.3, loop: true, em: [
+  { id: "sparks", name: "Sparks", group: "Fire", dur: 1.3, loop: true, vary: { size: 0.2, turn: 180, flip: true }, em: [
     { name: "Sparks", main: { life: fxR(0.5, 1.1), speed: fxR(1.5, 4), size: fxR(0.05, 0.08), lift: fxR(1, 3), gravity: 7, bounce: 0.4, color: { c: "#ffffff" }, max: 120 },
       emit: { bursts: [{ t: 0, n: fxR(18, 34) }, { t: 0.55, n: fxR(6, 12) }] }, shape: { type: "point" }, col: { on: true, g: [[0, "#ffffff", 1], [0.3, "#ffe28a", 1], [1, "#ff5a0a", 0]] }, render: { sp: "spark", blend: "add", stretch: 0.06 } }] },
   { id: "frostbreath", name: "Frost breath (60 ft cone)", group: "Cold", dur: 1.4, loop: false, em: [
@@ -17846,7 +17849,7 @@ const FX_PRESETS = [
       emit: { rate: 26 }, shape: { type: "circle", r: 3.4 }, col: { on: true, g: FXG.poison }, sizeL: { on: true, v: fxC([[0, 0.7], [1, 1.3]]) }, noise: { on: true, str: 0.3, freq: 0.4, speed: 0.4 }, render: { sp: "smoke", blend: "normal" } },
     { name: "Bubbles", main: { life: fxR(1, 2), speed: 0, size: fxR(0.06, 0.12), lift: fxR(0.2, 0.6), color: { c: "#b8ff7a" }, max: 60 },
       emit: { rate: 18 }, shape: { type: "circle", r: 3.4 }, col: { on: true, g: FXG.fadein }, render: { sp: "ember", blend: "add" } }] },
-  { id: "heal", name: "Healing", group: "Radiant", dur: 1.6, loop: false, em: [
+  { id: "heal", name: "Healing", group: "Radiant", dur: 1.6, loop: false, vary: { size: 0.1, turn: 180 }, em: [
     { name: "Ring", main: { life: 0.9, speed: 0, size: 0.6, color: { c: "#9dffb8" }, max: 2 }, emit: { bursts: [{ t: 0, n: 1 }] }, shape: { type: "point" }, col: { on: true, g: [[0, "#ffffff", 0.9], [1, "#1fae5a", 0]] }, sizeL: { on: true, v: fxC([[0, 0.4], [1, 6]]) }, render: { sp: "ring", blend: "add" } },
     { name: "Motes", main: { life: fxR(0.9, 1.6), speed: fxR(0.1, 0.4), size: fxR(0.08, 0.16), lift: fxR(0.8, 1.8), gravity: -0.4, rot: fxR(0, 90), color: { c: "#ffffff" }, max: 120 },
       emit: { rate: fxC([[0, 1], [0.7, 1], [0.75, 0]], 60) }, shape: { type: "circle", r: 0.7 }, col: { on: true, g: FXG.heal }, noise: { on: true, str: 0.6, freq: 1.2, speed: 1 }, render: { sp: "star", blend: "add" } }] },
@@ -17864,10 +17867,10 @@ const FX_PRESETS = [
       emit: { rate: 22 }, shape: { type: "ring", r: 0.9, thick: 0.4, dir: "random" }, col: { on: true, g: FXG.necro }, sizeL: { on: true, v: fxC([[0, 0.6], [1, 1.8]]) }, noise: { on: true, str: 0.5, freq: 0.8, speed: 0.6 }, render: { sp: "smoke", blend: "normal" } },
     { name: "Wisps", main: { life: fxR(1, 1.8), speed: 0, size: fxR(0.07, 0.12), lift: fxR(0.4, 1), color: { c: "#9aff6a" }, max: 40 },
       emit: { rate: 12 }, shape: { type: "ring", r: 0.9 }, col: { on: true, g: FXG.fadein }, vel: { on: true, orb: -50 }, render: { sp: "ember", blend: "add" } }] },
-  { id: "blood", name: "Blood splatter", group: "Impact", dur: 3, loop: false, em: [
+  { id: "blood", name: "Blood splatter", group: "Impact", dur: 3, loop: false, vary: { size: 0.25, turn: 30, flip: true }, em: [
     { name: "Drops", main: { life: fxR(2, 3), speed: fxR(1, 3.5), size: fxR(0.07, 0.18), lift: fxR(0.4, 1.6), gravity: 9, land: "stop", rot: fxR(0, 360), color: { c: "#8a0d0d" }, max: 60 },
       emit: { bursts: [{ t: 0, n: fxR(18, 30) }] }, shape: { type: "cone", a: 110 }, col: { on: true, g: FXG.fade }, render: { sp: "droplet", blend: "normal" } }] },
-  { id: "rubble", name: "Dust and rubble", group: "Impact", dur: 3, loop: false, em: [
+  { id: "rubble", name: "Dust and rubble", group: "Impact", dur: 3, loop: false, vary: { size: 0.2, turn: 180, flip: true }, em: [
     { name: "Dust", main: { life: fxR(1.5, 2.6), speed: fxR(0.8, 2.4), size: fxR(0.7, 1.3), lift: fxR(0.2, 0.7), gravity: -0.1, rot: fxR(0, 360), spin: fxR(-30, 30), color: { c: "#b79f84" }, max: 60 },
       emit: { bursts: [{ t: 0, n: 40 }] }, shape: { type: "circle", r: 0.5 }, col: { on: true, g: [[0, "#ffffff", 0], [0.1, "#ffffff", 0.55], [1, "#ffffff", 0]] }, sizeL: { on: true, v: fxC([[0, 0.6], [1, 2.2]]) }, drag: { on: true, v: 1.6 }, render: { sp: "smoke", blend: "normal" } },
     { name: "Rubble", main: { life: fxR(2, 3), speed: fxR(1.5, 4), size: fxR(0.08, 0.2), lift: fxR(1, 3), gravity: 9, bounce: 0.3, land: "bounce", rot: fxR(0, 360), spin: fxR(-300, 300), color: { m: "r", c: "#6e6257", c2: "#9b8c7c" }, max: 60 },
@@ -17885,7 +17888,7 @@ const FX_PRESETS = [
 // An effect is saved in effects/<id>: { name, dur, loop, em: [emitters], created, updated }. Creatures list theirs in
 // entry.fx: [{ id, on: "aura" | "action", act: "Fire Breath" }]. GM only.
 
-const FXE = { id: null, def: null, sel: 0, view: null, dir: 0, bg: "grass", ppu: 0, saveT: 0, playT: 0, dirty: false };
+const FXE = { id: null, def: null, sel: 0, view: null, dir: 0, bg: "grass", ppu: 0, saveT: 0, playT: 0, dirty: false, fresh: true, seed: 11 };
 const fxLib = () => [...(S.effects || new Map()).entries()].sort((a, b) => String(a[1].name || "").localeCompare(String(b[1].name || "")));
 const fxUsers = id => [...(S.entries || new Map()).entries()].filter(([, e]) => e && e.type === "creature" && Array.isArray(e.fx) && e.fx.some(f => f.id === id));
 function fxLibChanged() { const r = route(); if (r.v !== "gen" || r.kind !== "effects") { if (r.v === "entry" && document.querySelector(".fxcre")) render(); return; }
@@ -17959,6 +17962,7 @@ function fxEditorHtml(camp, id) {
       <div class="fxbar"><button class="btn small" data-act="fxplay" id="fx-pp" title="Play or pause">Pause</button><button class="btn ghost small" data-act="fxrestart" title="From the start">↺ Again</button>
         <label class="fxsel"><span>Speed</span><select id="fx-speed">${[0.25, 0.5, 1, 2].map(v => `<option value="${v}"${v === 1 ? " selected" : ""}>${v}×</option>`).join("")}</select></label>
         <label class="fxsel"><span>Ground</span><select id="fx-bg">${Object.entries(FX_BGS).map(([k, b]) => `<option value="${k}"${k === FXE.bg ? " selected" : ""}>${b[0]}</option>`).join("")}</select></label>
+        <label class="fxsel" title="Off: every play is the same, to compare changes"><input type="checkbox" id="fx-fresh"${FXE.fresh ? " checked" : ""}><span>New each play</span></label>
         <button class="btn ghost small" data-act="fxfit" title="Frame the effect">⤢ Fit</button><button class="btn ghost small" data-act="fxzoom" data-v="1.25" title="Zoom in">＋</button><button class="btn ghost small" data-act="fxzoom" data-v="0.8" title="Zoom out">−</button></div>
       <p class="muted small">Each square is 5 ft. Drag in the picture to aim it (cones, lines and anything with a direction). <span id="fx-saved" class="fxsaved"></span></p>
       <div id="fx-users">${fxUsersHtml(id)}</div></div>
@@ -17980,6 +17984,9 @@ function fxFormHtml() {
   const C = M.color || {};
   return `<div class="fxtop"><label class="fxf grow"><span>Name</span><input type="text" data-fx="@name" value="${esc(D.name || "")}" maxlength="80"></label>
       ${num("@dur", D.dur, { l: "Lasts", u: "seconds", min: 0.05, step: 0.05 })}<label class="fxf chk"><input type="checkbox" data-fx="@loop"${D.loop ? " checked" : ""}><span>Loops</span></label></div>
+    <div class="fxvary"><span class="fxlab">Each play <small class="muted">so no two look the same</small></span>
+      ${num("@vary.size%", D.vary && D.vary.size != null ? Math.round(D.vary.size * 100) : "", { l: "Size ±", u: "%", min: 0, max: 90, step: 5, ph: "0" })}${num("@vary.turn", D.vary && D.vary.turn, { l: "Turn ±", u: "degrees", min: 0, max: 180, step: 5, ph: "0" })}
+      <label class="fxf chk"><input type="checkbox" data-fx="@vary.flip"${D.vary && D.vary.flip ? " checked" : ""}><span>Mirror at random</span></label></div>
     <div class="fxtabs" role="tablist">${D.em.map((e, i) => `<button type="button" role="tab" class="fxtab${i === FXE.sel ? " on" : ""}${e.off ? " off" : ""}" data-act="fxemsel" data-v="${i}">${esc(e.name || `Emitter ${i + 1}`)}</button>`).join("")}<button type="button" class="fxtab add" data-act="fxemadd" title="Add an emitter">＋</button></div>
     <div class="fxemtools"><label class="fxf grow"><span>Emitter name</span><input type="text" data-fx="name" value="${esc(E.name || "")}" maxlength="40"></label>
       <button class="btn ghost small" data-act="fxemoff" title="Hide or show it">${E.off ? "Show" : "Hide"}</button><button class="btn ghost small" data-act="fxemmove" data-v="-1" title="Draw it earlier (underneath)"${FXE.sel ? "" : " disabled"}>▲</button><button class="btn ghost small" data-act="fxemmove" data-v="1" title="Draw it later (on top)"${FXE.sel < D.em.length - 1 ? "" : " disabled"}>▼</button>
@@ -18046,11 +18053,11 @@ function fxGradHtml(path, g) {
 
 // ----- Editing: values go into FXE.def; the preview starts again; it saves itself shortly after -----
 const fxEm = () => FXE.def.em[FXE.sel];
-function fxGet(path) { if (path[0] === "@") return FXE.def[path.slice(1)]; return path.split(".").reduce((o, k) => o == null ? o : o[k], fxEm()); }
-function fxSet(path, v) { let o = path[0] === "@" ? FXE.def : fxEm(), ks = path[0] === "@" ? [path.slice(1)] : path.split(".");
+function fxGet(path) { if (path[0] === "@") return path.slice(1).split(".").reduce((o, k) => o == null ? o : o[k], FXE.def); return path.split(".").reduce((o, k) => o == null ? o : o[k], fxEm()); }
+function fxSet(path, v) { if (path === "@vary.size%") { path = "@vary.size"; if (v != null) v = v / 100; } let o = path[0] === "@" ? FXE.def : fxEm(), ks = path[0] === "@" ? path.slice(1).split(".") : path.split(".");
   for (let i = 0; i < ks.length - 1; i++) { const k = ks[i]; if (o[k] == null || typeof o[k] !== "object") o[k] = /^\d+$/.test(ks[i + 1]) ? [] : {}; o = o[k]; }
   const last = ks[ks.length - 1]; if (v === undefined) delete o[last]; else o[last] = v; }
-function fxChanged(form) { FXE.dirty = true; clearTimeout(FXE.playT); FXE.playT = setTimeout(fxReplay, 120); clearTimeout(FXE.saveT); FXE.saveT = setTimeout(fxSave, 900); const s = document.getElementById("fx-saved"); if (s) s.textContent = "Saving…";
+function fxChanged(form) { FXE.dirty = true; clearTimeout(FXE.playT); FXE.playT = setTimeout(() => { const f = FXE.fresh; FXE.fresh = false; fxReplay(); FXE.fresh = f; }, 120); clearTimeout(FXE.saveT); FXE.saveT = setTimeout(fxSave, 900); const s = document.getElementById("fx-saved"); if (s) s.textContent = "Saving…";
   if (form) fxRedrawForm(); }
 function fxRedrawForm() { const f = document.getElementById("fx-form"); if (!f) return; const y = f.scrollTop; FXE.open = {}; f.querySelectorAll("details.fxmod").forEach(d => { FXE.open[d.dataset.mod] = d.open; }); f.innerHTML = fxFormHtml(); f.scrollTop = y; fxSprites(); }
 async function fxSave() { if (!FXE.id || !FXE.def) return; const id = FXE.id, doc = Object.assign(JSON.parse(JSON.stringify(FXE.def)), { updated: new Date().toISOString() });
@@ -18076,8 +18083,10 @@ function fxMountPreview() {
   cv.addEventListener("pointerup", () => { drag = false; });
   cv.addEventListener("wheel", ev => { ev.preventDefault(); fxZoom(ev.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
 }
-function fxReplay(keep) { const v = FXE.view; if (!v || !FXE.def) return; if (keep && v.fx.length && FXE.def.loop) { const t = v.fx[0].t; v.fx = [fxPlay(FXE.def, { dir: FXE.dir, seed: 11, at: Math.min(t, 3) })]; }
-  else v.fx = [fxPlay(FXE.def, { dir: FXE.dir, seed: 11 })]; fxKick(); }
+// Every play gets a new seed (so it comes out differently), unless "New each play" is off: then the same one, to compare changes.
+function fxReplay(keep) { const v = FXE.view; if (!v || !FXE.def) return; if (!keep && FXE.fresh) FXE.seed = Math.floor(Math.random() * 1e9);
+  if (keep && v.fx.length && FXE.def.loop) { const t = v.fx[0].t; v.fx = [fxPlay(FXE.def, { dir: FXE.dir, seed: FXE.seed, at: Math.min(t, 3) })]; }
+  else v.fx = [fxPlay(FXE.def, { dir: FXE.dir, seed: FXE.seed })]; fxKick(); }
 function fxZoom(f) { const v = FXE.view; if (!v) return; v.ppu = FXE.ppu = Math.max(4, Math.min(160, v.ppu * f)); }
 function fxFit() { const v = FXE.view; if (!v) return; const r = v.canvas.getBoundingClientRect(), F = fxFrameOf(FXE.def, fxShowAt(FXE.def), r.width, r.height, FXE.dir); v.ppu = FXE.ppu = F.ppu; v.cx = FXE.cx = F.cx; v.cy = FXE.cy = F.cy; }
 
@@ -18100,6 +18109,7 @@ function fxGradRefresh(path) { const box = document.querySelector(`.fxgrad[data-
 document.addEventListener("change", ev => { const t = ev.target; if (!t.closest || !t.closest(".fxed")) return;
   if (t.id === "fx-speed") { if (FXE.view) FXE.view.speed = Number(t.value) || 1; return; }
   if (t.id === "fx-bg") { FXE.bg = t.value; return; }
+  if (t.id === "fx-fresh") { FXE.fresh = t.checked; return; }
   if (t.dataset.mmmode) { const p = t.dataset.mmmode, cur = fxGet(p), base = typeof cur === "number" ? cur : cur && cur.m === "r" ? (cur.a + cur.b) / 2 : cur && cur.s != null ? cur.s : 1;
     fxSet(p, t.value === "c0" ? base : t.value === "r" ? { m: "r", a: +(base * 0.8).toFixed(3), b: +(base * 1.2).toFixed(3) } : { m: "c", k: [[0, 1], [1, 1]], s: base || 1 }); fxChanged(true); return; }
   if (t.dataset.cpre) { const p = t.dataset.cpre, cur = fxGet(p) || {}; if (!FX_CURVES[t.value]) return; fxSet(p, { m: "c", k: JSON.parse(JSON.stringify(FX_CURVES[t.value])), s: cur.s == null ? 1 : cur.s }); fxChanged(true); return; }
