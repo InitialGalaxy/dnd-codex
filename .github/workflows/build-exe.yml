@@ -15,14 +15,15 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Build the exe
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
           $v = "${{ github.run_number }}"
           Set-Content -NoNewline -Path exe/version.txt -Value $v
           Copy-Item server.js, "DnD Codex.html", dict-en.txt -Destination exe/
@@ -32,7 +33,9 @@ jobs:
           # Node's own signature no longer fits once the codex is packed in, so it comes off first.
           $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
           & $signtool.FullName remove /s "DnD Codex.exe"
-          npx --yes rcedit@4 "DnD Codex.exe" --set-icon "../DnD Codex.ico" --set-file-version "1.0.$v.0" --set-product-version "1.0.$v.0" --set-version-string ProductName "DnD Codex" --set-version-string FileDescription "DnD Codex" --set-version-string OriginalFilename "DnD Codex.exe" --set-version-string CompanyName "DnD Codex" --set-version-string LegalCopyright " "
+          # The codex's icon and name on the program (rcedit is the tool Electron apps use for this).
+          Invoke-WebRequest "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" -OutFile rcedit.exe
+          ./rcedit.exe "DnD Codex.exe" --set-icon "../DnD Codex.ico" --set-file-version "1.0.$v.0" --set-product-version "1.0.$v.0" --set-version-string ProductName "DnD Codex" --set-version-string FileDescription "DnD Codex" --set-version-string OriginalFilename "DnD Codex.exe" --set-version-string CompanyName "DnD Codex" --set-version-string LegalCopyright " "
           npx --yes postject "DnD Codex.exe" NODE_SEA_BLOB sea-prep.blob --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2 --overwrite
           node gui.js "DnD Codex.exe"
           Copy-Item "DnD Codex.exe" ../DnD-Codex.exe
@@ -43,6 +46,7 @@ jobs:
         run: |
           $n = "${{ github.run_number }}"
           $notes = "Download **DnD-Codex.exe**, put it in your DnD Codex folder (where library.json is) and double-click it. Nothing to install. Windows may say 'Windows protected your PC' the first time: click **More info**, then **Run anyway**. Once you have it, it updates itself."
+          $PSNativeCommandUseErrorActionPreference = $true
           gh release create "exe-$n" DnD-Codex.exe --title "DnD Codex (build $n)" --notes $notes --latest
           # Keep the newest three.
           $old = gh release list --limit 50 --json tagName --jq '.[3:][].tagName'
