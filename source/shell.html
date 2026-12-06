@@ -587,10 +587,14 @@ body.casemode main { max-width: none; padding: 0; }
 .rdacts { display: flex; gap: 8px; justify-content: center; margin-top: 16px; flex-wrap: wrap; } .rdcredit { margin-top: 18px; font-size: .8rem; color: #6e5f49; }
 .rdcontents h2 { font-family: var(--display); font-variant: small-caps; color: #5d1a0e; text-align: center; margin: 4px 0 16px; border-bottom: 1px solid rgba(120,80,30,.35); padding-bottom: 8px; }
 .rdcontents ol { list-style: none; padding: 0; margin: 0; counter-reset: ch; }
-.rdcontents li { counter-increment: ch; display: flex; align-items: baseline; gap: 8px; margin: 6px 0; }
-.rdcontents li::before { content: counter(ch, upper-roman) "."; color: #8a5a1c; font-family: var(--display); min-width: 2.4em; text-align: right; }
+.rdcontents ol > li { counter-increment: ch; margin: 8px 0; }
+.rdcontents .rdcl { display: flex; align-items: baseline; gap: 8px; }
+.rdcontents .rdcl::before { content: counter(ch, upper-roman) "."; color: #8a5a1c; font-family: var(--display); min-width: 2.4em; text-align: right; }
+.rdcontents ul { list-style: none; margin: 2px 0 6px; padding: 0 0 0 calc(2.4em + 8px); }
+.rdcontents ul li button { font: 400 .96rem var(--body) !important; color: #4a3a24 !important; border-bottom: 0 !important; padding: 1px 0 !important; }
+.rdcontents ul li button::before { content: "– "; color: #a08860; }
 .rdcontents li button { flex: 1; text-align: left; background: none; border: 0; padding: 2px 0; cursor: pointer; font: 600 1.08rem var(--body); color: #2a2016; border-bottom: 1px dotted rgba(90,60,20,.35); }
-.rdcontents li button:hover { color: #7a2e14; }
+.rdcontents li button:hover, .rdcontents ul li button:hover { color: #7a2e14 !important; }
 .rdnum { position: absolute; bottom: 14px; z-index: 3; font: italic .85rem var(--body); color: #7a6a52; max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .rdnum.l { left: 36px; } .rdnum.r { right: 36px; }
 .rdturn { position: absolute; bottom: 0; z-index: 4; width: 46px; height: 46px; border: 0; cursor: pointer; font: 700 1.2rem var(--body); color: #5a4a30; opacity: .75; transition: opacity .15s, transform .15s; }

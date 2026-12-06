@@ -588,10 +588,14 @@ body.casemode main { max-width: none; padding: 0; }
 .rdacts { display: flex; gap: 8px; justify-content: center; margin-top: 16px; flex-wrap: wrap; } .rdcredit { margin-top: 18px; font-size: .8rem; color: #6e5f49; }
 .rdcontents h2 { font-family: var(--display); font-variant: small-caps; color: #5d1a0e; text-align: center; margin: 4px 0 16px; border-bottom: 1px solid rgba(120,80,30,.35); padding-bottom: 8px; }
 .rdcontents ol { list-style: none; padding: 0; margin: 0; counter-reset: ch; }
-.rdcontents li { counter-increment: ch; display: flex; align-items: baseline; gap: 8px; margin: 6px 0; }
-.rdcontents li::before { content: counter(ch, upper-roman) "."; color: #8a5a1c; font-family: var(--display); min-width: 2.4em; text-align: right; }
+.rdcontents ol > li { counter-increment: ch; margin: 8px 0; }
+.rdcontents .rdcl { display: flex; align-items: baseline; gap: 8px; }
+.rdcontents .rdcl::before { content: counter(ch, upper-roman) "."; color: #8a5a1c; font-family: var(--display); min-width: 2.4em; text-align: right; }
+.rdcontents ul { list-style: none; margin: 2px 0 6px; padding: 0 0 0 calc(2.4em + 8px); }
+.rdcontents ul li button { font: 400 .96rem var(--body) !important; color: #4a3a24 !important; border-bottom: 0 !important; padding: 1px 0 !important; }
+.rdcontents ul li button::before { content: "– "; color: #a08860; }
 .rdcontents li button { flex: 1; text-align: left; background: none; border: 0; padding: 2px 0; cursor: pointer; font: 600 1.08rem var(--body); color: #2a2016; border-bottom: 1px dotted rgba(90,60,20,.35); }
-.rdcontents li button:hover { color: #7a2e14; }
+.rdcontents li button:hover, .rdcontents ul li button:hover { color: #7a2e14 !important; }
 .rdnum { position: absolute; bottom: 14px; z-index: 3; font: italic .85rem var(--body); color: #7a6a52; max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .rdnum.l { left: 36px; } .rdnum.r { right: 36px; }
 .rdturn { position: absolute; bottom: 0; z-index: 4; width: 46px; height: 46px; border: 0; cursor: pointer; font: 700 1.2rem var(--body); color: #5a4a30; opacity: .75; transition: opacity .15s, transform .15s; }
@@ -21098,6 +21102,9 @@ function rdChapters() {
     if (top && el.tagName === "H" + top && el.id) { cur = { title: el.textContent.replace(/Open entry →/, "").trim() || "Untitled", id: el.id, nodes: [el] }; out.push(cur); }
     else { if (!cur) { cur = { title: "Introduction", id: "", nodes: [] }; out.push(cur); } cur.nodes.push(el); }
   });
+  // each chapter's next level of headings, for the contents page
+  const sub = top ? "H" + (top + 1) : "";
+  out.forEach(c => { c.subs = sub ? c.nodes.filter(n => n.tagName === sub && n.id).map(n => ({ id: n.id, title: n.textContent.replace(/Open entry →/, "").trim() })).filter(x => x.title) : []; });
   return out.filter(c => c.nodes.some(n => n.textContent.trim() || n.querySelector("img, table, .statblock, .card")));
 }
 
@@ -21134,7 +21141,7 @@ function rdDraw() {
         <p class="rdsub">${fmt(b.words || 0)} words</p>
         ${b.base ? "" : READONLY ? "" : `<div class="rdacts"><a class="btn ghost small" href="#bookedit-${esc(M.id)}">Edit book</a>${hideBtn(!!b.hidden, "togglebookhide", M.id)}</div>`}
         ${b.base ? `<div class="rdcredit">${SRD_CREDIT}</div>` : ""}</div></div>
-      <div class="rdcontents tpage tr"><h2>Contents</h2>${RD.chapters.length ? `<ol>${RD.chapters.map((c, i) => `<li><button type="button" data-act="rdch" data-v="${i + 1}">${esc(c.title)}</button></li>`).join("")}</ol>` : `<p class="tpnone">Nothing written yet.</p>`}</div>`;
+      <div class="rdcontents tpage tr"><h2>Contents</h2>${RD.chapters.length ? `<ol>${RD.chapters.map((c, i) => `<li><div class="rdcl"><button type="button" data-act="rdch" data-v="${i + 1}">${esc(c.title)}</button></div>${c.subs.length ? `<ul>${c.subs.map(h => `<li><button type="button" data-act="rdhead" data-v="${esc(h.id)}">${esc(h.title)}</button></li>`).join("")}</ul>` : ""}</li>`).join("")}</ol>` : `<p class="tpnone">Nothing written yet.</p>`}</div>`;
     RD.sp = g.two ? 0 : Math.min(RD.sp, 1); front.classList.toggle("p-r", !g.two && RD.sp > 0);
     RD.spreads = g.two ? 1 : 2; rdNums(); rdSave(); return;
   }
@@ -21226,6 +21233,7 @@ function rdAction(a, el) {
   if (a === "rdnext") rdNext();
   else if (a === "rdprev") rdPrev();
   else if (a === "rdch") { const ch = +el.dataset.v; if (ch !== RD.ch || RD.sp) rdGo(ch, 0, ch >= RD.ch ? 1 : -1); else { RD.list = false; rdDraw(); } }
+  else if (a === "rdhead") rdGoTo(el.dataset.v);
   else if (a === "rdlist") { RD.list = !RD.list; rdDraw(); }
   else return false;
   return true;

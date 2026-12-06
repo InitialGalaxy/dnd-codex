@@ -49,6 +49,9 @@ function rdChapters() {
     if (top && el.tagName === "H" + top && el.id) { cur = { title: el.textContent.replace(/Open entry →/, "").trim() || "Untitled", id: el.id, nodes: [el] }; out.push(cur); }
     else { if (!cur) { cur = { title: "Introduction", id: "", nodes: [] }; out.push(cur); } cur.nodes.push(el); }
   });
+  // each chapter's next level of headings, for the contents page
+  const sub = top ? "H" + (top + 1) : "";
+  out.forEach(c => { c.subs = sub ? c.nodes.filter(n => n.tagName === sub && n.id).map(n => ({ id: n.id, title: n.textContent.replace(/Open entry →/, "").trim() })).filter(x => x.title) : []; });
   return out.filter(c => c.nodes.some(n => n.textContent.trim() || n.querySelector("img, table, .statblock, .card")));
 }
 
@@ -85,7 +88,7 @@ function rdDraw() {
         <p class="rdsub">${fmt(b.words || 0)} words</p>
         ${b.base ? "" : READONLY ? "" : `<div class="rdacts"><a class="btn ghost small" href="#bookedit-${esc(M.id)}">Edit book</a>${hideBtn(!!b.hidden, "togglebookhide", M.id)}</div>`}
         ${b.base ? `<div class="rdcredit">${SRD_CREDIT}</div>` : ""}</div></div>
-      <div class="rdcontents tpage tr"><h2>Contents</h2>${RD.chapters.length ? `<ol>${RD.chapters.map((c, i) => `<li><button type="button" data-act="rdch" data-v="${i + 1}">${esc(c.title)}</button></li>`).join("")}</ol>` : `<p class="tpnone">Nothing written yet.</p>`}</div>`;
+      <div class="rdcontents tpage tr"><h2>Contents</h2>${RD.chapters.length ? `<ol>${RD.chapters.map((c, i) => `<li><div class="rdcl"><button type="button" data-act="rdch" data-v="${i + 1}">${esc(c.title)}</button></div>${c.subs.length ? `<ul>${c.subs.map(h => `<li><button type="button" data-act="rdhead" data-v="${esc(h.id)}">${esc(h.title)}</button></li>`).join("")}</ul>` : ""}</li>`).join("")}</ol>` : `<p class="tpnone">Nothing written yet.</p>`}</div>`;
     RD.sp = g.two ? 0 : Math.min(RD.sp, 1); front.classList.toggle("p-r", !g.two && RD.sp > 0);
     RD.spreads = g.two ? 1 : 2; rdNums(); rdSave(); return;
   }
@@ -177,6 +180,7 @@ function rdAction(a, el) {
   if (a === "rdnext") rdNext();
   else if (a === "rdprev") rdPrev();
   else if (a === "rdch") { const ch = +el.dataset.v; if (ch !== RD.ch || RD.sp) rdGo(ch, 0, ch >= RD.ch ? 1 : -1); else { RD.list = false; rdDraw(); } }
+  else if (a === "rdhead") rdGoTo(el.dataset.v);
   else if (a === "rdlist") { RD.list = !RD.list; rdDraw(); }
   else return false;
   return true;
