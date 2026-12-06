@@ -85,7 +85,7 @@ function rdDraw() {
   // the chapter list down the edge
   const chaps = document.getElementById("rdchaps");
   if (chaps) chaps.innerHTML = [`<button type="button" class="scrap s0${RD.ch === 0 ? " on" : ""}" data-act="rdch" data-v="0"><span class="scn">Title & contents</span></button>`]
-    .concat(RD.chapters.map((c, i) => `<button type="button" class="scrap s${(i + 1) % 4}${RD.ch === i + 1 ? " on" : ""}" data-act="rdch" data-v="${i + 1}"><span class="scn">${esc(c.title)}</span></button>`)).join("");
+    .concat(RD.chapters.map((c, i) => `<button type="button" class="scrap s${(i + 1) % 4}${RD.ch === i + 1 ? " on" : ""}" data-act="rdch" data-v="${i + 1}"><span class="scn">${esc(c.title)}</span></button>${c.subs.length ? `<div class="rdsubs">${c.subs.map(h => `<button type="button" data-act="rdhead" data-v="${esc(h.id)}">${esc(h.title)}</button>`).join("")}</div>` : ""}`)).join("");
   document.getElementById("rdwrap").classList.toggle("listopen", RD.list);
   if (RD.ch === 0) {
     front.hidden = false;
@@ -170,6 +170,7 @@ function rdPrev() {
 function rdGoTo(hid) {
   const i = RD.chapters.findIndex(c => c.nodes.some(n => n.id === hid || (n.querySelector && n.querySelector("#" + CSS.escape(hid)))));
   if (i < 0) return false;
+  if (RD.list) { RD.list = false; document.getElementById("rdwrap").classList.remove("listopen"); }
   if (RD.ch !== i + 1) rdGo(i + 1, 0, i + 1 > RD.ch ? 1 : -1);
   const el = document.getElementById(hid), page = el && el.closest(".tpage");
   if (page) page.scrollTop = Math.max(0, el.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - 24);

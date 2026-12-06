@@ -606,6 +606,10 @@ body.casemode main { max-width: none; padding: 0; }
 .bench.narrow .rdfront { grid-template-columns: 1fr; } .bench.narrow .rdfront > :nth-child(2) { display: none; } .bench.narrow .rdfront.p-r > :nth-child(1) { display: none; } .bench.narrow .rdfront.p-r > :nth-child(2) { display: block; }
 .bench.narrow .rdnum { width: 50%; padding: 0 40px 12px; } .bench.narrow .rdnum.l { left: 2px; } .bench.narrow .rdnum.r { right: 2px; }
 .rdlist .scraps .scrap .scn { font-size: .95rem; }
+.rdsubs { margin: -2px 0 10px 22px; padding-left: 10px; border-left: 1px solid rgba(232,212,168,.35); display: flex; flex-direction: column; }
+.rdsubs button { background: none; border: 0; text-align: left; cursor: pointer; padding: 4px 6px; font: 400 .9rem var(--body); color: #e8d4a8; border-radius: 4px; }
+.rdsubs button::before { content: "– "; color: #b89a62; }
+.rdsubs button:hover { color: #fff3d6; background: rgba(255,240,200,.08); }
 
 /* ===== Bestiary workbench: a wooden table of leather books ===== */
 body.benchmode main { max-width: none; padding: 0; }
@@ -21138,7 +21142,7 @@ function rdDraw() {
   // the chapter list down the edge
   const chaps = document.getElementById("rdchaps");
   if (chaps) chaps.innerHTML = [`<button type="button" class="scrap s0${RD.ch === 0 ? " on" : ""}" data-act="rdch" data-v="0"><span class="scn">Title & contents</span></button>`]
-    .concat(RD.chapters.map((c, i) => `<button type="button" class="scrap s${(i + 1) % 4}${RD.ch === i + 1 ? " on" : ""}" data-act="rdch" data-v="${i + 1}"><span class="scn">${esc(c.title)}</span></button>`)).join("");
+    .concat(RD.chapters.map((c, i) => `<button type="button" class="scrap s${(i + 1) % 4}${RD.ch === i + 1 ? " on" : ""}" data-act="rdch" data-v="${i + 1}"><span class="scn">${esc(c.title)}</span></button>${c.subs.length ? `<div class="rdsubs">${c.subs.map(h => `<button type="button" data-act="rdhead" data-v="${esc(h.id)}">${esc(h.title)}</button>`).join("")}</div>` : ""}`)).join("");
   document.getElementById("rdwrap").classList.toggle("listopen", RD.list);
   if (RD.ch === 0) {
     front.hidden = false;
@@ -21223,6 +21227,7 @@ function rdPrev() {
 function rdGoTo(hid) {
   const i = RD.chapters.findIndex(c => c.nodes.some(n => n.id === hid || (n.querySelector && n.querySelector("#" + CSS.escape(hid)))));
   if (i < 0) return false;
+  if (RD.list) { RD.list = false; document.getElementById("rdwrap").classList.remove("listopen"); }
   if (RD.ch !== i + 1) rdGo(i + 1, 0, i + 1 > RD.ch ? 1 : -1);
   const el = document.getElementById(hid), page = el && el.closest(".tpage");
   if (page) page.scrollTop = Math.max(0, el.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - 24);
