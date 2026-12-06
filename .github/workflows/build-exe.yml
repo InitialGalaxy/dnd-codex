@@ -1,0 +1,49 @@
+# Builds DnD Codex.exe (Node.js with the codex packed inside) on Windows whenever the codex changes,
+# and puts it on the Releases page, where the codex's own updater looks for it.
+name: Build DnD Codex.exe
+on:
+  push:
+    branches: [main]
+    paths: ["DnD Codex.html", "server.js", "dict-en.txt", "DnD Codex.ico", "exe/**", ".github/workflows/build-exe.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build-exe
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $v = "${{ github.run_number }}"
+          Set-Content -NoNewline -Path exe/version.txt -Value $v
+          Copy-Item server.js, "DnD Codex.html", dict-en.txt -Destination exe/
+          Set-Location exe
+          node --experimental-sea-config sea-config.json
+          Copy-Item (Get-Command node).Source "DnD Codex.exe"
+          # Node's own signature no longer fits once the codex is packed in, so it comes off first.
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          & $signtool.FullName remove /s "DnD Codex.exe"
+          npx --yes rcedit@4 "DnD Codex.exe" --set-icon "../DnD Codex.ico" --set-file-version "1.0.$v.0" --set-product-version "1.0.$v.0" --set-version-string ProductName "DnD Codex" --set-version-string FileDescription "DnD Codex" --set-version-string OriginalFilename "DnD Codex.exe" --set-version-string CompanyName "DnD Codex" --set-version-string LegalCopyright " "
+          npx --yes postject "DnD Codex.exe" NODE_SEA_BLOB sea-prep.blob --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2 --overwrite
+          node gui.js "DnD Codex.exe"
+          Copy-Item "DnD Codex.exe" ../DnD-Codex.exe
+      - name: Put it on the Releases page
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $n = "${{ github.run_number }}"
+          $notes = "Download **DnD-Codex.exe**, put it in your DnD Codex folder (where library.json is) and double-click it. Nothing to install. Windows may say 'Windows protected your PC' the first time: click **More info**, then **Run anyway**. Once you have it, it updates itself."
+          gh release create "exe-$n" DnD-Codex.exe --title "DnD Codex (build $n)" --notes $notes --latest
+          # Keep the newest three.
+          $old = gh release list --limit 50 --json tagName --jq '.[3:][].tagName'
+          foreach ($t in $old) { if ($t -like "exe-*") { gh release delete $t --yes --cleanup-tag } }

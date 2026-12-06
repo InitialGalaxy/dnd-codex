@@ -1,0 +1,7 @@
+{
+  "main": "main.js",
+  "output": "sea-prep.blob",
+  "disableExperimentalSEAWarning": true,
+  "useCodeCache": false,
+  "assets": { "server.js": "server.js", "DnD Codex.html": "DnD Codex.html", "dict-en.txt": "dict-en.txt", "version.txt": "version.txt" }
+}

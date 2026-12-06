@@ -8,3 +8,14 @@ codex-config.json
 node_modules/
 github-base.json
 codex-port.txt
+
+# DnD Codex.exe and its updates (the exe lives on the Releases page)
+*.exe
+DnD Codex.update.txt
+codex-updated.txt
+no-auto-update.txt
+exe/version.txt
+exe/sea-prep.blob
+exe/server.js
+exe/DnD Codex.html
+exe/dict-en.txt

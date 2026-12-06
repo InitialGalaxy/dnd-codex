@@ -11,6 +11,27 @@ their phones or laptops through a web browser, with nothing to install.
 
 ## Getting started
 
+### The easy way: DnD Codex.exe
+
+1. Download **DnD-Codex.exe** from the [Releases page](https://github.com/InitialGalaxy/dnd-codex/releases/latest).
+   Nothing else is needed (no Node.js).
+2. Put it in your DnD Codex folder (the one with `library.json`), or a new folder for a fresh start.
+3. Double-click it. The first time, Windows may say "Windows protected your PC": click **More info**, then
+   **Run anyway**. Windows may also ask whether it can use the network: tick **Private networks** and click
+   **Allow**, or phones won't be able to connect.
+4. Right-click it in the taskbar while it's open and choose **Pin to taskbar**.
+
+It opens in its own window, with no black window, and stops by itself a couple of minutes after every codex window
+has been closed. Open it again while it runs and you just get another window. It updates itself: it downloads a
+newer version in the background and uses it the next time you open it. `codex.log` says what it's doing.
+Put an empty file called `no-auto-update.txt` next to it to stop that.
+
+If you used the folder version before, the exe takes over the same `library.json`, pictures, backups and passwords.
+Once it works, you can delete the old program files (`server.js`, `DnD Codex.html`, the `.bat` and `.vbs` files,
+`codex-update.js`, `dict-en.txt`) and your old taskbar shortcut.
+
+### The folder version (needs Node.js)
+
 1. Install [Node.js](https://nodejs.org) (the LTS version).
 2. Download this repository (Code → Download ZIP) and unzip it into a folder.
 3. Double-click **Make taskbar shortcut** once, then pin the DnD Codex shortcut it makes
@@ -82,6 +103,7 @@ to make the key. The key stays in `codex-config.json` and only ever goes to GitH
 | File | What it does |
 |---|---|
 | `DnD Codex.html` | The codex itself: every page, the tabletop, the built-in SRD rules and monsters. |
+| `DnD-Codex.exe` (Releases page) | All of the below in one program, with Node.js built in. `exe/` holds how it's made. |
 | `server.js` | The small program that runs the codex on your computer, shares it with players' devices, keeps your library saved, makes the daily backups and syncs with GitHub. |
 | `DnD Codex.vbs` | What the taskbar shortcut runs: starts `server.js` with no black window and opens the codex in its own window. |
 | `DnD Codex.ico` | The shortcut's icon. |

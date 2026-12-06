@@ -580,8 +580,10 @@ async function handle(req, res) {
   const url = new URL(req.url, "http://x"), p = decodeURIComponent(url.pathname);
   try {
     if (p === "/" || p === "/index.html") {
-      if (!fs.existsSync(PAGE)) return send(res, 500, "DnD Codex.html is missing from the folder.", "text/plain");
-      let html = fs.readFileSync(PAGE, "utf8");
+      // (DnD Codex.exe carries the page inside itself; otherwise it's the file in the folder.)
+      const packed = global.CODEX_ASSET && global.CODEX_ASSET("DnD Codex.html");
+      if (!packed && !fs.existsSync(PAGE)) return send(res, 500, "DnD Codex.html is missing from the folder.", "text/plain");
+      let html = packed ? packed.toString("utf8") : fs.readFileSync(PAGE, "utf8");
       const flags = `window.__CODEX_SERVER = true; window.__CODEX_ROLE = ${JSON.stringify(roleOf(req) || "ask")}; window.__CODEX_HOST = ${isLocal(req)}; window.__CODEX_PIN_SET = ${!!conf.pinHash}; window.__CODEX_PLAYER_PW = ${playerPwNeeded(req)}; window.__CODEX_PLAYER_PW_SET = ${!!conf.playerHash};`;
       html = html.replace(/<script id="codex-local">[^<]*<\/script>/, '<script id="codex-local">' + flags + '</script>');
       if (!html.includes("__CODEX_SERVER")) html = html.replace("<title>", '<script id="codex-local">' + flags + '</script><title>');
@@ -714,7 +716,8 @@ async function handle(req, res) {
     }
     // Plain files from the folder: pictures and the spelling dictionary. Nothing outside the folder.
     if (req.method === "GET" && (/^\/images\/(maps\/)?[^/\\]+$/.test(p) || p === "/dict-en.txt" || p === "/favicon.ico")) {
-      const file = path.join(DIR, p);
+      const file = path.join(DIR, p), packed = p === "/dict-en.txt" && global.CODEX_ASSET && global.CODEX_ASSET("dict-en.txt");
+      if (packed) { res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=86400" }); return res.end(packed); }
       if (!file.startsWith(DIR) || !fs.existsSync(file)) return send(res, 404, "Not found", "text/plain");
       res.writeHead(200, { "Content-Type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream", "Cache-Control": "public, max-age=86400" });
       return fs.createReadStream(file).pipe(res);
@@ -808,7 +811,7 @@ server.listen(PORT, "0.0.0.0", () => {
   console.log("  On this computer:   http://localhost:" + PORT + "/");
   const lan = addresses(PORT);
   if (lan.length) { console.log("  On your phone or other devices on the same Wi-Fi:"); lan.forEach(u => console.log("                      " + u)); }
-  console.log("\n  Keep this window open while you use the codex. Close it (or press Ctrl+C) to stop.\n");
+  console.log(process.env.CODEX_AUTOSTOP ? "\n  It stops by itself a couple of minutes after every codex window is closed.\n" : "\n  Keep this window open while you use the codex. Close it (or press Ctrl+C) to stop.\n");
   if (!process.env.NO_BROWSER) exec((process.platform === "win32" ? 'start "" ' : process.platform === "darwin" ? "open " : "xdg-open ") + "http://localhost:" + PORT + "/", () => {});
   publicServer.listen(PUBLIC_PORT, "127.0.0.1", () => { startFunnel(); });
   if (ghConf()) ghSync("on start").then(r => console.log(r.ok ? "  GitHub: " + r.note : "  GitHub sync didn't work: " + r.error));
@@ -821,7 +824,7 @@ let updateReady = [];
 let justUpdated = (() => { try { const t = Date.parse(fs.readFileSync(path.join(DIR, "codex-updated.txt"), "utf8")); fs.unlinkSync(path.join(DIR, "codex-updated.txt")); return Date.now() - t < 10 * 60000; } catch (e) { return false; } })();
 function updateInfo() { const r = { ready: updateReady.length > 0, justUpdated }; return r; }
 function updateCheck() {
-  let U; try { U = require("./codex-update.js"); } catch (e) { return; } if (U.skip()) return;
+  let U = global.CODEX_UPDATER; if (!U) try { U = require("./codex-update.js"); } catch (e) { return; } if (U.skip()) return;
   U.check().then(todo => { const was = updateReady.length; updateReady = todo.map(f => f.name);
     if (updateReady.length && !was) { console.log("  A DnD Codex update is out: close the codex and start it again to get it.");
       const st = "event: update\ndata: " + JSON.stringify(updateInfo()) + "\n\n"; for (const c of clients) if (c.role === "gm") c.write(st); } }).catch(() => {});
