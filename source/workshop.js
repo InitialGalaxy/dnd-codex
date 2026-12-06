@@ -1,0 +1,228 @@
+// ===== Items as a blacksmith's workshop =====
+// The Items page is a workshop: three catalogues stand on the workbench (Weapons, Armour, Items), the crate of
+// monster parts sits under the bench, and the plans for vehicles are pinned to the wall. The filters (search,
+// magical or mundane, rarity, who holds it) sit above, as in the bestiary; while any are set, a glowing "Found" bin
+// takes the middle with a slip for each match, the catalogues with matches show how many, and the rest go dark.
+// A catalogue (or the bin) opens like a bestiary book: mundane items on the left page, magical on the right, each page
+// with its own search and scrolling on its own, every item a card that opens its page. On a phone it's one page at a
+// time, turned with the corner tab or a swipe.
+
+const WS_RAR = { "": "#c9b48a", common: "#c9c2b2", uncommon: "#4fbf6a", rare: "#6aa0f0", "very rare": "#b48ae8", legendary: "#f0a24e", artifact: "#e2725b", unique: "#e0b93a", divine: "#f3e2a0" };
+const WS_CATS = [
+  { key: "weapon", title: "Weapons", color: "#3a4a5e", cls: "w" },
+  { key: "armour", title: "Armour", color: "#7a2a22", cls: "a" },
+  { key: "item", title: "Items", color: "#8a6a3e", cls: "i" }
+];
+const wsRar = e => String((e.item && e.item.rarity) || "").trim().toLowerCase();
+const wsColor = e => WS_RAR[wsRar(e)] || WS_RAR[""];
+
+function wsData() {
+  const I = S.items, q = String(I.q || "").trim().toLowerCase();
+  const all = [...S.entries.entries()].filter(([, e]) => e.type === "item");
+  const parts = all.filter(([, e]) => isHarvest(e)), vehs = all.filter(([, e]) => isVehicle(e));
+  const items = all.filter(([, e]) => !isHarvest(e) && !isVehicle(e));
+  const holders = [...new Set(items.map(([, e]) => (e.item && e.item.holder) || "").filter(Boolean))].sort(byName);
+  if (I.holder && !holders.includes(I.holder)) I.holder = "";
+  const magOk = e => !I.magic || (I.magic === "magical" ? isMagical(e) : !isMagical(e));
+  const rarOk = e => !I.rarity || (I.rarity === "none" ? !wsRar(e) : wsRar(e) === I.rarity);
+  const pass = ([, e]) => magOk(e) && rarOk(e) && (!I.holder || (e.item && e.item.holder) === I.holder) && itemMatchesQ(e, q);
+  const filtering = !!(q || I.magic === "magical" || I.magic === "mundane" || I.rarity || I.holder);
+  const found = items.filter(pass).sort((a, b) => byName(a[1].title, b[1].title));
+  const cats = WS_CATS.map(c => { const list = items.filter(([, e]) => itemKind(e) === c.key);
+    return Object.assign({}, c, { all: list, magical: list.filter(([, e]) => isMagical(e)).length, hits: list.filter(pass).length }); });
+  const rarities = [...RARITIES.filter(Boolean), "none"].filter(r => items.some(([, e]) => r === "none" ? !wsRar(e) : wsRar(e) === r) || r === I.rarity);
+  return { all, items, parts, vehs, holders, pass, filtering, found, cats, rarities };
+}
+
+// ----- the filters bar -----
+function wsTools(D) {
+  const I = S.items, mg = I.magic === "magical" || I.magic === "mundane" ? I.magic : "";
+  const seg = [["", "All"], ["magical", "✦ Magical"], ["mundane", "Mundane"]].map(([v, l]) => `<button class="${mg === v ? "on" : ""}" data-act="imagic" data-v="${v}" aria-pressed="${mg === v}">${l}</button>`).join("");
+  return `<div class="benchbar"><div class="libhead">
+      <div class="bbtitle"><h1>Items</h1><span class="muted">${D.items.length} items · ${D.parts.length} materials · ${D.vehs.length} vehicle${D.vehs.length === 1 ? "" : "s"}</span></div>
+      <div class="btools wstools">
+        <label class="search"><span class="sr">Search items</span><input id="itemq" type="search" placeholder="Search items, e.g. ring, +1, rare, Vakryn" value="${esc(I.q || "")}" autocomplete="off"></label>
+        <div class="seg kindseg" role="group" aria-label="Magical or mundane">${seg}</div>
+        <label class="bsort"><span class="sr">Rarity</span><select id="irar" data-input="irar"><option value="">Any rarity</option>${D.rarities.map(r => `<option value="${esc(r)}"${I.rarity === r ? " selected" : ""}>${r === "none" ? "No rarity set" : esc(r[0].toUpperCase() + r.slice(1))}</option>`).join("")}</select></label>
+        ${D.holders.length ? `<label class="bsort"><span class="sr">Held by</span><select data-input="iholder"><option value="">Held by anyone</option>${D.holders.map(h => `<option value="${esc(h)}"${I.holder === h ? " selected" : ""}>Held by ${esc(h)}</option>`).join("")}</select></label>` : ""}
+        ${READONLY ? "" : `<button class="btn" data-act="new" data-type="item">+ New item</button>`}
+      </div>
+      ${D.filtering ? `<p class="muted">${D.found.length} found <button class="btn ghost small" data-act="wsclear">Clear</button></p>` : ""}
+    </div></div>`;
+}
+
+// ----- the workshop -----
+const WS_EMB = {
+  weapon: `<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#c9a227" stroke-width="5" stroke-linecap="round" fill="none"><path d="M20 20 L80 80 M80 20 L20 80"/><path d="M30 74 L26 70 M70 74 L74 70"/></g><circle cx="50" cy="50" r="44" fill="none" stroke="#c9a227" stroke-width="2" opacity=".6"/></svg>`,
+  armour: `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 12 L82 22 V46 C82 66 66 80 50 88 C34 80 18 66 18 46 V22 Z" fill="none" stroke="#d9b45a" stroke-width="5"/><path d="M50 22 V78" stroke="#d9b45a" stroke-width="3" opacity=".7"/></svg>`,
+  item: `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M28 34 Q28 20 50 20 Q72 20 72 34 L78 82 H22 Z" fill="none" stroke="#3a2410" stroke-width="5" stroke-linejoin="round"/><path d="M40 20 Q50 8 60 20" fill="none" stroke="#3a2410" stroke-width="4"/></svg>`
+};
+function wsCatHtml(c, D) {
+  const dim = D.filtering && !c.hits, hit = D.filtering && c.hits;
+  return `<button type="button" class="wscat ${c.cls}${dim ? " dim" : ""}" data-act="wsopen" data-v="${c.key}" aria-label="Open the ${esc(c.title)} catalogue (${c.all.length})">
+    <span class="wscover"></span><span class="wspages" aria-hidden="true"></span>
+    ${c.cls === "w" ? `<i class="wscorner t"></i><i class="wscorner b"></i>` : c.cls === "a" ? `<i class="wsrivets"></i>` : `<i class="wsstrap"></i>`}
+    <span class="wsemb">${WS_EMB[c.key]}</span>
+    <span class="wstitle">${esc(c.title)}</span><span class="wssub">${c.all.length} ${c.all.length === 1 ? "entry" : "entries"}${c.magical ? ` · ${c.magical} magical` : ""}</span>
+    <span class="wstab">${c.all.length}</span>
+    ${hit ? `<span class="wshit">${c.hits} match${c.hits === 1 ? "" : "es"}</span>` : ""}</button>`;
+}
+function wsCrateHtml(D, side) {
+  return `<button type="button" class="wscrate${side ? " side" : ""}" data-act="wsopen" data-v="materials" aria-label="Open the materials (${D.parts.length} monster parts)">
+    <span class="straw"></span><span class="cloth"></span><span class="box"></span><span class="band t"></span><span class="band b"></span><span class="rope l"></span><span class="rope r"></span>
+    <span class="stencil">Materials</span><span class="chalk">${D.parts.length} monster part${D.parts.length === 1 ? "" : "s"}</span></button>`;
+}
+function wsFoundHtml(D) {
+  const tilt = [-5, 3, -2, 5, -3];
+  const slips = D.found.slice(0, 5).map(([, e], i) => { const r = wsRar(e), h = e.item && e.item.holder;
+    return `<span class="slip" style="--i:${i};--t:${tilt[i]}deg;--g:${wsColor(e)}">${esc(e.title)}<i>${esc(r ? r[0].toUpperCase() + r.slice(1) : isMagical(e) ? "Magical" : "Mundane")}${h ? " · " + esc(h) : ""}</i><u></u></span>`; }).join("");
+  return `<button type="button" class="wsfound" data-act="wsopen" data-v="found" aria-label="Open what was found (${D.found.length})" style="--n:${Math.min(5, D.found.length)}">
+    <span class="slips">${slips}</span><span class="bx"></span><span class="band t"></span><span class="band b"></span>
+    <span class="plate">Found<small>${D.found.length} item${D.found.length === 1 ? "" : "s"}</small></span>
+    <span class="q">${S.items.q ? "“" + esc(S.items.q) + "”" : D.found.length ? "" : "nothing matches"}</span></button>`;
+}
+function wsPlansHtml(D) {
+  return `<button type="button" class="wsplans" data-act="wsopen" data-v="vehicles" aria-label="Open the vehicles (${D.vehs.length})">
+    <span class="grid"></span>
+    <svg viewBox="0 0 180 140" aria-hidden="true" fill="none" stroke="#e6f0fb" stroke-width="2"><path d="M20 60 H160 V95 H20 Z"/><path d="M30 60 Q90 10 150 60" stroke-dasharray="5 4"/><circle cx="55" cy="108" r="22"/><circle cx="130" cy="108" r="22"/><path d="M55 86 V130 M33 108 H77 M130 86 V130 M108 108 H152"/><path d="M160 80 H178"/><path d="M20 30 H160" stroke-width="1"/><path d="M20 26 V34 M160 26 V34" stroke-width="1"/></svg>
+    <span class="pt">Vehicles</span><span class="ps">${D.vehs.length} plan${D.vehs.length === 1 ? "" : "s"} · wagons, ships…</span>
+    <i class="pin l"></i><i class="pin r"></i></button>`;
+}
+function viewItems() {
+  if (!S.loaded.entries && !S.offline) return loadingOr(false);
+  const D = wsData(), I = S.items;
+  if (I.open === "materials" || I.open === "vehicles") return wsListHtml(D);
+  if (I.open) { const c = I.open === "found" ? { key: "found", title: "Found", color: "#9a7a3a", all: D.found } : D.cats.find(x => x.key === I.open); if (c) return wsCatalogueHtml(D, c); I.open = null; }
+  const narrow = !matchMedia("(min-width: 820px)").matches;
+  return `<section class="bench ws${narrow ? " narrow" : ""}${D.filtering ? " filtering" : ""}">
+    ${wsTools(D)}
+    <div class="benchtop wstop"><div class="wsfit" id="wsfit"><div class="wsscene" id="wsscene">
+      <div class="wswall"></div><div class="wsbeamh"></div><div class="wsbeam l"></div><div class="wsbeam r"></div><div class="wslamp"><i></i></div><div class="wsfloor"></div>
+      <div class="wsforge"><i></i></div>
+      <svg class="wsanvil" viewBox="0 0 200 140" aria-hidden="true"><path d="M10 20 H150 Q190 22 196 40 Q170 44 150 48 V62 H130 L120 90 H150 V110 H50 V90 H80 L70 62 H50 V48 Q20 44 10 20 Z" fill="#3c434b" stroke="#1a1d21" stroke-width="2"/><path d="M14 22 H150" stroke="#8a95a3" stroke-width="3"/><rect x="40" y="110" width="120" height="30" fill="#4f3219"/></svg>
+      <div class="wsrack"></div>
+      <svg class="wstool t1" viewBox="0 0 40 140" aria-hidden="true"><rect x="17" y="30" width="6" height="108" rx="2" fill="#6b4423"/><rect x="4" y="10" width="32" height="24" rx="3" fill="#4b5560"/></svg>
+      <svg class="wstool t2" viewBox="0 0 50 150" aria-hidden="true"><path d="M20 10 L14 140 M30 10 L36 140" stroke="#3c434b" stroke-width="6" stroke-linecap="round"/><circle cx="25" cy="12" r="6" fill="#4b5560"/></svg>
+      <svg class="wstool t3" viewBox="0 0 40 120" aria-hidden="true"><rect x="17" y="24" width="6" height="94" rx="2" fill="#6b4423"/><path d="M6 8 H34 L28 26 H12 Z" fill="#4b5560"/></svg>
+      <svg class="wstool t4" viewBox="0 0 40 110" aria-hidden="true"><path d="M20 4 V100" stroke="#5a3a1c" stroke-width="5"/><path d="M8 4 H32" stroke="#3c434b" stroke-width="8"/></svg>
+      <div class="wsleg l"></div><div class="wsleg r"></div><div class="wsstretch"></div><div class="wsbench"></div>
+      <div class="wscats">${D.cats.map(c => wsCatHtml(c, D)).join("")}</div>
+      ${wsPlansHtml(D)}<div class="wsrolls"><i class="shelf"></i><i class="r1"></i><i class="r2"></i></div>
+      ${D.filtering ? wsFoundHtml(D) : ""}${wsCrateHtml(D, D.filtering)}
+    </div></div></div>
+  </section>`;
+}
+
+// ----- an open catalogue -----
+function wsFacts(e) {
+  const it = e.item || {}, st = it.stats || {}, f = [];
+  const dmg = typeof damageParts === "function" ? damageParts(st).map(p => `${p.damage}${p.dtype ? " " + p.dtype : ""}`).join(" + ") : "";
+  if (dmg) f.push(`<b class="dmg">${esc(dmg)}</b>`);
+  else { const ac = typeof acText === "function" ? acText(st, /shield/i.test(it.category || "")) : ""; if (ac) f.push(`<b class="dmg">AC ${esc(ac)}</b>`); }
+  const cost = typeof costText === "function" ? costText(st) : ""; if (cost) f.push(`<b>${esc(cost)}</b>`);
+  if (it.holder) f.push(`<b class="who">Held by ${esc(it.holder)}</b>`);
+  return f.join("");
+}
+function wsCardHtml(id, e) {
+  const it = e.item || {}, r = wsRar(e), cat = String(it.category || "").trim(), base = String(it.base || "").trim();
+  const what = [cat || (isMagical(e) ? "Magic item" : "Item"), base && base.toLowerCase() !== cat.toLowerCase() ? base : ""].filter(Boolean).join(" · ") + (it.attune ? " · attunement" : "");
+  const pic = e.image && /^(https?:\/\/|\/_blob\/|images\/|blob:|data:image\/)/i.test(e.image) ? `<span class="thumb"><img src="${esc(e.image)}" alt="" loading="lazy"></span>` : "";
+  return `<a class="icard" href="#entry-${esc(id)}" style="--g:${wsColor(e)}">${pic}
+    <span class="ibody"><span class="inm">${esc(e.title)}${r ? `<span class="irb">${esc(r)}</span>` : ""}${e.hidden && !READONLY ? ` <small class="dmonly">DM only</small>` : ""}</span>
+    <span class="iwhat">${esc(what)}</span><span class="ifacts">${wsFacts(e)}</span></span><span class="igo" aria-hidden="true">›</span></a>`;
+}
+function wsPageHtml(side, title, list, c) {
+  const k = side === "l" ? "qL" : "qR", q = String(S.items[k] || "").trim().toLowerCase();
+  const shown = q ? list.filter(([, e]) => itemMatchesQ(e, q)) : list;
+  const noun = c.key === "weapon" ? "weapons" : c.key === "armour" ? "armour" : "items";
+  return `<div class="wspage"><div class="wshead"><h2>${title}</h2><span>${shown.length === list.length ? list.length : shown.length + " of " + list.length} ${list.length === 1 ? "entry" : "entries"}</span></div>
+    <label class="wsq"><span class="sr">Search ${title.toLowerCase()} ${noun}</span><input id="wsq${side}" type="search" placeholder="Search ${title.toLowerCase()} ${noun}…" value="${esc(S.items[k] || "")}" autocomplete="off"></label>
+    <div class="wslist" id="wsl${side}">${shown.map(([id, e]) => wsCardHtml(id, e)).join("") || `<p class="tpnone">${list.length ? "Nothing here matches." : title === "Magical" ? "No magical " + noun + " yet." : "No mundane " + noun + " yet."}</p>`}</div></div>`;
+}
+function wsCatalogueHtml(D, c) {
+  const I = S.items, wide = matchMedia("(min-width: 820px)").matches, page = I.side === "r" ? "r" : "l";
+  const list = (c.key === "found" ? D.found : c.all.filter(D.pass)).slice().sort((a, b) => byName(a[1].title, b[1].title));
+  const mund = list.filter(([, e]) => !isMagical(e)), mag = list.filter(([, e]) => isMagical(e));
+  return `<section class="bench open wscat-open${wide ? "" : " narrow"}">
+    <div class="benchtop"><div class="tomewrap catwrap">
+      <div class="tome" id="tome" style="--bc:${c.color}">
+        <button type="button" class="tclose" data-act="wsclose" aria-label="Back to the workshop">✕ <span>Back to the workshop</span></button>
+        <div class="tbooktitle">${esc(c.title)}${D.filtering && c.key !== "found" ? ` <small>(filtered)</small>` : ""}</div>
+        <div class="tspread${wide ? "" : " p-" + page}">
+          <article class="tpage tl" id="tpl">${wsPageHtml("l", "Mundane", mund, c)}</article>
+          <article class="tpage tr" id="tpr">${wsPageHtml("r", "Magical", mag, c)}</article>
+        </div>
+        ${wide ? "" : `<button type="button" class="tflip" data-act="wsflip">${page === "l" ? `Magical (${mag.length}) ›` : `‹ Mundane (${mund.length})`}</button>`}
+        <div class="tcover" aria-hidden="true"><span class="tbetch"></span><span class="tbtitle">${esc(c.title)}</span></div>
+      </div>
+    </div></div>
+  </section>`;
+}
+
+// ----- materials and vehicles (their own lists, for now) -----
+function wsListHtml(D) {
+  const I = S.items, mat = I.open === "materials", q = String(I.q || "").trim().toLowerCase();
+  return `<section class="wslistview">
+    <div class="libhead">
+      <p><button class="btn ghost small" data-act="wsclose">← Back to the workshop</button></p>
+      <h1>${mat ? "Materials" : "Vehicles"}</h1>
+      <p class="muted">${mat ? `${D.parts.length} harvested part${D.parts.length === 1 ? "" : "s"}` : `${D.vehs.length} vehicle${D.vehs.length === 1 ? "" : "s"}`}${READONLY ? "" : ` · <a href="#" data-act="new" data-type="item">Add one</a>`}</p>
+      <label class="search big itemsearch"><span class="sr">Search</span><input id="itemq" type="search" placeholder="Search ${mat ? "materials" : "vehicles"}" value="${esc(I.q || "")}" autocomplete="off"></label>
+    </div>
+    ${mat ? harvestListHtml(D.parts, q) : vehListHtml(D.vehs, q)}
+  </section>`;
+}
+
+// ----- after drawing -----
+const WS_KEEP = {};
+function wsBefore() {
+  ["wsll", "wslr"].forEach(id => { const el = document.getElementById(id); if (el) WS_KEEP[id] = el.scrollTop; });
+  WS_KEEP.key = S.items.open || "";
+}
+function wsFit() {
+  const fit = document.getElementById("wsfit"), sc = document.getElementById("wsscene"); if (!fit || !sc) return;
+  if (fit.closest(".narrow")) { sc.style.transform = ""; fit.style.height = ""; return; }
+  const top = fit.parentElement, w = top.clientWidth - 24, h = Math.max(420, window.innerHeight - fit.getBoundingClientRect().top - 16);
+  const k = Math.max(.45, Math.min(1.25, w / 1300, h / 820));
+  sc.style.transform = `scale(${k})`; fit.style.width = 1300 * k + "px"; fit.style.height = 820 * k + "px";
+}
+function wsAfter() {
+  if (route().v !== "items") return;
+  document.body.classList.toggle("benchmode", !(S.items.open === "materials" || S.items.open === "vehicles"));
+  wsFit();
+  const I = S.items;
+  if (WS_KEEP.key === (I.open || "") && !I.anim) ["wsll", "wslr"].forEach(id => { const el = document.getElementById(id); if (el && WS_KEEP[id]) el.scrollTop = WS_KEEP[id]; });
+  const tome = document.getElementById("tome"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (tome && I.anim && !still && tome.animate) {
+    const a = I.anim, wide = matchMedia("(min-width: 820px)").matches, cover = tome.querySelector(".tcover"), half = tome.querySelector(".tspread").getBoundingClientRect();
+    const tx = half.left + half.width * (wide ? .75 : .5), ty = half.top + half.height / 2, sx = a.w / (wide ? half.width / 2 : half.width), sy = a.h / half.height;
+    tome.animate([{ transform: `translate(${a.x + a.w / 2 - tx}px, ${a.y + a.h / 2 - ty}px) scale(${sx}, ${sy})`, opacity: .9 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,.7,.2,1)" });
+    if (cover) { cover.style.display = "flex"; const an = cover.animate([{ transform: "perspective(2200px) rotateY(0deg)" }, { transform: "perspective(2200px) rotateY(-178deg)" }], { duration: 650, delay: 380, easing: "cubic-bezier(.45,.05,.3,1)", fill: "both" }); an.onfinish = () => { cover.style.display = ""; }; }
+    tome.querySelectorAll(".tpage").forEach(p => p.animate([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: 900, easing: "ease-out" }));
+  }
+  I.anim = null;
+}
+window.addEventListener("resize", () => { if (route().v === "items") wsFit(); });
+
+// ----- clicks and typing -----
+function wsAction(a, el) {
+  const I = S.items;
+  if (a === "wsopen") { const r = el.getBoundingClientRect(), v = el.dataset.v; I.anim = v === "materials" || v === "vehicles" ? null : { x: r.left, y: r.top, w: r.width, h: r.height }; I.open = v; I.side = "l"; I.qL = I.qR = ""; window.scrollTo(0, 0); render(); }
+  else if (a === "wsclose") { I.open = null; render(); }
+  else if (a === "wsflip") { I.side = I.side === "r" ? "l" : "r"; render(); }
+  else if (a === "wsclear") { I.q = ""; I.magic = ""; I.rarity = ""; I.holder = ""; render(); }
+  else return false;
+  return true;
+}
+let WSQ_T = 0;
+document.addEventListener("input", ev => {
+  const id = ev.target && ev.target.id; if (id !== "wsql" && id !== "wsqr") return;
+  S.items[id === "wsql" ? "qL" : "qR"] = ev.target.value; clearTimeout(WSQ_T);
+  WSQ_T = setTimeout(() => { const pos = ev.target.selectionStart; render(); const n = document.getElementById(id); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } }, 160);
+});
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && route().v === "items" && S.items.open && $("#modal").hidden && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) { S.items.open = null; render(); } });
+(() => { let x0 = null, y0 = 0;
+  document.addEventListener("touchstart", ev => { const p = ev.target.closest && ev.target.closest(".wscat-open.narrow .tspread"); x0 = p ? ev.touches[0].clientX : null; y0 = p ? ev.touches[0].clientY : 0; }, { passive: true });
+  document.addEventListener("touchend", ev => { if (x0 == null) return; const t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const want = dx < 0 ? "r" : "l"; if ((S.items.side === "r" ? "r" : "l") !== want) { S.items.side = want; render(); } } }, { passive: true });
+})();

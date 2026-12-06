@@ -132,7 +132,7 @@ const S = {
   filter: { types: new Set(), tags: new Set(), q: "", mode: "and" }, assets: null, downloads: null,
   books: new Map(), chars: new Map(), encs: new Map(), imports: null, seed: null, importing: false,
   world: { q: "", state: "", prov: "", culture: "", good: "", group: "", sort: "pop", dir: -1, limit: 120, showMarkers: true },
-  items: { holder: "", rarity: "", kind: "", magic: "", q: "" },
+  items: { holder: "", rarity: "", kind: "", magic: "", q: "", open: null, side: "l", qL: "", qR: "", anim: null },
   beast: { sel: null, sort: "name", sbOnly: 0, mat: 0, lore: 0, book: "", tagsOpen: false, openGroups: new Set(), tagQ: "" },
   landImg: null, landKey: null
 };
@@ -603,10 +603,10 @@ function render() {
   const popEl = document.querySelector("#beasttags .pop"), popScroll = popEl ? popEl.scrollTop : 0;
   const focusId = document.activeElement && document.activeElement.id;
   const selStart = document.activeElement && document.activeElement.selectionStart;
-  benchBefore();
+  benchBefore(); wsBefore();
   main.innerHTML = banner + dupBanner(r.v) + html;
   if (focusId && focusId !== "q") { const el = document.getElementById(focusId); if (el && el.matches("input[type=search],input[type=text]")) { el.focus(); try { el.setSelectionRange(selStart, selStart); } catch (e) {} } }
-  benchAfter(); caseAfter(); if (r.v === "book") rdMount(r.id);
+  benchAfter(); caseAfter(); wsAfter(); if (r.v === "book") rdMount(r.id);
   if (r.v === "backup" && document.getElementById("updbox")) updRefresh();
   if (r.v === "bookedit") beMount();
   if (r.v === "vttc") vMount(); else VTT.mountedKey = "";
@@ -1407,44 +1407,7 @@ document.addEventListener("input", ev => {
   S.items.q = ev.target.value; clearTimeout(ITEMQ_T);
   ITEMQ_T = setTimeout(() => { const pos = ev.target.selectionStart; render(); const n = $("#itemq"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } }, 160);
 });
-function viewItems() {
-  if (!S.loaded.entries && !S.offline) return loadingOr(false);
-  const allItems = [...S.entries.entries()].filter(([, e]) => e.type === "item");
-  const parts = allItems.filter(([, e]) => isHarvest(e)), vehs = allItems.filter(([, e]) => isVehicle(e)), all = allItems.filter(([, e]) => !isHarvest(e) && !isVehicle(e));
-  const holders = [...new Set(all.map(([, e]) => (e.item && e.item.holder) || "").filter(Boolean))].sort(byName);
-  const h = S.items.holder, rr = S.items.rarity, q = String(S.items.q || "").trim().toLowerCase();
-  const rarOf = e => ((e.item && e.item.rarity) || "").toLowerCase();
-  const kk = S.items.kind, mg = S.items.magic;
-  const magOk = e => !mg || (mg === "magical" ? isMagical(e) : !isMagical(e));
-  const list = all.filter(([, e]) => magOk(e) && (!kk || itemKind(e) === kk) && (!h || (e.item && e.item.holder) === h) && (!rr || (rr === "none" ? !rarOf(e) : rarOf(e) === rr)) && itemMatchesQ(e, q))
-    .sort((a, b) => (q ? (a[1].title.toLowerCase().includes(q) ? 0 : 1) - (b[1].title.toLowerCase().includes(q) ? 0 : 1) : 0) || byName(a[1].title, b[1].title));
-  const kcount = k => all.filter(([, e]) => itemKind(e) === k && magOk(e)).length;
-  const mcount = m => all.filter(([, e]) => (m === "magical" ? isMagical(e) : !isMagical(e))).length;
-  const rcount = r => all.filter(([, e]) => (r === "none" ? !rarOf(e) : rarOf(e) === r)).length;
-  const rarOpts = [...RARITIES.filter(Boolean), "none"].filter(r => rcount(r) || r === rr);
-  return `<section>
-    <div class="libhead">
-      <h1>Items</h1>
-      <p class="muted">${mg === "vehicle" ? `${vehs.length} vehicle${vehs.length === 1 ? "" : "s"}` : mg === "harvest" ? `${parts.length} harvested part${parts.length === 1 ? "" : "s"}` : `${list.length} of ${all.length} items`}${READONLY ? "" : ` · <a href="#srd">Add standard equipment from the SRD →</a>`}</p>
-      <div class="segrow">
-      <div class="seg kindseg" role="group" aria-label="Magical or mundane"><button class="${!mg ? "on" : ""}" data-act="imagic" data-v="" aria-pressed="${!mg}">All <span>${all.length}</span></button><button class="${mg === "magical" ? "on" : ""}" data-act="imagic" data-v="magical" aria-pressed="${mg === "magical"}">✦ Magical <span>${mcount("magical")}</span></button><button class="${mg === "mundane" ? "on" : ""}" data-act="imagic" data-v="mundane" aria-pressed="${mg === "mundane"}">Mundane <span>${mcount("mundane")}</span></button><button class="${mg === "harvest" ? "on" : ""}" data-act="imagic" data-v="harvest" aria-pressed="${mg === "harvest"}">Harvested parts <span>${parts.length}</span></button><button class="${mg === "vehicle" ? "on" : ""}" data-act="imagic" data-v="vehicle" aria-pressed="${mg === "vehicle"}">Vehicles <span>${vehs.length}</span></button></div>
-      ${mg === "harvest" || mg === "vehicle" ? "" : `
-      <div class="seg kindseg" role="group" aria-label="Kind of item"><button class="${!kk ? "on" : ""}" data-act="ikind" data-v="" aria-pressed="${!kk}">All kinds <span>${all.filter(([, e]) => magOk(e)).length}</span></button>${ITEM_KINDS.map(([k, l]) => `<button class="${kk === k ? "on" : ""}" data-act="ikind" data-v="${k}" aria-pressed="${kk === k}">${l} <span>${kcount(k)}</span></button>`).join("")}</div>
-      </div>
-      </div>`}
-      <label class="search big itemsearch"><span class="sr">Search items</span><input id="itemq" type="search" placeholder="Search items, e.g. ring, +1, rare, Vakryn" value="${esc(S.items.q || "")}" autocomplete="off"></label>
-      ${mg === "harvest" || mg === "vehicle" ? "" : `<div class="itemfilters">
-        <label class="rarsel"><span>Rarity</span><select id="irar" data-input="irar"><option value="">All rarities</option>${rarOpts.map(r => `<option value="${esc(r)}"${rr === r ? " selected" : ""}>${r === "none" ? "No rarity set" : esc(r[0].toUpperCase() + r.slice(1))} (${rcount(r)})</option>`).join("")}</select></label>
-      <div class="chiprow"><button class="lg${!h ? " on" : ""}" data-act="holder" data-v="">Everyone</button>${holders.map(x => `<button class="lg${h === x ? " on" : ""}" data-act="holder" data-v="${esc(x)}">${esc(x)} <span>${all.filter(([, e]) => e.item && e.item.holder === x).length}</span></button>`).join("")}</div>
-      </div>`}
-    </div>
-    ${mg === "vehicle" ? vehListHtml(vehs, q) : mg === "harvest" ? harvestListHtml(parts, q) : `
-    ${!list.length ? `<div class="cards"><div class="empty"><p>${all.length ? "No items match." : "No items yet."}</p>${all.length ? "" : `<button class="btn" data-act="new" data-type="item">Add an item</button>`}</div></div>`
-      : kk ? `<div class="cards">${list.map(([id, e]) => entryCard(id, e)).join("")}</div>`
-      : ITEM_KINDS.map(([k, l]) => { const g = list.filter(([, e]) => itemKind(e) === k); return g.length ? `<h2 class="sect">${l} <span class="muted small">${g.length}</span></h2><div class="cards">${g.map(([id, e]) => entryCard(id, e)).join("")}</div>` : ""; }).join("")}
-      ${(!mg || mg === "mundane") && !kk && !h && !rr ? harvestListHtml(parts, q, true) : ""}`}
-  </section>`;
-}
+// (viewItems, the workshop, is in workshop.js.)
 
 // ----- Books -----
 // (viewBooks, the bookcase, is in bookcase.js.)
@@ -2289,6 +2252,7 @@ document.addEventListener("click", async ev => {
   if (READONLY && ["new", "edit", "del", "edittag", "deltag", "newbook", "editbook", "delbook", "newtown", "portrait", "imgup", "edupload", "mergedupes", "export", "exportro", "dllibrary", "copybackup", "restore", "crank", "togglehide", "togglebookhide", "togglecharhide"].includes(a)) return;
   if (/^vtt/.test(a)) { await vttAction(a, el, ev); return; }
   if (/^bench/.test(a) && benchAction(a, el)) return;
+  if (/^ws/.test(a) && wsAction(a, el)) return;
   if (/^rd/.test(a) && rdAction(a, el)) return;
   if (/^srd(group|open|copy)$/.test(a)) { if (READONLY && a === "srdcopy") return; await srdAction(a, el); return; }
   if (/^(inv(kind|pick|add|new|slot|close|qty|rm|rows|take1|split|dup|give|giveto)|paygo|payundo)$/.test(a)) { if (READONLY && !PLAYER) return; await invAction(a, el); return; }
@@ -2553,6 +2517,7 @@ document.addEventListener("change", ev => {
   if (k === "libfile") { if (t.files[0]) t.files[0].text().then(txt => { $("#restore").value = txt; restoreFromText(); }); return; }
   if (k === "showmarkers") { S.world.showMarkers = t.checked; render(); return; }
   if (k === "irar") { S.items.rarity = t.value; render(); return; }
+  if (k === "iholder") { S.items.holder = t.value; render(); return; }
   if (k === "bsort") { S.beast.sort = t.value; render(); return; }
   if (k === "bbook") { S.beast.book = t.value; render(); return; }
   if (k === "bsbonly") { S.beast.sbOnly = t.checked; render(); return; }
