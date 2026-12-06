@@ -522,6 +522,108 @@ button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--bra
 .fxtagsf { flex: 1 1 100% !important; }
 .spfxprev { display: block; width: 100%; max-width: 420px; height: 200px; border-radius: 10px; margin: 6px 0 10px; border: 1px solid var(--line); } .spfxmark { font-size: .8em; }
 .updbar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 200; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--brass); box-shadow: 0 8px 30px rgba(0,0,0,.5); max-width: calc(100% - 24px); }
+/* ===== Bestiary workbench: a wooden table of leather books ===== */
+body.benchmode main { max-width: none; padding: 0; }
+.bench { display: flex; flex-direction: column; min-height: calc(100dvh - var(--toph, 60px)); }
+.benchbar { background: var(--bg); border-bottom: 1px solid var(--line); padding: 18px 20px 12px; box-shadow: 0 6px 18px rgba(0,0,0,.45); position: relative; z-index: 2; }
+.benchbar .libhead { max-width: 1240px; margin: 0 auto; }
+.bbtitle { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; } .bbtitle h1 { margin: 0; }
+.benchtop { flex: 1; position: relative; padding: 46px 28px 60px; background-color: #5e3b1f;
+  background-image:
+    radial-gradient(ellipse at 50% 35%, rgba(255,214,150,.13), transparent 60%),
+    radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.5) 100%),
+    repeating-linear-gradient(180deg, transparent 0 196px, rgba(0,0,0,.38) 196px 198px, rgba(255,220,170,.06) 198px 199px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2000' height='600'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0035 0.11' numOctaves='4' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.16 0 0 0 0 0.08 0 0 0 0 0.03 0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #74492a, #5a361b);
+  background-size: auto, auto, auto, 2000px 600px, auto; }
+.benchnote { text-align: center; color: #f1dcb4; font-family: var(--body); margin: 30px auto 0; max-width: 460px; background: rgba(20,10,4,.45); padding: 10px 16px; border-radius: 10px; }
+.tbooks { display: grid; grid-template-columns: repeat(auto-fill, 172px); gap: 44px 36px; justify-content: center; max-width: 1300px; margin: 0 auto; }
+.tbook { position: relative; width: 172px; aspect-ratio: 3 / 4; padding: 0; border: 0; background: none; cursor: pointer; transform: rotate(var(--tilt)); transition: transform .28s cubic-bezier(.2,.7,.2,1), filter .28s; filter: drop-shadow(0 7px 5px rgba(0,0,0,.55)) drop-shadow(0 2px 1px rgba(0,0,0,.5)); }
+.tbook:hover, .tbook:focus-visible { transform: translateY(-12px) rotate(calc(var(--tilt) * .4)) scale(1.045); filter: drop-shadow(0 26px 18px rgba(0,0,0,.45)) drop-shadow(0 0 16px color-mix(in srgb, var(--bc) 60%, #ffd98a)); outline: none; }
+.tbook:active { transform: translateY(-6px) scale(1.02); }
+.tbcover { z-index: 1; }
+.tbpages { position: absolute; z-index: 0; inset: 5px -7px 6px 10px; border-radius: 2px 6px 6px 2px; background: repeating-linear-gradient(180deg, #efe2c2 0 2px, #cdb98f 2px 3px); }
+.tbcover, .tcover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 26px 18px; text-align: center; border-radius: 4px 9px 9px 4px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='l'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23l)'/%3E%3C/svg%3E"),
+    radial-gradient(circle at 32% 24%, color-mix(in srgb, var(--bc) 52%, #3a2414), color-mix(in srgb, var(--bc) 26%, #120a05) 78%);
+  box-shadow: inset 11px 0 0 rgba(0,0,0,.28), inset 13px 0 3px rgba(255,255,255,.06), inset 0 0 0 1px rgba(0,0,0,.5), inset 0 0 30px rgba(0,0,0,.45); }
+.tbetch { position: absolute; inset: 11px 10px 11px 19px; border: 3px double color-mix(in srgb, var(--bc) 70%, #f5dca8); border-radius: 3px; opacity: .85; pointer-events: none;
+  box-shadow: inset 0 0 0 5px transparent, inset 0 0 0 6px color-mix(in srgb, var(--bc) 45%, transparent), 0 0 6px color-mix(in srgb, var(--bc) 40%, transparent);
+  background:
+    radial-gradient(circle at 0 0, color-mix(in srgb, var(--bc) 70%, #f5dca8) 0 5px, transparent 6px),
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--bc) 70%, #f5dca8) 0 5px, transparent 6px),
+    radial-gradient(circle at 0 100%, color-mix(in srgb, var(--bc) 70%, #f5dca8) 0 5px, transparent 6px),
+    radial-gradient(circle at 100% 100%, color-mix(in srgb, var(--bc) 70%, #f5dca8) 0 5px, transparent 6px),
+    linear-gradient(90deg, transparent 47%, color-mix(in srgb, var(--bc) 45%, transparent) 47% 53%, transparent 53%) 50% 0 / 100% 14px no-repeat,
+    linear-gradient(90deg, transparent 47%, color-mix(in srgb, var(--bc) 45%, transparent) 47% 53%, transparent 53%) 50% 100% / 100% 14px no-repeat; }
+.tbtitle { position: relative; font-family: var(--display); font-size: 1.22rem; line-height: 1.15; letter-spacing: .06em; font-variant: small-caps; color: color-mix(in srgb, var(--bc) 35%, #f6e1b3); text-shadow: 0 1px 0 rgba(0,0,0,.75), 0 -1px 0 rgba(255,235,190,.18); padding-left: 8px; }
+.tbcount { position: relative; font-size: .78rem; color: color-mix(in srgb, var(--bc) 25%, #d9c39a); opacity: .8; padding-left: 8px; }
+.tbook.found .tbcover { animation: tbglow 2.4s ease-in-out infinite; }
+@keyframes tbglow { 50% { box-shadow: inset 11px 0 0 rgba(0,0,0,.28), inset 0 0 0 1px rgba(0,0,0,.5), inset 0 0 30px rgba(0,0,0,.35), 0 0 22px 4px rgba(255,210,120,.55); } }
+
+/* an open book */
+.bench.open .benchtop { padding: 16px 18px; display: flex; }
+.tomewrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr); gap: 18px; width: 100%; height: calc(100dvh - var(--toph, 60px) - 32px); min-height: 460px; }
+.tome { position: relative; min-height: 0; padding: 30px 22px 18px; border-radius: 10px; --pg: #f2e7cd; --pg2: #d6c39a;
+  background: radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--bc) 48%, #3a2414), color-mix(in srgb, var(--bc) 24%, #120a05) 80%);
+  box-shadow: 0 30px 60px rgba(0,0,0,.55), 0 4px 10px rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 4px color-mix(in srgb, var(--bc) 35%, transparent); }
+.tclose { position: absolute; top: 4px; left: 12px; z-index: 3; background: none; border: 0; color: color-mix(in srgb, var(--bc) 30%, #f1d9a6); font: 600 .85rem var(--ui); cursor: pointer; padding: 4px 6px; opacity: .85; }
+.tclose:hover { opacity: 1; text-decoration: underline; }
+.tbooktitle { position: absolute; top: 5px; left: 0; right: 0; text-align: center; pointer-events: none; font-family: var(--display); font-variant: small-caps; letter-spacing: .08em; color: color-mix(in srgb, var(--bc) 30%, #f1d9a6); text-shadow: 0 1px 0 rgba(0,0,0,.7); font-size: 1rem; }
+.tspread { display: grid; grid-template-columns: 1fr 1fr; height: 100%; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 2px 0 3px #e0cfa8, 0 3px 0 5px #c4ad80; }
+.tpage { overflow: auto; padding: 28px 32px 36px; scrollbar-width: thin; scrollbar-color: #b59a6a transparent; overscroll-behavior: contain;
+  --text: #2a2016; --muted: #6e5f49; --line: #ccb68b; --panel: #eadbbb; --panel-2: #e2d0ab; --brass: #7a4f15; --bg: #efe3c6; color: var(--text); }
+.tpage.tl { background: linear-gradient(90deg, var(--pg) 0, var(--pg) 88%, #e2d1aa 96%, var(--pg2) 100%); border-radius: 4px 0 0 4px; }
+.tpage.tr { background: linear-gradient(270deg, var(--pg) 0, var(--pg) 88%, #e2d1aa 96%, var(--pg2) 100%); border-radius: 0 4px 4px 0; }
+.tpage a { color: #7a2e14; }
+.tpage .tag { background: rgba(120,80,30,.12); color: #4a3418; border-color: rgba(120,80,30,.3); }
+.tpage .btn.ghost { color: #4a3418; border-color: rgba(90,60,20,.35); background: rgba(255,255,255,.25); }
+.tphead h2 { font-family: var(--display); font-size: 2rem; line-height: 1.1; margin: 0 0 6px; color: #5d1a0e; font-variant: small-caps; }
+.tphead .tags { margin-bottom: 8px; } .tpacts { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.tpimg { margin: 4px 0 16px; } .tpimg img { max-width: 100%; max-height: 44vh; border-radius: 6px; box-shadow: 0 0 0 1px rgba(90,60,20,.35), 0 6px 16px rgba(60,40,10,.25); }
+.tpimg.empty { padding: 30px; border: 1px dashed rgba(90,60,20,.4); border-radius: 8px; text-align: center; }
+.tpage .prose { max-width: none; }
+.tpnone { color: var(--muted); font-style: italic; font-family: var(--body); }
+.tpage .statblock { background: transparent; box-shadow: none; border-top: 0; padding: 0; }
+.tpsb { margin-bottom: 12px; }
+.tcover { display: none; left: calc(50% + 11px); top: 30px; right: 22px; bottom: 18px; inset: 30px 22px 18px calc(50% + 0px); transform-origin: left center; backface-visibility: hidden; z-index: 4; border-radius: 0 9px 9px 0; }
+.tlist { display: flex; flex-direction: column; min-height: 0; }
+.tltools { background: rgba(18,10,4,.78); border-radius: 10px; padding: 10px; display: grid; gap: 8px; box-shadow: 0 6px 16px rgba(0,0,0,.4); }
+.tltools .search { max-width: none; } .tlrow { display: flex; gap: 8px; align-items: center; } .tlrow .bsort { flex: 1; } .tlrow select { width: 100%; }
+.tlmore { position: relative; } .tlpop { right: 0; left: auto; width: min(360px, 86vw); display: grid; gap: 10px; }
+.tltris { display: flex; flex-wrap: wrap; gap: 6px; } .tlactive { margin: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.tlcount { margin: 8px 4px 4px; color: #f0d9ad; font-size: .82rem; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+.scraps { overflow: auto; flex: 1; padding: 4px 8px 20px 4px; scrollbar-width: thin; scrollbar-color: #c9a86a transparent; }
+.scrap { display: block; position: relative; width: 100%; text-align: left; border: 0; cursor: pointer; margin: 0 0 8px; padding: 11px 16px 12px 18px; color: #2a2016; font-family: var(--body);
+  background: linear-gradient(175deg, #f1e4c6, #e3d1a9); transition: transform .18s, background .18s; }
+.scrap.s0 { clip-path: polygon(0 4%, 6% 0, 21% 3%, 38% 0, 57% 4%, 74% 1%, 90% 3%, 100% 0, 99% 46%, 100% 100%, 82% 96%, 63% 100%, 44% 97%, 27% 100%, 10% 96%, 0 100%, 1% 52%); transform: rotate(-.6deg); }
+.scrap.s1 { clip-path: polygon(0 0, 14% 3%, 33% 0, 49% 3%, 68% 0, 85% 4%, 100% 2%, 98% 55%, 100% 96%, 86% 100%, 67% 96%, 52% 100%, 31% 96%, 16% 100%, 2% 97%, 0 48%); transform: rotate(.5deg); }
+.scrap.s2 { clip-path: polygon(1% 2%, 18% 0, 36% 4%, 52% 1%, 71% 3%, 88% 0, 100% 4%, 100% 50%, 98% 100%, 79% 97%, 61% 100%, 40% 96%, 22% 100%, 6% 97%, 0 100%, 0 45%); transform: rotate(-.3deg); }
+.scrap.s3 { clip-path: polygon(0 3%, 11% 0, 29% 4%, 46% 0, 63% 3%, 81% 0, 97% 3%, 100% 52%, 99% 97%, 80% 100%, 58% 96%, 37% 100%, 19% 97%, 3% 100%, 1% 50%); transform: rotate(.7deg); }
+.scrap:hover { background: linear-gradient(175deg, #f8edd2, #eadbb6); transform: translateX(-4px) rotate(0deg); }
+.scrap.on { background: linear-gradient(175deg, #fff6df, #f0e2bf); transform: translateX(-10px) rotate(0deg); }
+.scrap.on::before { content: ""; position: absolute; left: 6px; top: 50%; width: 7px; height: 7px; margin-top: -4px; border-radius: 50%; background: #8e2a17; box-shadow: 0 0 0 2px rgba(142,42,23,.25); }
+.scrap.boss { box-shadow: inset 4px 0 0 #a3271b; } .scrap.uniq { box-shadow: inset 4px 0 0 #d07a2c; }
+.scn { display: block; font-weight: 700; font-size: 1rem; line-height: 1.25; } .scs { display: block; font-size: .8rem; color: #6e5f49; font-family: var(--ui); }
+.scrap .dmonly { font-size: .7rem; }
+.tflip, .tltab { display: none; }
+
+/* phones and narrow windows: one page at a time; the list slides in */
+.bench.narrow .tomewrap { grid-template-columns: 1fr; height: calc(100dvh - var(--toph, 60px) - 24px); }
+.bench.narrow.open .benchtop { padding: 10px 8px; }
+.bench.narrow .tome { padding: 28px 10px 12px; }
+.bench.narrow .tclose span { display: none; }
+.bench.narrow .tspread { grid-template-columns: 1fr; }
+.bench.narrow .tspread.p-l .tr, .bench.narrow .tspread.p-r .tl { display: none; }
+.bench.narrow .tpage { padding: 22px 18px 64px; border-radius: 4px; }
+.bench.narrow .tcover { inset: 28px 10px 12px 10px; border-radius: 4px 9px 9px 4px; }
+.bench.narrow .tflip { display: block; position: absolute; right: 14px; bottom: 16px; z-index: 3; border: 0; cursor: pointer; padding: 10px 16px 10px 20px; font: 600 .9rem var(--ui); color: #3a2a14; background: linear-gradient(135deg, #e6d4ab, #cdb487); clip-path: polygon(12% 0, 100% 0, 100% 100%, 0 100%, 0 40%); box-shadow: -2px -2px 6px rgba(0,0,0,.2); }
+.bench.narrow .tlist { position: fixed; top: var(--toph, 60px); right: 0; bottom: 0; width: min(330px, 88vw); z-index: 40; padding: 10px; transform: translateX(105%); transition: transform .28s ease; background: #4a2d16 linear-gradient(180deg, rgba(0,0,0,.15), rgba(0,0,0,.35)); box-shadow: -10px 0 30px rgba(0,0,0,.5); }
+.bench.narrow .listopen .tlist { transform: none; padding-top: 60px; }
+.bench.narrow .tltab { display: block; position: fixed; right: 0; top: calc(var(--toph, 60px) + 14px); z-index: 41; border: 0; cursor: pointer; padding: 10px 14px; border-radius: 10px 0 0 10px; font: 600 .9rem var(--ui); color: #2a2016; background: linear-gradient(175deg, #f1e4c6, #e3d1a9); box-shadow: -3px 3px 10px rgba(0,0,0,.45); }
+@media (max-width: 600px) { .tbooks { grid-template-columns: repeat(auto-fill, 136px); gap: 30px 22px; } .tbook { width: 136px; } .tbtitle { font-size: 1rem; } .benchtop { padding: 30px 12px 50px; } }
+
 .fxcolrow { display: flex; align-items: center; gap: 6px; }
 .vpfxside { display: flex; flex-direction: column; gap: 8px; } .vpfxside .vlab { display: block; }
 .vpfxplay { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: rgba(232,194,122,.05); }
@@ -20494,6 +20596,190 @@ const tvUp = ev => { if (TVP.ent) { const e = TVP.ent; TVP.ent = null; if (!e.mo
 document.addEventListener("pointerup", tvUp); document.addEventListener("pointercancel", tvUp);
 new MutationObserver(() => { const st = document.getElementById("tv-stage"); if (st && !st.firstChild) { TNV.view = null; tvRender(); } }).observe(document.documentElement, { childList: true, subtree: true });
 
+// ===== The bestiary as a workbench =====
+// A wooden table with a leather book for each creature category (a tag ticked "Creature category" in its editor;
+// a creature with no category goes in "Uncatalogued"). Hover a book and it lifts and glows; click it and it comes up,
+// flips open, and fills most of the screen: picture and lore on the left page, stat block on the right, each page
+// scrolling on its own, and the book's creatures down the right edge as torn scraps of paper.
+// The filters (search, sort, tags, books, stat blocks, materials, lore, normal/unique/boss) sit above the table as
+// before; while any are set, a glowing "Search results" book holds what they find. Inside a book the same filters
+// work on that book alone. On a phone the book shows one page at a time (flip with the corner tab or a swipe), and the
+// creature list slides in from the edge.
+
+// ----- categories -----
+const BENCH_PAL = ["#b5523b", "#4f8a5b", "#5674b8", "#9a5bb0", "#c08a3e", "#3f9a9a", "#b84a74", "#7a8a3a", "#8a6a4a", "#5a6ab0"];
+function benchCats() { return [...S.tags.entries()].filter(([, t]) => t && t.book === true).map(([s]) => s).sort((a, b) => byName(tagName(a), tagName(b))); }
+function benchColor(slug) {
+  const t = S.tags.get(slug); if (t && /^#[0-9a-f]{6}$/i.test(t.color || "")) return t.color;
+  let h = 0; for (const c of String(slug)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return BENCH_PAL[h % BENCH_PAL.length];
+}
+// The first time (no tag has said either way yet), the top-level tags that hold creatures become categories, except
+// ones that describe a trait rather than a kind of creature. From then on the tick box on each tag decides.
+let BENCH_MIGRATED = false;
+function benchMigrate() {
+  if (BENCH_MIGRATED || READONLY || !S.db || !S.loaded.tags || !S.loaded.entries || !S.tags.size) return;
+  if ([...S.tags.values()].some(t => t && "book" in t)) { BENCH_MIGRATED = true; return; }
+  BENCH_MIGRATED = true;
+  const trait = /paraly|shapeshift|venom|poison|undead-?trait|flying|aquatic|swarm/i;
+  const has = new Set(); S.entries.forEach(e => { if (e.type === "creature") (e.tags || []).forEach(t => { has.add(t); ancestors(t).forEach(a => has.add(a)); }); });
+  [...S.tags.keys()].filter(s => !tagParent(s) && has.has(s) && !trait.test(s) && !trait.test(tagName(s)))
+    .forEach(s => S.db.doc("tags/" + s).set(Object.assign({}, S.tags.get(s), { book: true })).catch(() => {}));
+}
+
+// ----- which creatures -----
+function benchData() {
+  const f = S.filter, B = S.beast;
+  const allC = [...S.entries.entries()].filter(([, e]) => e.type === "creature" && (!READONLY || !e.hidden));
+  const hasMat = e => Array.isArray(e.loot) && e.loot.some(x => x && (x.n || x.name || x.ref));
+  const tri = (v, yes) => !v || (v === 1 ? yes : !yes);
+  const books = [...S.books.entries()].filter(([, b]) => !READONLY || !b.hidden).map(([bid, b]) => ({ bid, title: b.title || "Untitled book", ids: new Set(embedIds(b.body)) }));
+  const inBook = (id, e, bk) => e.source === bk.bid || bk.ids.has(id);
+  const bookOpts = books.map(bk => Object.assign(bk, { n: allC.filter(([id, e]) => inBook(id, e, bk)).length })).filter(bk => bk.n).sort((a, b) => byName(a.title, b.title));
+  if (B.book && B.book !== "__none" && !bookOpts.some(bk => bk.bid === B.book)) B.book = "";
+  const bookOk = (id, e) => !B.book || (B.book === "__none" ? !books.some(bk => inBook(id, e, bk)) : inBook(id, e, books.find(bk => bk.bid === B.book)));
+  const pass = ([id, e]) => entryMatches(e, f, "creature") && tri(B.sbOnly, !!e.statblock) && tri(B.mat, hasMat(e)) && tri(B.lore, !!String(e.body || "").trim()) && bookOk(id, e) && (READONLY || rankOk(e, B.rank));
+  const sorters = {
+    name: (a, b) => byName(a[1].title, b[1].title),
+    cr: (a, b) => crNum((b[1].statblock || {}).cr) - crNum((a[1].statblock || {}).cr) || byName(a[1].title, b[1].title),
+    hp: (a, b) => hpNum((b[1].statblock || {}).hp) - hpNum((a[1].statblock || {}).hp) || byName(a[1].title, b[1].title)
+  };
+  const cats = benchCats(), inCat = (e, s) => entryHasTagDeep(e, s);
+  const filtering = !!(f.q || f.tags.size || B.sbOnly || B.mat || B.lore || B.book || B.rank);
+  const tomes = cats.map(s => ({ key: s, title: tagName(s), color: benchColor(s), all: allC.filter(([, e]) => inCat(e, s)) }))
+    .concat([{ key: "__uncat", title: "Uncatalogued", color: "#7d6a55", all: allC.filter(([, e]) => !cats.some(s => inCat(e, s))) }])
+    .filter(t => t.all.length);
+  const found = { key: "__found", title: "Search results", color: "#c9a25a", all: allC.filter(pass), found: true };
+  return { allC, bookOpts, pass, sort: sorters[B.sort] || sorters.name, tomes, found, filtering };
+}
+
+// ----- the filters bar (above the table, and in compact form above a book's list) -----
+function benchTools(D, compact) {
+  const f = S.filter, B = S.beast;
+  const active = [...f.tags].map(s => `<button class="tag on" data-act="ftag" data-v="${esc(s)}" title="Remove filter">${esc(tagName(s))} ✕</button>`).join("");
+  const search = `<label class="search"><span class="sr">Search creatures</span><input id="libq" type="search" placeholder="${compact ? "Search this book" : "Search all creatures"}" value="${esc(f.q)}" data-input="libq"></label>`;
+  const sort = `<label class="bsort"><span class="sr">Sort by</span><select id="bsort" data-input="bsort"><option value="name"${B.sort === "name" ? " selected" : ""}>${compact ? "A to Z" : "Sort: A to Z"}</option><option value="cr"${B.sort === "cr" ? " selected" : ""}>${compact ? "Challenge" : "Sort: Challenge, highest first"}</option><option value="hp"${B.sort === "hp" ? " selected" : ""}>${compact ? "Hit points" : "Sort: Hit points, highest first"}</option></select></label>`;
+  const tags = `<details class="filterpop" id="beasttags"${B.tagsOpen ? " open" : ""}><summary class="btn ghost">Tags${f.tags.size ? ` (${f.tags.size})` : ""}</summary><div class="pop">${tagPickerHtml(f, "creature")}</div></details>`;
+  const bbook = D.bookOpts.length ? `<label class="bbook"><span class="sr">Book</span><select data-input="bbook"><option value="">All books</option>${D.bookOpts.map(bk => `<option value="${esc(bk.bid)}"${B.book === bk.bid ? " selected" : ""}>${esc(bk.title)} (${bk.n})</option>`).join("")}<option value="__none"${B.book === "__none" ? " selected" : ""}>Not in any book</option></select></label>` : "";
+  const tris = triBtn("bsbonly", B.sbOnly, "stat blocks") + triBtn("bmat", B.mat, "materials") + triBtn("blore", B.lore, "lore");
+  const ranks = rankBtnsHtml(B.rank, v => D.allC.filter(([, e]) => rankOk(e, v)).length);
+  const clear = D.filtering ? ` <button class="btn ghost small" data-act="fclear">Clear</button>` : "";
+  if (compact) return `<div class="tltools">${search}<div class="tlrow">${sort}<details class="filterpop tlmore"${B.moreOpen ? " open" : ""} id="tlmore"><summary class="btn ghost small">Filters${D.filtering ? " •" : ""}</summary><div class="pop tlpop">${tags}${bbook}<div class="tltris">${tris}</div>${ranks}${active ? `<p class="tlactive">${active}</p>` : ""}${clear}</div></details></div></div>`;
+  return `<div class="benchbar"><div class="libhead">
+      <div class="bbtitle"><h1>Bestiary</h1><span class="muted">${D.allC.length} creatures in ${D.tomes.length} book${D.tomes.length === 1 ? "" : "s"}</span></div>
+      <div class="btools">${search}${sort}${tags}${bbook}${tris}</div>
+      ${ranks}
+      ${D.filtering ? `<p class="muted">${D.found.all.length} found ${active}${clear}</p>` : ""}
+    </div></div>`;
+}
+
+// ----- the table -----
+function benchBookHtml(t, i) {
+  return `<button type="button" class="tbook${t.found ? " found" : ""}" data-act="benchopen" data-v="${esc(t.key)}" style="--bc:${t.color};--tilt:${((i * 37) % 7 - 3) * 0.6}deg" aria-label="Open ${esc(t.title)} (${t.all.length} creature${t.all.length === 1 ? "" : "s"})">
+    <span class="tbcover"><span class="tbetch" aria-hidden="true"></span><span class="tbtitle">${esc(t.title)}</span><span class="tbcount">${t.all.length} creature${t.all.length === 1 ? "" : "s"}</span></span>
+    <span class="tbpages" aria-hidden="true"></span></button>`;
+}
+function viewBestiary() {
+  if (!S.loaded.entries && !S.offline) return loadingOr(false);
+  benchMigrate();
+  const D = benchData(), B = S.beast;
+  if (B.tome) { const t = B.tome === "__found" ? D.found : D.tomes.find(x => x.key === B.tome); if (t) return benchTomeHtml(D, t); B.tome = null; }
+  const shelf = (D.filtering ? [D.found] : []).concat(D.tomes);
+  return `<section class="bench">
+    ${benchTools(D, false)}
+    <div class="benchtop">${D.allC.length ? `<div class="tbooks">${shelf.map(benchBookHtml).join("")}</div>
+      ${!READONLY && !benchCats().length ? `<p class="benchnote">Tick <b>Creature category</b> on a tag (in its editor) to give it a book.</p>` : ""}` : `<div class="benchnote">No creatures yet.</div>`}</div>
+  </section>`;
+}
+
+// ----- an open book -----
+function benchTomeHtml(D, t) {
+  const B = S.beast, list = t.found ? D.found.all.slice() : t.all.filter(D.pass);
+  list.sort(D.sort);
+  const sel = list.some(([id]) => id === B.sel) ? B.sel : (list[0] || [])[0];
+  B.sel = sel;
+  const e = sel && S.entries.get(sel), wide = matchMedia("(min-width: 820px)").matches, page = B.page === "r" ? "r" : "l";
+  const scraps = list.map(([id, c], i) => { const sb = c.statblock;
+    return `<button type="button" class="scrap s${i % 4}${id === sel ? " on" : ""}${isBossCreature(c) ? " boss" : isUniqueCreature(c) ? " uniq" : ""}" data-act="benchsel" data-id="${esc(id)}">
+      <span class="scn">${esc(c.title)}${c.hidden && !READONLY ? ` <small class="dmonly">DM only</small>` : ""}</span>
+      <span class="scs">${sb ? `CR ${esc(firstWord(sb.cr) || "—")} · AC ${esc(firstWord(sb.ac) || "—")} · HP ${esc(firstWord(sb.hp) || "—")}` : c.body ? "Lore only" : "Not written yet"}</span></button>`; }).join("");
+  const left = e ? `<div class="tphead"><h2${isBossCreature(e) ? ` class="bosstitle"` : isUniqueCreature(e) ? ` class="uqtitle"` : ""}>${esc(e.title)}${rankPills(e)}</h2>
+      <div class="tags">${(e.tags || []).map(s => tagChip(s)).join("")}</div>
+      <div class="tpacts"><a class="btn ghost small" href="#entry-${esc(sel)}">Full page →</a>${!READONLY ? (e.fromBook && S.books.get(e.fromBook) ? `<button class="btn ghost small" data-act="editinbook" data-id="${esc(sel)}">Edit in the book</button>` : `<button class="btn ghost small" data-act="edit" data-id="${esc(sel)}">Edit</button>`) : ""}</div></div>
+    ${e.image ? `<div class="tpimg">${imageHtml(e.image, e.title, sel)}</div>` : !READONLY && S.assets ? `<div class="tpimg empty"><button class="btn ghost small" data-act="portrait" data-id="${esc(sel)}">Add a picture</button></div>` : ""}
+    ${e.body && e.body.trim() ? `<div class="prose">${md(e.body, { entryId: sel })}</div>` : `<p class="tpnone">No lore written yet.</p>`}
+    ${lootHtml(e.loot, "Harvest table", creatureSizeNum(e))}` : `<p class="tpnone">${list.length ? "" : "No creatures here match."}</p>`;
+  const right = e ? (e.statblock ? `<div class="tpsb">${statBlockHtml(e.statblock, e.title, "core")}</div>${e.statblock.features ? featuresHtml(e.statblock, sel) : ""}` : `<p class="tpnone">No stat block yet.</p>`)
+    + ssEntryHtml(sel, e) + (typeof fxCreatureHtml === "function" && !READONLY ? fxCreatureHtml(sel, e) : "") : "";
+  return `<section class="bench open${wide ? "" : " narrow"}">
+    <div class="benchtop">
+      <div class="tomewrap${B.listOpen ? " listopen" : ""}">
+        <div class="tome" id="tome" style="--bc:${t.color}">
+          <button type="button" class="tclose" data-act="benchclose" aria-label="Close the book">✕ <span>Back to the table</span></button>
+          <div class="tbooktitle">${esc(t.title)}</div>
+          <div class="tspread${wide ? "" : " p-" + page}">
+            <article class="tpage tl" id="tpl">${left}</article>
+            <article class="tpage tr" id="tpr">${right}</article>
+          </div>
+          ${wide || !e ? "" : `<button type="button" class="tflip" data-act="benchflip" aria-label="Turn to the ${page === "l" ? "stat block" : "picture and lore"}">${page === "l" ? "Stat block ›" : "‹ Lore"}</button>`}
+          <div class="tcover" aria-hidden="true"><span class="tbetch"></span><span class="tbtitle">${esc(t.title)}</span></div>
+        </div>
+        <aside class="tlist" aria-label="Creatures in ${esc(t.title)}">
+          ${benchTools(D, true)}
+          <p class="tlcount">${list.length} of ${t.all.length}</p>
+          <div class="scraps" id="scraps">${scraps || `<p class="tpnone">No creatures match.</p>`}</div>
+        </aside>
+        ${wide ? "" : `<button type="button" class="tltab" data-act="benchlist">${B.listOpen ? "✕" : `Creatures (${list.length})`}</button>`}
+      </div>
+    </div>
+  </section>`;
+}
+
+// ----- after drawing: keep scroll places, play the opening -----
+const BENCH_KEEP = {};
+function benchBefore() { ["tpl", "tpr", "scraps"].forEach(id => { const el = document.getElementById(id); if (el) BENCH_KEEP[id] = el.scrollTop; }); BENCH_KEEP.key = (S.beast.tome || "") + "|" + (S.beast.sel || ""); }
+function benchAfter() {
+  document.body.classList.toggle("benchmode", route().v === "bestiary");
+  const top = document.querySelector(".top"); if (top) document.documentElement.style.setProperty("--toph", top.offsetHeight + "px");
+  if (route().v !== "bestiary") return;
+  const B = S.beast, key = (B.tome || "") + "|" + (B.sel || "");
+  if (BENCH_KEEP.key === key && !B.anim) ["tpl", "tpr", "scraps"].forEach(id => { const el = document.getElementById(id); if (el && BENCH_KEEP[id]) el.scrollTop = BENCH_KEEP[id]; });
+  else if (BENCH_KEEP.key && BENCH_KEEP.key.split("|")[0] === B.tome) { const sc = document.getElementById("scraps"); if (sc && BENCH_KEEP.scraps) sc.scrollTop = BENCH_KEEP.scraps; }
+  const tome = document.getElementById("tome");
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (tome && B.anim && !still && tome.animate) {
+    const a = B.anim, r = tome.getBoundingClientRect(), cover = tome.querySelector(".tcover");
+    // Come up from where the book lay on the table (as the closed right-hand half), then swing the cover open.
+    const half = tome.querySelector(".tr") ? tome.querySelector(".tspread").getBoundingClientRect() : r;
+    const tx = half.left + half.width * (matchMedia("(min-width: 820px)").matches ? 0.75 : 0.5), ty = half.top + half.height / 2;
+    const sx = a.w / (matchMedia("(min-width: 820px)").matches ? half.width / 2 : half.width), sy = a.h / half.height;
+    tome.animate([{ transform: `translate(${a.x + a.w / 2 - tx}px, ${a.y + a.h / 2 - ty}px) scale(${sx}, ${sy})`, opacity: .9 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,.7,.2,1)" });
+    if (cover) { cover.style.display = "flex"; const an = cover.animate([{ transform: "perspective(2200px) rotateY(0deg)" }, { transform: "perspective(2200px) rotateY(-178deg)" }], { duration: 650, delay: 380, easing: "cubic-bezier(.45,.05,.3,1)", fill: "both" }); an.onfinish = () => { cover.style.display = "none"; }; }
+    tome.querySelectorAll(".tpage").forEach(p => p.animate([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: 900, easing: "ease-out" }));
+  } else if (tome && B.turn && !still && tome.animate) {
+    tome.querySelectorAll(".tpage").forEach((p, i) => p.animate([{ opacity: .15, transform: `translateX(${i ? 14 : -14}px)` }, { opacity: 1, transform: "none" }], { duration: 260, easing: "ease-out" }));
+  }
+  B.anim = null; B.turn = false;
+}
+
+// ----- clicks -----
+function benchAction(a, el) {
+  const B = S.beast;
+  if (a === "benchopen") { const r = el.getBoundingClientRect(); B.anim = { x: r.left, y: r.top, w: r.width, h: r.height }; B.tome = el.dataset.v; B.sel = null; B.page = "l"; B.listOpen = false; B.moreOpen = false; window.scrollTo(0, 0); render(); }
+  else if (a === "benchclose") { B.tome = null; B.listOpen = false; render(); }
+  else if (a === "benchsel") { if (B.sel !== el.dataset.id) { B.sel = el.dataset.id; B.turn = true; B.page = "l"; BENCH_KEEP.tpl = BENCH_KEEP.tpr = 0; } B.listOpen = false; render(); const l = document.getElementById("tpl"), r = document.getElementById("tpr"); if (l) l.scrollTop = 0; if (r) r.scrollTop = 0; }
+  else if (a === "benchflip") { B.page = B.page === "r" ? "l" : "r"; B.turn = true; render(); }
+  else if (a === "benchlist") { B.listOpen = !B.listOpen; render(); }
+  else return false;
+  return true;
+}
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && route().v === "bestiary" && S.beast.tome && $("#modal").hidden && !document.querySelector("#beasttags[open], #tlmore[open]")) { if (S.beast.listOpen) S.beast.listOpen = false; else S.beast.tome = null; render(); } });
+// Swipe the page on a phone to turn it.
+(() => { let x0 = null, y0 = 0;
+  document.addEventListener("touchstart", ev => { const p = ev.target.closest && ev.target.closest(".bench.narrow .tspread"); x0 = p ? ev.touches[0].clientX : null; y0 = p ? ev.touches[0].clientY : 0; }, { passive: true });
+  document.addEventListener("touchend", ev => { if (x0 == null) return; const t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const want = dx < 0 ? "r" : "l"; if ((S.beast.page === "r" ? "r" : "l") !== want) { S.beast.page = want; S.beast.turn = true; render(); } } }, { passive: true });
+})();
+
 // ---------- DnD Codex ----------
 const TYPES = [
   { id: "creature", label: "Creature", plural: "Creatures", subject: true },
@@ -21099,8 +21385,10 @@ function render() {
   const popEl = document.querySelector("#beasttags .pop"), popScroll = popEl ? popEl.scrollTop : 0;
   const focusId = document.activeElement && document.activeElement.id;
   const selStart = document.activeElement && document.activeElement.selectionStart;
+  benchBefore();
   main.innerHTML = banner + dupBanner(r.v) + html;
   if (focusId && focusId !== "q") { const el = document.getElementById(focusId); if (el && el.matches("input[type=search],input[type=text]")) { el.focus(); try { el.setSelectionRange(selStart, selStart); } catch (e) {} } }
+  benchAfter();
   if (r.v === "bookedit") beMount();
   if (r.v === "vttc") vMount(); else VTT.mountedKey = "";
   const wm = $("#worldmap"); if (wm) drawLand();
@@ -21469,56 +21757,7 @@ function triBtn(id, v, what) {
   const label = v === 2 ? `Without ${what}` : `With ${what}`;
   return `<button type="button" class="tri s${v}" data-act="tri" data-v="${id}" title="Click to switch: either, with ${what}, without ${what}" aria-label="${v === 0 ? `Filter by ${what}: showing either` : label}"><span class="tribox" aria-hidden="true">${v === 1 ? "✓" : v === 2 ? "✕" : ""}</span>${label}</button>`;
 }
-function viewBestiary() {
-  if (!S.loaded.entries && !S.offline) return loadingOr(false);
-  const f = S.filter, B = S.beast;
-  const allC = [...S.entries.entries()].filter(([, e]) => e.type === "creature");
-  // Three-way filters: 0 = either, 1 = with, 2 = without. Clicking the box steps through them.
-  const hasMat = e => Array.isArray(e.loot) && e.loot.some(x => x && (x.n || x.name || x.ref));
-  const tri = (v, yes) => !v || (v === 1 ? yes : !yes);
-  // Which books each creature is in: imported from (e.source) or inserted into a book's text.
-  const books = [...S.books.entries()].filter(([, b]) => !READONLY || !b.hidden).map(([bid, b]) => ({ bid, title: b.title || "Untitled book", ids: new Set(embedIds(b.body)) }));
-  const inBook = (id, e, bk) => e.source === bk.bid || bk.ids.has(id);
-  const bookCount = bk => allC.filter(([id, e]) => inBook(id, e, bk)).length;
-  const bookOpts = books.map(bk => Object.assign(bk, { n: bookCount(bk) })).filter(bk => bk.n).sort((a, b) => byName(a.title, b.title));
-  if (B.book && B.book !== "__none" && !bookOpts.some(bk => bk.bid === B.book)) B.book = "";
-  const bookOk = (id, e) => !B.book || (B.book === "__none" ? !books.some(bk => inBook(id, e, bk)) : inBook(id, e, books.find(bk => bk.bid === B.book)));
-  let list = allC.filter(([id, e]) => entryMatches(e, f, "creature") && tri(B.sbOnly, !!e.statblock) && tri(B.mat, hasMat(e)) && tri(B.lore, !!String(e.body || "").trim()) && bookOk(id, e) && (READONLY || rankOk(e, B.rank)));
-  const sorters = {
-    name: (a, b) => byName(a[1].title, b[1].title),
-    cr: (a, b) => crNum((b[1].statblock || {}).cr) - crNum((a[1].statblock || {}).cr) || byName(a[1].title, b[1].title),
-    hp: (a, b) => hpNum((b[1].statblock || {}).hp) - hpNum((a[1].statblock || {}).hp) || byName(a[1].title, b[1].title)
-  };
-  list.sort(sorters[B.sort] || sorters.name);
-  const sel = list.some(([id]) => id === B.sel) ? B.sel : (list[0] || [])[0];
-  const active = [...f.tags].map(s => `<button class="tag on" data-act="ftag" data-v="${esc(s)}" title="Remove filter">${esc(tagName(s))} ✕</button>`).join("");
-  const rows = list.map(([id, e]) => {
-    const sb = e.statblock;
-    const sub = sb && sb.subtitle ? sb.subtitle.replace(/,\s*[^,]*$/, "") : (e.tags || []).map(tagName).join(", ");
-    return `<a class="brow${id === sel ? " on" : ""}${sb ? "" : " nosb"}${isBossCreature(e) ? " boss" : isUniqueCreature(e) ? " uniq" : ""}" href="#entry-${esc(id)}" data-act="beastsel" data-id="${esc(id)}">
-      <span class="bmain"><span class="bname">${esc(e.title)}${e.hidden && !READONLY ? ` <span class="dmonly">DM only</span>` : ""}</span><span class="bsub">${esc(sub) || (e.body ? "Lore only" : "Not written yet")}</span></span>
-      <span class="bstats">${sb ? `<span><b>AC</b>${esc(firstWord(sb.ac) || "—")}</span><span><b>HP</b>${esc(firstWord(sb.hp) || "—")}</span><span><b>CR</b>${esc(firstWord(sb.cr) || "—")}</span>` : `<span class="nostats">No stat block</span>`}</span>
-    </a>`;
-  }).join("");
-  return `<section class="bestiary">
-    <div class="libhead">
-      <h1>Bestiary</h1>
-      <div class="btools">
-        <label class="search"><span class="sr">Search creatures</span><input id="libq" type="search" placeholder="Search creatures" value="${esc(f.q)}" data-input="libq"></label>
-        <label class="bsort"><span class="sr">Sort by</span><select id="bsort" data-input="bsort"><option value="name"${B.sort === "name" ? " selected" : ""}>Sort: A to Z</option><option value="cr"${B.sort === "cr" ? " selected" : ""}>Sort: Challenge, highest first</option><option value="hp"${B.sort === "hp" ? " selected" : ""}>Sort: Hit points, highest first</option></select></label>
-        <details class="filterpop" id="beasttags"${B.tagsOpen ? " open" : ""}><summary class="btn ghost">Tags${f.tags.size ? ` (${f.tags.size})` : ""}</summary><div class="pop">${tagPickerHtml(f, "creature")}</div></details>
-        ${bookOpts.length ? `<label class="bbook"><span class="sr">Book</span><select data-input="bbook"><option value="">All books</option>${bookOpts.map(bk => `<option value="${esc(bk.bid)}"${B.book === bk.bid ? " selected" : ""}>${esc(bk.title)} (${bk.n})</option>`).join("")}<option value="__none"${B.book === "__none" ? " selected" : ""}>Not in any book</option></select></label>` : ""}
-        ${triBtn("bsbonly", B.sbOnly, "stat blocks")}${triBtn("bmat", B.mat, "materials")}${triBtn("blore", B.lore, "lore")}
-      </div>
-      ${rankBtnsHtml(B.rank, v => allC.filter(([, e]) => rankOk(e, v)).length)}
-      <p class="muted">${list.length} of ${allC.length} creatures ${active}${(f.tags.size || f.q || B.sbOnly || B.mat || B.lore || B.book || B.rank) ? ` <button class="btn ghost small" data-act="fclear">Clear</button>` : ""}</p>
-    </div>
-    ${list.length ? `<div class="bview">
-      <div class="blist" role="list">${rows}</div>
-      <aside class="bdetail" id="bdetail" aria-live="polite">${sel ? beastDetail(sel) : ""}</aside>
-    </div>` : `<div class="empty">${allC.length ? "No creatures match." : "No creatures yet."}</div>`}
-  </section>`;
-}
+// (viewBestiary, the workbench, is in bench.js.)
 function beastDetail(id) {
   const e = S.entries.get(id); if (!e) return "";
   const sb = e.statblock;
@@ -22819,6 +23058,8 @@ function openTagEditor(slug) {
       <label><span>Name</span><input id="tg-name" type="text" required value="${esc(t.name || tagName(slug))}"></label>
       <label><span>Kind of <small class="muted">entries tagged ${esc(tagName(slug))} also show lore from this tag</small></span>
         <select id="tg-parent"><option value="">(top level)</option>${opts.map(s => `<option value="${esc(s)}"${t.parent === s ? " selected" : ""}>${esc(tagName(s))}</option>`).join("")}</select></label>
+      <div class="frow tight tgbook"><label class="check inline"><input id="tg-book" type="checkbox"${t.book ? " checked" : ""}> Creature category <small class="muted">gets its own book in the bestiary</small></label>
+        <label><span>Book colour</span><input id="tg-color" type="color" value="${esc(benchColor(slug))}"></label></div>
       <div class="field"><span class="flabel">Description <small class="muted">optional, shown on the tag page</small></span><textarea id="tg-desc" rows="5">${esc(t.description || "")}</textarea></div>
       <div class="acts"><button class="btn" type="submit">Save tag</button><button class="btn ghost" type="button" data-act="closemodal">Cancel</button><span class="spacer"></span><button class="btn danger small" type="button" data-act="deltag" data-v="${esc(slug)}">Delete tag</button></div>
     </form>`, () => richify($("#tg-desc"), { tools: "small" }));
@@ -22860,6 +23101,7 @@ document.addEventListener("click", async ev => {
   const a = el.dataset.act, v = el.dataset.v;
   if (READONLY && ["new", "edit", "del", "edittag", "deltag", "newbook", "editbook", "delbook", "newtown", "portrait", "imgup", "edupload", "mergedupes", "export", "exportro", "dllibrary", "copybackup", "restore", "crank", "togglehide", "togglebookhide", "togglecharhide"].includes(a)) return;
   if (/^vtt/.test(a)) { await vttAction(a, el, ev); return; }
+  if (/^bench/.test(a) && benchAction(a, el)) return;
   if (/^srd(group|open|copy)$/.test(a)) { if (READONLY && a === "srdcopy") return; await srdAction(a, el); return; }
   if (/^(inv(kind|pick|add|new|slot|close|qty|rm|rows|take1|split|dup|give|giveto)|paygo|payundo)$/.test(a)) { if (READONLY && !PLAYER) return; await invAction(a, el); return; }
   if (/^(enc(new|dup|del|add|party|next|prev|end|roll|to)|cb(pick|rm|hp|cond))$/.test(a)) { encAction(a, el); return; }
@@ -23073,12 +23315,14 @@ async function restoreFromText() {
 document.addEventListener("toggle", ev => {
   const t = ev.target;
   if (t.id === "libtags") { const was = S.libTagsOpen; S.libTagsOpen = t.open; if (t.open && !was) { const q = t.querySelector("#tagq"); if (q && matchMedia("(min-width: 700px)").matches) q.focus(); } }
+  else if (t.id === "tlmore") S.beast.moreOpen = t.open;
   else if (t.id === "beasttags") { const was = S.beast.tagsOpen; S.beast.tagsOpen = t.open; if (t.open && !was) { const q = t.querySelector("#tagq"); if (q && matchMedia("(min-width: 700px)").matches) q.focus(); } }
   else if (t.classList && t.classList.contains("tpgroup") && !S.beast.tagQ) { if (t.open) S.beast.openGroups.add(t.dataset.root); else S.beast.openGroups.delete(t.dataset.root); }
 }, true);
 document.addEventListener("pointerdown", ev => {
   const pop = document.getElementById("beasttags");
   if (pop && pop.open && !ev.target.closest("#beasttags")) { pop.open = false; S.beast.tagsOpen = false; }
+  const more = document.getElementById("tlmore"); if (more && more.open && !ev.target.closest("#tlmore")) { more.open = false; S.beast.moreOpen = false; }
 });
 document.addEventListener("keydown", ev => {
   if (ev.key === "Escape") { const pop = document.getElementById("beasttags"); if (pop && pop.open) { pop.open = false; S.beast.tagsOpen = false; pop.querySelector("summary").focus(); return; } }
@@ -23184,7 +23428,9 @@ document.addEventListener("submit", async ev => {
   }
   else if (kind === "tag") {
     const slug = f.dataset.slug;
-    const doc = { name: $("#tg-name").value.trim() || tagName(slug), parent: $("#tg-parent").value || null, description: $("#tg-desc").value };
+    const prevT = S.tags.get(slug) || {}, col = $("#tg-color").value;
+    const doc = Object.assign({}, prevT, { name: $("#tg-name").value.trim() || tagName(slug), parent: $("#tg-parent").value || null, description: $("#tg-desc").value, book: $("#tg-book").checked });
+    if (col && (prevT.color || col !== benchColor(slug))) doc.color = col;
     if (await safeWrite(() => S.db.doc("tags/" + slug).set(doc), "Tag saved")) closeModal();
   } else if (kind === "newtag") {
     const name = $("#nt-name").value.trim(), slug = slugify(name);

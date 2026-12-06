@@ -603,8 +603,10 @@ function render() {
   const popEl = document.querySelector("#beasttags .pop"), popScroll = popEl ? popEl.scrollTop : 0;
   const focusId = document.activeElement && document.activeElement.id;
   const selStart = document.activeElement && document.activeElement.selectionStart;
+  benchBefore();
   main.innerHTML = banner + dupBanner(r.v) + html;
   if (focusId && focusId !== "q") { const el = document.getElementById(focusId); if (el && el.matches("input[type=search],input[type=text]")) { el.focus(); try { el.setSelectionRange(selStart, selStart); } catch (e) {} } }
+  benchAfter();
   if (r.v === "bookedit") beMount();
   if (r.v === "vttc") vMount(); else VTT.mountedKey = "";
   const wm = $("#worldmap"); if (wm) drawLand();
@@ -973,56 +975,7 @@ function triBtn(id, v, what) {
   const label = v === 2 ? `Without ${what}` : `With ${what}`;
   return `<button type="button" class="tri s${v}" data-act="tri" data-v="${id}" title="Click to switch: either, with ${what}, without ${what}" aria-label="${v === 0 ? `Filter by ${what}: showing either` : label}"><span class="tribox" aria-hidden="true">${v === 1 ? "✓" : v === 2 ? "✕" : ""}</span>${label}</button>`;
 }
-function viewBestiary() {
-  if (!S.loaded.entries && !S.offline) return loadingOr(false);
-  const f = S.filter, B = S.beast;
-  const allC = [...S.entries.entries()].filter(([, e]) => e.type === "creature");
-  // Three-way filters: 0 = either, 1 = with, 2 = without. Clicking the box steps through them.
-  const hasMat = e => Array.isArray(e.loot) && e.loot.some(x => x && (x.n || x.name || x.ref));
-  const tri = (v, yes) => !v || (v === 1 ? yes : !yes);
-  // Which books each creature is in: imported from (e.source) or inserted into a book's text.
-  const books = [...S.books.entries()].filter(([, b]) => !READONLY || !b.hidden).map(([bid, b]) => ({ bid, title: b.title || "Untitled book", ids: new Set(embedIds(b.body)) }));
-  const inBook = (id, e, bk) => e.source === bk.bid || bk.ids.has(id);
-  const bookCount = bk => allC.filter(([id, e]) => inBook(id, e, bk)).length;
-  const bookOpts = books.map(bk => Object.assign(bk, { n: bookCount(bk) })).filter(bk => bk.n).sort((a, b) => byName(a.title, b.title));
-  if (B.book && B.book !== "__none" && !bookOpts.some(bk => bk.bid === B.book)) B.book = "";
-  const bookOk = (id, e) => !B.book || (B.book === "__none" ? !books.some(bk => inBook(id, e, bk)) : inBook(id, e, books.find(bk => bk.bid === B.book)));
-  let list = allC.filter(([id, e]) => entryMatches(e, f, "creature") && tri(B.sbOnly, !!e.statblock) && tri(B.mat, hasMat(e)) && tri(B.lore, !!String(e.body || "").trim()) && bookOk(id, e) && (READONLY || rankOk(e, B.rank)));
-  const sorters = {
-    name: (a, b) => byName(a[1].title, b[1].title),
-    cr: (a, b) => crNum((b[1].statblock || {}).cr) - crNum((a[1].statblock || {}).cr) || byName(a[1].title, b[1].title),
-    hp: (a, b) => hpNum((b[1].statblock || {}).hp) - hpNum((a[1].statblock || {}).hp) || byName(a[1].title, b[1].title)
-  };
-  list.sort(sorters[B.sort] || sorters.name);
-  const sel = list.some(([id]) => id === B.sel) ? B.sel : (list[0] || [])[0];
-  const active = [...f.tags].map(s => `<button class="tag on" data-act="ftag" data-v="${esc(s)}" title="Remove filter">${esc(tagName(s))} ✕</button>`).join("");
-  const rows = list.map(([id, e]) => {
-    const sb = e.statblock;
-    const sub = sb && sb.subtitle ? sb.subtitle.replace(/,\s*[^,]*$/, "") : (e.tags || []).map(tagName).join(", ");
-    return `<a class="brow${id === sel ? " on" : ""}${sb ? "" : " nosb"}${isBossCreature(e) ? " boss" : isUniqueCreature(e) ? " uniq" : ""}" href="#entry-${esc(id)}" data-act="beastsel" data-id="${esc(id)}">
-      <span class="bmain"><span class="bname">${esc(e.title)}${e.hidden && !READONLY ? ` <span class="dmonly">DM only</span>` : ""}</span><span class="bsub">${esc(sub) || (e.body ? "Lore only" : "Not written yet")}</span></span>
-      <span class="bstats">${sb ? `<span><b>AC</b>${esc(firstWord(sb.ac) || "—")}</span><span><b>HP</b>${esc(firstWord(sb.hp) || "—")}</span><span><b>CR</b>${esc(firstWord(sb.cr) || "—")}</span>` : `<span class="nostats">No stat block</span>`}</span>
-    </a>`;
-  }).join("");
-  return `<section class="bestiary">
-    <div class="libhead">
-      <h1>Bestiary</h1>
-      <div class="btools">
-        <label class="search"><span class="sr">Search creatures</span><input id="libq" type="search" placeholder="Search creatures" value="${esc(f.q)}" data-input="libq"></label>
-        <label class="bsort"><span class="sr">Sort by</span><select id="bsort" data-input="bsort"><option value="name"${B.sort === "name" ? " selected" : ""}>Sort: A to Z</option><option value="cr"${B.sort === "cr" ? " selected" : ""}>Sort: Challenge, highest first</option><option value="hp"${B.sort === "hp" ? " selected" : ""}>Sort: Hit points, highest first</option></select></label>
-        <details class="filterpop" id="beasttags"${B.tagsOpen ? " open" : ""}><summary class="btn ghost">Tags${f.tags.size ? ` (${f.tags.size})` : ""}</summary><div class="pop">${tagPickerHtml(f, "creature")}</div></details>
-        ${bookOpts.length ? `<label class="bbook"><span class="sr">Book</span><select data-input="bbook"><option value="">All books</option>${bookOpts.map(bk => `<option value="${esc(bk.bid)}"${B.book === bk.bid ? " selected" : ""}>${esc(bk.title)} (${bk.n})</option>`).join("")}<option value="__none"${B.book === "__none" ? " selected" : ""}>Not in any book</option></select></label>` : ""}
-        ${triBtn("bsbonly", B.sbOnly, "stat blocks")}${triBtn("bmat", B.mat, "materials")}${triBtn("blore", B.lore, "lore")}
-      </div>
-      ${rankBtnsHtml(B.rank, v => allC.filter(([, e]) => rankOk(e, v)).length)}
-      <p class="muted">${list.length} of ${allC.length} creatures ${active}${(f.tags.size || f.q || B.sbOnly || B.mat || B.lore || B.book || B.rank) ? ` <button class="btn ghost small" data-act="fclear">Clear</button>` : ""}</p>
-    </div>
-    ${list.length ? `<div class="bview">
-      <div class="blist" role="list">${rows}</div>
-      <aside class="bdetail" id="bdetail" aria-live="polite">${sel ? beastDetail(sel) : ""}</aside>
-    </div>` : `<div class="empty">${allC.length ? "No creatures match." : "No creatures yet."}</div>`}
-  </section>`;
-}
+// (viewBestiary, the workbench, is in bench.js.)
 function beastDetail(id) {
   const e = S.entries.get(id); if (!e) return "";
   const sb = e.statblock;
@@ -2323,6 +2276,8 @@ function openTagEditor(slug) {
       <label><span>Name</span><input id="tg-name" type="text" required value="${esc(t.name || tagName(slug))}"></label>
       <label><span>Kind of <small class="muted">entries tagged ${esc(tagName(slug))} also show lore from this tag</small></span>
         <select id="tg-parent"><option value="">(top level)</option>${opts.map(s => `<option value="${esc(s)}"${t.parent === s ? " selected" : ""}>${esc(tagName(s))}</option>`).join("")}</select></label>
+      <div class="frow tight tgbook"><label class="check inline"><input id="tg-book" type="checkbox"${t.book ? " checked" : ""}> Creature category <small class="muted">gets its own book in the bestiary</small></label>
+        <label><span>Book colour</span><input id="tg-color" type="color" value="${esc(benchColor(slug))}"></label></div>
       <div class="field"><span class="flabel">Description <small class="muted">optional, shown on the tag page</small></span><textarea id="tg-desc" rows="5">${esc(t.description || "")}</textarea></div>
       <div class="acts"><button class="btn" type="submit">Save tag</button><button class="btn ghost" type="button" data-act="closemodal">Cancel</button><span class="spacer"></span><button class="btn danger small" type="button" data-act="deltag" data-v="${esc(slug)}">Delete tag</button></div>
     </form>`, () => richify($("#tg-desc"), { tools: "small" }));
@@ -2364,6 +2319,7 @@ document.addEventListener("click", async ev => {
   const a = el.dataset.act, v = el.dataset.v;
   if (READONLY && ["new", "edit", "del", "edittag", "deltag", "newbook", "editbook", "delbook", "newtown", "portrait", "imgup", "edupload", "mergedupes", "export", "exportro", "dllibrary", "copybackup", "restore", "crank", "togglehide", "togglebookhide", "togglecharhide"].includes(a)) return;
   if (/^vtt/.test(a)) { await vttAction(a, el, ev); return; }
+  if (/^bench/.test(a) && benchAction(a, el)) return;
   if (/^srd(group|open|copy)$/.test(a)) { if (READONLY && a === "srdcopy") return; await srdAction(a, el); return; }
   if (/^(inv(kind|pick|add|new|slot|close|qty|rm|rows|take1|split|dup|give|giveto)|paygo|payundo)$/.test(a)) { if (READONLY && !PLAYER) return; await invAction(a, el); return; }
   if (/^(enc(new|dup|del|add|party|next|prev|end|roll|to)|cb(pick|rm|hp|cond))$/.test(a)) { encAction(a, el); return; }
@@ -2577,12 +2533,14 @@ async function restoreFromText() {
 document.addEventListener("toggle", ev => {
   const t = ev.target;
   if (t.id === "libtags") { const was = S.libTagsOpen; S.libTagsOpen = t.open; if (t.open && !was) { const q = t.querySelector("#tagq"); if (q && matchMedia("(min-width: 700px)").matches) q.focus(); } }
+  else if (t.id === "tlmore") S.beast.moreOpen = t.open;
   else if (t.id === "beasttags") { const was = S.beast.tagsOpen; S.beast.tagsOpen = t.open; if (t.open && !was) { const q = t.querySelector("#tagq"); if (q && matchMedia("(min-width: 700px)").matches) q.focus(); } }
   else if (t.classList && t.classList.contains("tpgroup") && !S.beast.tagQ) { if (t.open) S.beast.openGroups.add(t.dataset.root); else S.beast.openGroups.delete(t.dataset.root); }
 }, true);
 document.addEventListener("pointerdown", ev => {
   const pop = document.getElementById("beasttags");
   if (pop && pop.open && !ev.target.closest("#beasttags")) { pop.open = false; S.beast.tagsOpen = false; }
+  const more = document.getElementById("tlmore"); if (more && more.open && !ev.target.closest("#tlmore")) { more.open = false; S.beast.moreOpen = false; }
 });
 document.addEventListener("keydown", ev => {
   if (ev.key === "Escape") { const pop = document.getElementById("beasttags"); if (pop && pop.open) { pop.open = false; S.beast.tagsOpen = false; pop.querySelector("summary").focus(); return; } }
@@ -2688,7 +2646,9 @@ document.addEventListener("submit", async ev => {
   }
   else if (kind === "tag") {
     const slug = f.dataset.slug;
-    const doc = { name: $("#tg-name").value.trim() || tagName(slug), parent: $("#tg-parent").value || null, description: $("#tg-desc").value };
+    const prevT = S.tags.get(slug) || {}, col = $("#tg-color").value;
+    const doc = Object.assign({}, prevT, { name: $("#tg-name").value.trim() || tagName(slug), parent: $("#tg-parent").value || null, description: $("#tg-desc").value, book: $("#tg-book").checked });
+    if (col && (prevT.color || col !== benchColor(slug))) doc.color = col;
     if (await safeWrite(() => S.db.doc("tags/" + slug).set(doc), "Tag saved")) closeModal();
   } else if (kind === "newtag") {
     const name = $("#nt-name").value.trim(), slug = slugify(name);
