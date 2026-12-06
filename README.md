@@ -22,8 +22,8 @@ their phones or laptops through a web browser, with nothing to install.
 4. Right-click it in the taskbar while it's open and choose **Pin to taskbar**.
 
 It opens in its own window, with no black window, and stops by itself a couple of minutes after every codex window
-has been closed. Open it again while it runs and you just get another window. It updates itself: it downloads a
-newer version in the background and uses it the next time you open it. `codex.log` says what it's doing.
+has been closed. Open it again while it runs and you just get another window. It keeps itself up to date: when you
+open it and a newer version is out, it asks first (Update or Cancel), shows the download, and restarts into the new one. `codex.log` says what it's doing.
 Put an empty file called `no-auto-update.txt` next to it to stop that.
 
 If you used the folder version before, the exe takes over the same `library.json`, pictures, backups and passwords.
