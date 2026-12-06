@@ -565,6 +565,43 @@ body.casemode main { max-width: none; padding: 0; }
 @media (max-width: 900px) { .bookcase { width: 100%; } }
 @media (max-width: 640px) { .casewall { padding: 30px 8px 0; } .bookcase { padding: 22px 10px 28px; } .cshelves { padding: 0 12px; margin: 0 -10px; } }
 
+/* ===== Reading a book ===== */
+.rdspread { --text: #2a2016; --muted: #6e5f49; --line: #ccb68b; --panel: #eadbbb; --panel-2: #e2d0ab; --brass: #7a4f15; --bg: #efe3c6; color: var(--text); }
+.rdpage { padding: 0; overflow: hidden; }
+.rdview { position: absolute; z-index: 1; overflow: hidden; }
+.rdflow { max-width: none !important; margin: 0; font-size: 1.02rem; line-height: 1.55; orphans: 2; widows: 2; will-change: transform; transition: none; }
+.rdflow a { color: #7a2e14; }
+.rdflow h1, .rdflow h2, .rdflow h3, .rdflow h4 { break-after: avoid; break-inside: avoid; color: #5d1a0e; font-family: var(--display); }
+.rdflow > h2:first-child { font-size: 1.9rem; margin-top: 0; text-align: center; font-variant: small-caps; border-bottom: 1px solid rgba(120,80,30,.35); padding-bottom: 8px; }
+.rdflow img { max-width: 100%; max-height: 52vh; }
+.rdflow .statblock, .rdflow figure, .rdflow .card, .rdflow .aoefig, .rdflow blockquote { break-inside: avoid; }
+.rdflow .statblock { background: transparent; box-shadow: none; border-top: 0; padding: 0; }
+.rdflow table { font-size: .9rem; }
+.rdflow .cards { display: block; } .rdflow .cards > * { break-inside: avoid; margin-bottom: 10px; }
+.rdfront { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-columns: 1fr 1fr; }
+.rdfront[hidden], .rdview[hidden] { display: none; }
+.rdfront .tpage { overflow: auto; }
+.rdtitlepage { display: flex; align-items: center; justify-content: center; text-align: center; }
+.rdtp { max-width: 80%; } .rdtp h1 { font-family: var(--display); font-size: clamp(1.8rem, 3vw, 2.8rem); line-height: 1.15; color: #5d1a0e; font-variant: small-caps; margin: 6px 0 12px; }
+.rdorn { font-size: 2.2rem; color: #8a5a1c; display: block; } .rdsub { color: #6e5f49; margin: 2px 0; font-style: italic; }
+.rdacts { display: flex; gap: 8px; justify-content: center; margin-top: 16px; flex-wrap: wrap; } .rdcredit { margin-top: 18px; font-size: .8rem; color: #6e5f49; }
+.rdcontents h2 { font-family: var(--display); font-variant: small-caps; color: #5d1a0e; text-align: center; margin: 4px 0 16px; border-bottom: 1px solid rgba(120,80,30,.35); padding-bottom: 8px; }
+.rdcontents ol { list-style: none; padding: 0; margin: 0; counter-reset: ch; }
+.rdcontents li { counter-increment: ch; display: flex; align-items: baseline; gap: 8px; margin: 6px 0; }
+.rdcontents li::before { content: counter(ch, upper-roman) "."; color: #8a5a1c; font-family: var(--display); min-width: 2.4em; text-align: right; }
+.rdcontents li button { flex: 1; text-align: left; background: none; border: 0; padding: 2px 0; cursor: pointer; font: 600 1.08rem var(--body); color: #2a2016; border-bottom: 1px dotted rgba(90,60,20,.35); }
+.rdcontents li button:hover { color: #7a2e14; }
+.rdnum { position: absolute; bottom: 14px; z-index: 3; font: italic .85rem var(--body); color: #7a6a52; max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.rdnum.l { left: 36px; } .rdnum.r { right: 36px; }
+.rdturn { position: absolute; bottom: 0; z-index: 4; width: 46px; height: 46px; border: 0; cursor: pointer; font: 700 1.2rem var(--body); color: #5a4a30; opacity: .75; transition: opacity .15s, transform .15s; }
+.rdturn.prev { left: 0; background: linear-gradient(45deg, #cdb487 0 50%, transparent 50%); padding: 14px 20px 0 0; border-radius: 0 0 0 4px; }
+.rdturn.next { right: 0; background: linear-gradient(-45deg, #cdb487 0 50%, transparent 50%); padding: 14px 0 0 20px; border-radius: 0 0 4px 0; }
+.rdturn:hover { opacity: 1; transform: scale(1.12); } .rdturn:disabled { display: none; }
+.bench.narrow .rdpage.tr { display: none; } .bench.narrow .rdpage.tl { border-radius: 4px; }
+.bench.narrow .rdfront { grid-template-columns: 1fr; } .bench.narrow .rdfront > :nth-child(2) { display: none; } .bench.narrow .rdfront.p-r > :nth-child(1) { display: none; } .bench.narrow .rdfront.p-r > :nth-child(2) { display: block; }
+.bench.narrow .rdnum.l { left: 22px; } .bench.narrow .rdnum.r { right: 22px; }
+.rdlist .scraps .scrap .scn { font-size: .95rem; }
+
 /* ===== Bestiary workbench: a wooden table of leather books ===== */
 body.benchmode main { max-width: none; padding: 0; }
 .bench { display: flex; flex-direction: column; min-height: calc(100dvh - var(--toph, 60px)); }

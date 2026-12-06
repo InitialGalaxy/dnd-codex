@@ -606,7 +606,7 @@ function render() {
   benchBefore();
   main.innerHTML = banner + dupBanner(r.v) + html;
   if (focusId && focusId !== "q") { const el = document.getElementById(focusId); if (el && el.matches("input[type=search],input[type=text]")) { el.focus(); try { el.setSelectionRange(selStart, selStart); } catch (e) {} } }
-  benchAfter(); caseAfter();
+  benchAfter(); caseAfter(); if (r.v === "book") rdMount(r.id);
   if (r.v === "backup" && document.getElementById("updbox")) updRefresh();
   if (r.v === "bookedit") beMount();
   if (r.v === "vttc") vMount(); else VTT.mountedKey = "";
@@ -1449,27 +1449,7 @@ function viewItems() {
 // ----- Books -----
 // (viewBooks, the bookcase, is in bookcase.js.)
 const BOOK_HTML = {};
-function viewBook(id) {
-  const b = S.books.get(id) || srdBook(id);
-  if (!b) return S.loaded.books ? `<div class="empty">That book no longer exists. <a href="#books">Back to the shelf</a></div>` : loadingOr(false);
-  let toc = [], html;
-  if (b.base && BOOK_HTML[id]) ({ toc, html } = BOOK_HTML[id]);
-  else { html = md(b.body, { base: 1, toc, linkEntries: !b.base }); if (b.base) BOOK_HTML[id] = { toc, html }; }
-  const inBody = new Set(embedIds(b.body));
-  const related = [...S.entries.entries()].filter(([eid, e]) => e.source === id && !inBody.has(eid)).sort((x, y) => byName(x[1].title, y[1].title));
-  return `<div class="bookview">
-    <aside class="toc"><a href="#books">← All books</a>
-      ${toc.length ? `<h3>Contents</h3><ol>${toc.map(t => `<li class="l${t.level}"><button data-act="toc" data-v="${t.id}">${esc(t.text)}</button></li>`).join("")}</ol>` : ""}
-    </aside>
-    <article class="book">
-      <header class="ehead">${b.base ? `<span class="srcpill">Source · SRD 5.1</span>` : `<span class="pill">${esc(b.status || "Planned")}</span>`}<h1>${esc(b.title)}</h1>
-        <div class="acts">${b.base ? "" : `<a class="btn" href="#bookedit-${esc(id)}">Edit book</a>${hideBtn(!!b.hidden, "togglebookhide", id)}`}<span class="muted small">${fmt(b.words || 0)} words</span></div></header>
-      ${b.base ? SRD_CREDIT : ""}
-      <div class="prose bookprose">${html || `<p class="muted">Nothing written yet.</p>`}</div>
-      ${related.length ? `<h2 class="sect">Entries from this book <span class="muted small">${related.length}</span></h2><div class="cards">${related.map(([eid, e]) => entryCard(eid, e)).join("")}</div>` : ""}
-    </article>
-  </div>`;
-}
+// (viewBook, the book reader, is in reader.js.)
 
 // ----- Images -----
 const assetPath = res => (LOCAL ? res.url : "/_blob/" + res.id);
@@ -2309,6 +2289,7 @@ document.addEventListener("click", async ev => {
   if (READONLY && ["new", "edit", "del", "edittag", "deltag", "newbook", "editbook", "delbook", "newtown", "portrait", "imgup", "edupload", "mergedupes", "export", "exportro", "dllibrary", "copybackup", "restore", "crank", "togglehide", "togglebookhide", "togglecharhide"].includes(a)) return;
   if (/^vtt/.test(a)) { await vttAction(a, el, ev); return; }
   if (/^bench/.test(a) && benchAction(a, el)) return;
+  if (/^rd/.test(a) && rdAction(a, el)) return;
   if (/^srd(group|open|copy)$/.test(a)) { if (READONLY && a === "srdcopy") return; await srdAction(a, el); return; }
   if (/^(inv(kind|pick|add|new|slot|close|qty|rm|rows|take1|split|dup|give|giveto)|paygo|payundo)$/.test(a)) { if (READONLY && !PLAYER) return; await invAction(a, el); return; }
   if (/^(enc(new|dup|del|add|party|next|prev|end|roll|to)|cb(pick|rm|hp|cond))$/.test(a)) { encAction(a, el); return; }
