@@ -200,7 +200,8 @@ function wsAfter() {
     if (cover) { cover.style.display = "flex"; const an = cover.animate([{ transform: "perspective(2200px) rotateY(0deg)" }, { transform: "perspective(2200px) rotateY(-178deg)" }], { duration: 650, delay: 380, easing: "cubic-bezier(.45,.05,.3,1)", fill: "both" }); an.onfinish = () => { cover.style.display = ""; }; }
     tome.querySelectorAll(".tpage").forEach(p => p.animate([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: 900, easing: "ease-out" }));
   }
-  I.anim = null;
+  else if (tome && I.turn && !still && tome.animate) benchTurn(I.turn, { page: I.side === "r" ? "r" : "l", dur: 450 });
+  I.anim = null; I.turn = 0;
 }
 window.addEventListener("resize", () => { if (route().v === "items") wsFit(); });
 
@@ -209,7 +210,7 @@ function wsAction(a, el) {
   const I = S.items;
   if (a === "wsopen") { const r = el.getBoundingClientRect(), v = el.dataset.v; I.anim = v === "materials" || v === "vehicles" ? null : { x: r.left, y: r.top, w: r.width, h: r.height }; I.open = v; I.side = "l"; I.qL = I.qR = ""; window.scrollTo(0, 0); render(); }
   else if (a === "wsclose") { I.open = null; render(); }
-  else if (a === "wsflip") { I.side = I.side === "r" ? "l" : "r"; render(); }
+  else if (a === "wsflip") { I.side = I.side === "r" ? "l" : "r"; I.turn = I.side === "r" ? 1 : -1; render(); }
   else if (a === "wsclear") { I.q = ""; I.magic = ""; I.rarity = ""; I.holder = ""; render(); }
   else return false;
   return true;
@@ -224,5 +225,5 @@ document.addEventListener("keydown", ev => { if (ev.key === "Escape" && route().
 (() => { let x0 = null, y0 = 0;
   document.addEventListener("touchstart", ev => { const p = ev.target.closest && ev.target.closest(".wscat-open.narrow .tspread"); x0 = p ? ev.touches[0].clientX : null; y0 = p ? ev.touches[0].clientY : 0; }, { passive: true });
   document.addEventListener("touchend", ev => { if (x0 == null) return; const t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const want = dx < 0 ? "r" : "l"; if ((S.items.side === "r" ? "r" : "l") !== want) { S.items.side = want; render(); } } }, { passive: true });
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const want = dx < 0 ? "r" : "l"; if ((S.items.side === "r" ? "r" : "l") !== want) { S.items.side = want; S.items.turn = want === "r" ? 1 : -1; render(); } } }, { passive: true });
 })();

@@ -21107,16 +21107,17 @@ let BENCH_OLD = null;
 // Turn a page: the old page lifts at its edge and swings over the spine, its back carrying the new facing page.
 // Forward (a creature further down the list, or on to the stat block) turns a right-hand page leftwards; back turns a
 // left-hand page rightwards. On a phone (one page) the old page swings away to the left, or the new one swings in.
-function benchTurn(dir) {
+function benchTurn(dir, opts) {
+  opts = opts || {};
   const sp = document.querySelector(".tspread"), O = BENCH_OLD; if (!sp || !O) return;
-  const narrow = sp.closest(".bench.narrow"), D = 720, ease = "cubic-bezier(.4,.1,.25,1)";
+  const narrow = sp.closest(".bench.narrow"), D = opts.dur || 720, ease = "cubic-bezier(.4,.1,.25,1)";
   const face = (cls, html, scroll, back) => { const f = document.createElement("div"); f.className = "tpage leafface " + cls + (back ? " back" : ""); f.innerHTML = html || ""; requestAnimationFrame(() => { f.scrollTop = scroll || 0; }); return f; };
   const layer = (side, html, scroll) => { const u = document.createElement("div"); u.className = "leafunder " + side; u.appendChild(face(side === "full" ? "tl" : side === "left" ? "tl" : "tr", html, scroll)); sp.appendChild(u); return u; };
   const leafOf = (side, origin) => { const lf = document.createElement("div"); lf.className = "leaf " + side; lf.style.transformOrigin = origin; sp.appendChild(lf); return lf; };
   let under, leaf, frames;
   if (narrow) {
     const oldHtml = O.page === "r" ? O.r : O.l, oldScroll = O.page === "r" ? O.rs : O.ls;
-    const cur = document.getElementById(S.beast.page === "r" ? "tpr" : "tpl");
+    const cur = document.getElementById((opts.page || S.beast.page) === "r" ? "tpr" : "tpl");
     if (dir > 0) { under = null; leaf = leafOf("full", "left center"); leaf.appendChild(face("tl", oldHtml, oldScroll)); leaf.appendChild(face("tr", "", 0, true));
       frames = [{ transform: "perspective(1800px) rotateY(0deg)" }, { transform: "perspective(1800px) rotateY(-180deg)" }]; }
     else { under = layer("full", oldHtml, oldScroll); leaf = leafOf("full", "left center"); leaf.appendChild(face("tl", cur ? cur.innerHTML : "", 0)); leaf.appendChild(face("tr", "", 0, true));
@@ -21379,7 +21380,8 @@ function wsAfter() {
     if (cover) { cover.style.display = "flex"; const an = cover.animate([{ transform: "perspective(2200px) rotateY(0deg)" }, { transform: "perspective(2200px) rotateY(-178deg)" }], { duration: 650, delay: 380, easing: "cubic-bezier(.45,.05,.3,1)", fill: "both" }); an.onfinish = () => { cover.style.display = ""; }; }
     tome.querySelectorAll(".tpage").forEach(p => p.animate([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: 900, easing: "ease-out" }));
   }
-  I.anim = null;
+  else if (tome && I.turn && !still && tome.animate) benchTurn(I.turn, { page: I.side === "r" ? "r" : "l", dur: 450 });
+  I.anim = null; I.turn = 0;
 }
 window.addEventListener("resize", () => { if (route().v === "items") wsFit(); });
 
@@ -21388,7 +21390,7 @@ function wsAction(a, el) {
   const I = S.items;
   if (a === "wsopen") { const r = el.getBoundingClientRect(), v = el.dataset.v; I.anim = v === "materials" || v === "vehicles" ? null : { x: r.left, y: r.top, w: r.width, h: r.height }; I.open = v; I.side = "l"; I.qL = I.qR = ""; window.scrollTo(0, 0); render(); }
   else if (a === "wsclose") { I.open = null; render(); }
-  else if (a === "wsflip") { I.side = I.side === "r" ? "l" : "r"; render(); }
+  else if (a === "wsflip") { I.side = I.side === "r" ? "l" : "r"; I.turn = I.side === "r" ? 1 : -1; render(); }
   else if (a === "wsclear") { I.q = ""; I.magic = ""; I.rarity = ""; I.holder = ""; render(); }
   else return false;
   return true;
@@ -21403,7 +21405,7 @@ document.addEventListener("keydown", ev => { if (ev.key === "Escape" && route().
 (() => { let x0 = null, y0 = 0;
   document.addEventListener("touchstart", ev => { const p = ev.target.closest && ev.target.closest(".wscat-open.narrow .tspread"); x0 = p ? ev.touches[0].clientX : null; y0 = p ? ev.touches[0].clientY : 0; }, { passive: true });
   document.addEventListener("touchend", ev => { if (x0 == null) return; const t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const want = dx < 0 ? "r" : "l"; if ((S.items.side === "r" ? "r" : "l") !== want) { S.items.side = want; render(); } } }, { passive: true });
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const want = dx < 0 ? "r" : "l"; if ((S.items.side === "r" ? "r" : "l") !== want) { S.items.side = want; S.items.turn = want === "r" ? 1 : -1; render(); } } }, { passive: true });
 })();
 
 // ===== Supplement books as a bookcase =====

@@ -149,16 +149,17 @@ let BENCH_OLD = null;
 // Turn a page: the old page lifts at its edge and swings over the spine, its back carrying the new facing page.
 // Forward (a creature further down the list, or on to the stat block) turns a right-hand page leftwards; back turns a
 // left-hand page rightwards. On a phone (one page) the old page swings away to the left, or the new one swings in.
-function benchTurn(dir) {
+function benchTurn(dir, opts) {
+  opts = opts || {};
   const sp = document.querySelector(".tspread"), O = BENCH_OLD; if (!sp || !O) return;
-  const narrow = sp.closest(".bench.narrow"), D = 720, ease = "cubic-bezier(.4,.1,.25,1)";
+  const narrow = sp.closest(".bench.narrow"), D = opts.dur || 720, ease = "cubic-bezier(.4,.1,.25,1)";
   const face = (cls, html, scroll, back) => { const f = document.createElement("div"); f.className = "tpage leafface " + cls + (back ? " back" : ""); f.innerHTML = html || ""; requestAnimationFrame(() => { f.scrollTop = scroll || 0; }); return f; };
   const layer = (side, html, scroll) => { const u = document.createElement("div"); u.className = "leafunder " + side; u.appendChild(face(side === "full" ? "tl" : side === "left" ? "tl" : "tr", html, scroll)); sp.appendChild(u); return u; };
   const leafOf = (side, origin) => { const lf = document.createElement("div"); lf.className = "leaf " + side; lf.style.transformOrigin = origin; sp.appendChild(lf); return lf; };
   let under, leaf, frames;
   if (narrow) {
     const oldHtml = O.page === "r" ? O.r : O.l, oldScroll = O.page === "r" ? O.rs : O.ls;
-    const cur = document.getElementById(S.beast.page === "r" ? "tpr" : "tpl");
+    const cur = document.getElementById((opts.page || S.beast.page) === "r" ? "tpr" : "tpl");
     if (dir > 0) { under = null; leaf = leafOf("full", "left center"); leaf.appendChild(face("tl", oldHtml, oldScroll)); leaf.appendChild(face("tr", "", 0, true));
       frames = [{ transform: "perspective(1800px) rotateY(0deg)" }, { transform: "perspective(1800px) rotateY(-180deg)" }]; }
     else { under = layer("full", oldHtml, oldScroll); leaf = leafOf("full", "left center"); leaf.appendChild(face("tl", cur ? cur.innerHTML : "", 0)); leaf.appendChild(face("tr", "", 0, true));
