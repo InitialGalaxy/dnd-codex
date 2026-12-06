@@ -39,6 +39,20 @@ jobs:
           npx --yes postject "DnD Codex.exe" NODE_SEA_BLOB sea-prep.blob --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2 --overwrite
           node gui.js "DnD Codex.exe"
           Copy-Item "DnD Codex.exe" ../DnD-Codex.exe
+      - name: Try it (it must start and serve the codex)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory try | Out-Null; Copy-Item DnD-Codex.exe try/
+          $env:CODEX_NO_AUTOUPDATE = "1"; $env:FUNNEL = "off"; $env:PORT = "3456"
+          $p = Start-Process -FilePath "try/DnD-Codex.exe" -WorkingDirectory try -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 60 -and -not $ok; $i++) { Start-Sleep 1; if (Test-Path try/codex-port.txt) { try { $r = Invoke-WebRequest "http://127.0.0.1:3456/" -UseBasicParsing; $ok = $r.Content -like "*DnD Codex*" } catch {} } }
+          Get-Content try/codex.log
+          if (-not $ok) { throw "DnD Codex.exe didn't start" }
+          $d = Invoke-WebRequest "http://127.0.0.1:3456/dict-en.txt" -UseBasicParsing; if ($d.Content.Length -lt 100000) { throw "the word list is missing" }
+          Write-Output "Started and served the codex."
+          Stop-Process -Name DnD-Codex -Force -ErrorAction SilentlyContinue
       - name: Put it on the Releases page
         shell: pwsh
         env:
