@@ -715,7 +715,12 @@ async function handle(req, res) {
       return send(res, 200, { id: u.slice(7), url: u, sizeBytes: buf.length, contentType: type });
     }
     // Plain files from the folder: pictures and the spelling dictionary. Nothing outside the folder.
-    if (req.method === "GET" && (/^\/images\/(maps\/)?[^/\\]+$/.test(p) || p === "/dict-en.txt" || p === "/favicon.ico")) {
+    // The codex's icon (for its window and taskbar button), from inside DnD Codex.exe or the folder.
+    const ICONS = { "/favicon.ico": "DnD Codex.ico", "/icon-192.png": "icon-192.png", "/icon-512.png": "icon-512.png", "/manifest.webmanifest": "manifest.webmanifest" };
+    if (req.method === "GET" && ICONS[p]) { const n = ICONS[p], f = path.join(DIR, n), buf = (global.CODEX_ASSET && global.CODEX_ASSET(n)) || (fs.existsSync(f) ? fs.readFileSync(f) : null);
+      if (!buf) return send(res, 404, "Not found", "text/plain");
+      res.writeHead(200, { "Content-Type": { ".ico": "image/x-icon", ".png": "image/png", ".webmanifest": "application/manifest+json" }[path.extname(n)], "Cache-Control": "public, max-age=86400" }); return res.end(buf); }
+    if (req.method === "GET" && (/^\/images\/(maps\/)?[^/\\]+$/.test(p) || p === "/dict-en.txt")) {
       const file = path.join(DIR, p), packed = p === "/dict-en.txt" && global.CODEX_ASSET && global.CODEX_ASSET("dict-en.txt");
       if (packed) { res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=86400" }); return res.end(packed); }
       if (!file.startsWith(DIR) || !fs.existsSync(file)) return send(res, 404, "Not found", "text/plain");

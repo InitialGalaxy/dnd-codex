@@ -8,7 +8,7 @@ const https = require("https"), fs = require("fs"), path = require("path"), cryp
 const REPO = "InitialGalaxy/dnd-codex", BRANCH = "main", DIR = __dirname;
 // The files it keeps up to date. (The .bat files aren't: Windows reads a running .bat as it goes, so changing one
 // mid-run breaks it. "Update Codex.bat" still updates those.)
-const FILES = ["DnD Codex.html", "server.js", "codex-update.js", "dict-en.txt", "README.md", "DnD Codex.ico"];
+const FILES = ["DnD Codex.html", "server.js", "codex-update.js", "dict-en.txt", "README.md", "DnD Codex.ico", "icon-192.png", "icon-512.png", "manifest.webmanifest"];
 
 function get(url, timeout) {
   return new Promise((resolve, reject) => {

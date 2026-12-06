@@ -7,7 +7,7 @@ html = open(src, encoding="utf-8").read()
 flag = '<script id="codex-local">window.__CODEX_GH = true;</script>'
 html, n = re.subn(r'<script id="codex-local">[^<]*</script>', flag, html)
 assert n == 1, "couldn't find the mode flag"
-head = ('<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#12151b">'
+head = ('<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icon-192.png"><meta name="theme-color" content="#12151b">'
         '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
         '<meta name="apple-mobile-web-app-title" content="Codex"><link rel="apple-touch-icon" href="icon-192.png">')
 html = html.replace(flag, flag + head, 1)

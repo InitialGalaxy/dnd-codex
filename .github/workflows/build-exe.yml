@@ -26,7 +26,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $v = "${{ github.run_number }}"
           Set-Content -NoNewline -Path exe/version.txt -Value $v
-          Copy-Item server.js, "DnD Codex.html", dict-en.txt -Destination exe/
+          Copy-Item server.js, "DnD Codex.html", dict-en.txt, "DnD Codex.ico", icon-192.png, icon-512.png, manifest.webmanifest -Destination exe/
           Set-Location exe
           node --experimental-sea-config sea-config.json
           Copy-Item (Get-Command node).Source "DnD Codex.exe"
@@ -51,6 +51,7 @@ jobs:
           Get-Content try/codex.log
           if (-not $ok) { throw "DnD Codex.exe didn't start" }
           $d = Invoke-WebRequest "http://127.0.0.1:3456/dict-en.txt" -UseBasicParsing; if ($d.Content.Length -lt 100000) { throw "the word list is missing" }
+          $i = Invoke-WebRequest "http://127.0.0.1:3456/icon-192.png" -UseBasicParsing; if ($i.RawContentLength -lt 1000) { throw "the icon is missing" }
           Write-Output "Started and served the codex."
           Stop-Process -Name DnD-Codex -Force -ErrorAction SilentlyContinue
       - name: Put it on the Releases page

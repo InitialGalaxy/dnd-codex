@@ -19,3 +19,6 @@ exe/sea-prep.blob
 exe/server.js
 exe/DnD Codex.html
 exe/dict-en.txt
+exe/DnD Codex.ico
+exe/icon-*.png
+exe/manifest.webmanifest

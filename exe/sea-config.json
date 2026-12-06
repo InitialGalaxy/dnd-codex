@@ -3,5 +3,14 @@
   "output": "sea-prep.blob",
   "disableExperimentalSEAWarning": true,
   "useCodeCache": false,
-  "assets": { "server.js": "server.js", "DnD Codex.html": "DnD Codex.html", "dict-en.txt": "dict-en.txt", "version.txt": "version.txt" }
+  "assets": {
+    "server.js": "server.js",
+    "DnD Codex.html": "DnD Codex.html",
+    "dict-en.txt": "dict-en.txt",
+    "version.txt": "version.txt",
+    "DnD Codex.ico": "DnD Codex.ico",
+    "icon-192.png": "icon-192.png",
+    "icon-512.png": "icon-512.png",
+    "manifest.webmanifest": "manifest.webmanifest"
+  }
 }
