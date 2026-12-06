@@ -85,10 +85,13 @@ function viewBestiary() {
   benchMigrate();
   const D = benchData(), B = S.beast;
   if (B.tome) { const t = B.tome === "__found" ? D.found : D.tomes.find(x => x.key === B.tome); if (t) return benchTomeHtml(D, t); B.tome = null; }
-  const shelf = (D.filtering ? [D.found] : []).concat(D.tomes);
+  // While filtering, the search results book lies big in the middle, with the others pushed to either side.
+  const half = Math.ceil(D.tomes.length / 2), books = D.filtering
+    ? `<div class="tbooks withfound"><div class="tbside l">${D.tomes.slice(0, half).map((t, i) => benchBookHtml(t, i + 1)).join("")}</div><div class="tbmid">${benchBookHtml(D.found, 0)}</div><div class="tbside r">${D.tomes.slice(half).map((t, i) => benchBookHtml(t, i + half + 1)).join("")}</div></div>`
+    : `<div class="tbooks">${D.tomes.map(benchBookHtml).join("")}</div>`;
   return `<section class="bench">
     ${benchTools(D, false)}
-    <div class="benchtop">${D.allC.length ? `<div class="tbooks">${shelf.map(benchBookHtml).join("")}</div>
+    <div class="benchtop">${D.allC.length ? `${books}
       ${!READONLY && !benchCats().length ? `<p class="benchnote">Tick <b>Creature category</b> on a tag (in its editor) to give it a book.</p>` : ""}` : `<div class="benchnote">No creatures yet.</div>`}</div>
   </section>`;
 }

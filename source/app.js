@@ -606,7 +606,7 @@ function render() {
   benchBefore();
   main.innerHTML = banner + dupBanner(r.v) + html;
   if (focusId && focusId !== "q") { const el = document.getElementById(focusId); if (el && el.matches("input[type=search],input[type=text]")) { el.focus(); try { el.setSelectionRange(selStart, selStart); } catch (e) {} } }
-  benchAfter();
+  benchAfter(); caseAfter();
   if (r.v === "backup" && document.getElementById("updbox")) updRefresh();
   if (r.v === "bookedit") beMount();
   if (r.v === "vttc") vMount(); else VTT.mountedKey = "";
@@ -1447,20 +1447,7 @@ function viewItems() {
 }
 
 // ----- Books -----
-function viewBooks() {
-  if (!S.loaded.books && !S.offline) return loadingOr(false);
-  const all = [...S.books.entries()].sort((a, b) => (a[1].order || 0) - (b[1].order || 0) || byName(a[1].title, b[1].title));
-  const groups = BOOK_STATUS.map(st => ({ st, items: all.filter(([, b]) => (b.status || "Planned") === st) })).filter(g => g.items.length);
-  const firstPara = b => excerpt(String(b.body || "").split(/\n\n/).find(p => p.trim() && !p.startsWith("#") && !p.startsWith("|") && !p.startsWith("[")) || "", 170);
-  return `<section>
-    <div class="libhead"><h1>Supplement books</h1><p class="muted">${all.length} books · ${fmt(all.reduce((n, [, b]) => n + (b.words || 0), 0))} words</p>
-      <div><button class="btn ghost" data-act="newbook">+ New book</button></div></div>
-    ${groups.length ? groups.map(g => `<h2 class="sect">${g.st} <span class="muted small">${g.items.length}</span></h2>
-      <div class="shelf">${g.items.map(([id, b]) => `<a class="bookcard st-${slugify(b.status)}" href="#book-${esc(id)}"><span class="spine"></span><div><h3>${esc(b.title)}${b.hidden && !READONLY ? ` <span class="dmonly">DM only</span>` : ""}</h3><p>${esc(firstPara(b)) || `<span class="stub">Nothing written yet</span>`}</p><span class="muted small">${fmt(b.words || 0)} words</span></div></a>`).join("")}</div>`).join("")
-      : `<div class="empty">No books yet.</div>`}
-    ${sourceShelfHtml()}
-  </section>`;
-}
+// (viewBooks, the bookcase, is in bookcase.js.)
 const BOOK_HTML = {};
 function viewBook(id) {
   const b = S.books.get(id) || srdBook(id);
