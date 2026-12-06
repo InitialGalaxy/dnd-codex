@@ -1,6 +1,6 @@
 // DnD Codex.exe: the whole codex in one program (Node.js is built in, nothing to install).
 // Double-click it: it starts the codex in the background (no black window) and opens it in its own window. Open it again
-// while it runs and you just get another window. It stops by itself a couple of minutes after every codex window closes.
+// while it runs and you just get another window. It stops by itself a few seconds after every codex window closes.
 // Everything it keeps (library.json, images, backups, passwords, codex.log) sits in the folder next to it.
 // "DnD Codex.exe home" starts it for home Wi-Fi only (no internet door).
 // Updates: each time it opens it asks GitHub's Releases page for a newer version. If there is one, its window first

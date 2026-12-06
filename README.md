@@ -21,7 +21,7 @@ their phones or laptops through a web browser, with nothing to install.
    **Allow**, or phones won't be able to connect.
 4. Right-click it in the taskbar while it's open and choose **Pin to taskbar**.
 
-It opens in its own window, with no black window, and stops by itself a couple of minutes after every codex window
+It opens in its own window, with no black window, and stops by itself a few seconds after every codex window
 has been closed. Open it again while it runs and you just get another window. It keeps itself up to date: when you
 open it and a newer version is out, it asks first (Update or Cancel), shows the download, and restarts into the new one. `codex.log` says what it's doing.
 Put an empty file called `no-auto-update.txt` next to it to stop that.
@@ -36,7 +36,7 @@ Once it works, you can delete the old program files (`server.js`, `DnD Codex.htm
 2. Download this repository (Code → Download ZIP) and unzip it into a folder.
 3. Double-click **Make taskbar shortcut** once, then pin the DnD Codex shortcut it makes
    (right-click the desktop shortcut → Show more options → Pin to taskbar).
-4. Click it to start. The codex opens in its own window. It stops by itself a couple of minutes after every
+4. Click it to start. The codex opens in its own window. It stops by itself a few seconds after every
    codex window (yours and the players') has been closed. If something goes wrong, `codex.log` says why.
 
 The first time, Windows may ask whether Node.js can use the network. Tick **Private networks** and click

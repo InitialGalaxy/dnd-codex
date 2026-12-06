@@ -816,7 +816,7 @@ server.listen(PORT, "0.0.0.0", () => {
   console.log("  On this computer:   http://localhost:" + PORT + "/");
   const lan = addresses(PORT);
   if (lan.length) { console.log("  On your phone or other devices on the same Wi-Fi:"); lan.forEach(u => console.log("                      " + u)); }
-  console.log(process.env.CODEX_AUTOSTOP ? "\n  It stops by itself a couple of minutes after every codex window is closed.\n" : "\n  Keep this window open while you use the codex. Close it (or press Ctrl+C) to stop.\n");
+  console.log(process.env.CODEX_AUTOSTOP ? "\n  It stops by itself a few seconds after every codex window is closed.\n" : "\n  Keep this window open while you use the codex. Close it (or press Ctrl+C) to stop.\n");
   if (!process.env.NO_BROWSER) exec((process.platform === "win32" ? 'start "" ' : process.platform === "darwin" ? "open " : "xdg-open ") + "http://localhost:" + PORT + "/", () => {});
   publicServer.listen(PUBLIC_PORT, "127.0.0.1", () => { startFunnel(); });
   if (ghConf()) ghSync("on start").then(r => console.log(r.ok ? "  GitHub: " + r.note : "  GitHub sync didn't work: " + r.error));
@@ -838,11 +838,13 @@ setTimeout(updateCheck, 20000).unref(); setInterval(updateCheck, 4 * 3600 * 1000
 // Started from the taskbar launcher (no console window): stop by ourselves once every codex window,
 // ours and the players', has been closed for a couple of minutes.
 if (process.env.CODEX_AUTOSTOP) {
-  let idleSince = Date.now();
+  // A few seconds' grace, so reloading a window (or a phone briefly dropping off Wi-Fi) doesn't stop it. At start it
+  // waits longer, for the first window to open.
+  let idleSince = Date.now(), seen = false;
   setInterval(() => {
-    if (clients.size) { idleSince = Date.now(); return; }
-    if (Date.now() - idleSince > 2.5 * 60 * 1000) { console.log("  Every window is closed, so the codex is stopping."); shutdown(); }
-  }, 20 * 1000).unref();
+    if (clients.size) { idleSince = Date.now(); seen = true; return; }
+    if (Date.now() - idleSince > (seen ? 10 : 90) * 1000) { console.log("  Every window is closed, so the codex is stopping."); shutdown(); }
+  }, 2000).unref();
 }
 function shutdown() {
   clearTimeout(saveTimer); try { save(); } catch (e) {} stopFunnel();
