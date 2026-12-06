@@ -607,6 +607,7 @@ function render() {
   main.innerHTML = banner + dupBanner(r.v) + html;
   if (focusId && focusId !== "q") { const el = document.getElementById(focusId); if (el && el.matches("input[type=search],input[type=text]")) { el.focus(); try { el.setSelectionRange(selStart, selStart); } catch (e) {} } }
   benchAfter();
+  if (r.v === "backup" && document.getElementById("updbox")) updRefresh();
   if (r.v === "bookedit") beMount();
   if (r.v === "vttc") vMount(); else VTT.mountedKey = "";
   const wm = $("#worldmap"); if (wm) drawLand();
@@ -1382,6 +1383,7 @@ function viewBackup() {
       <button class="btn ghost" data-act="copybackup">Copy to clipboard</button>
       <span class="muted small">${S.entries.size} entries · ${S.tags.size} tags · ${S.books.size} books${S.meta ? ` · ${fmt(S.towns.length)} settlements` : ""}</span>
     </div>
+    ${SERVER && !READONLY ? `<h2 class="sect">Codex updates</h2><div id="updbox" class="updbox"><p class="muted small">Checking…</p></div>` : ""}
     <h2 class="sect">Load a library file</h2>
     <p class="muted small">Adds or overwrites entries, tags and books with the same id. Nothing else is deleted.</p>
     <div class="row"><label class="btn ghost" for="libfile">Choose library file…</label><input id="libfile" type="file" accept=".json,application/json" data-input="libfile" class="sr"></div>

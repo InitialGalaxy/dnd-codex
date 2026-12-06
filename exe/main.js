@@ -11,7 +11,7 @@ const sea = require("node:sea"), Module = require("module"), path = require("pat
 const EXE = process.execPath, DIR = path.dirname(EXE), F = n => path.join(DIR, n);
 const asset = n => { try { return Buffer.from(sea.getAsset(n)); } catch (e) { return null; } };
 const VERSION = String(asset("version.txt") || "0").trim(), REPO = "InitialGalaxy/dnd-codex";
-const ARGS = process.argv.slice(2).filter(a => a !== EXE), NO_WINDOW = ARGS.includes("--no-window"), KEEP_ARGS = ARGS.filter(a => a !== "--no-window");
+const ARGS = process.argv.slice(2).filter(a => a !== EXE), NO_WINDOW = ARGS.includes("--no-window"), KEEP_ARGS = ARGS.filter(a => a !== "--no-window" && a !== "--updated");
 process.chdir(DIR);
 
 // A message box (there's no console window to print to).
@@ -66,8 +66,39 @@ async function newer(timeout) {
   return num(rel.tag_name) > num(VERSION) && a ? { tag: rel.tag_name, asset: a } : null;
 }
 const skip = () => fs.existsSync(F("no-auto-update.txt")) || /^(1|yes|on|true)$/i.test(String(process.env.CODEX_NO_AUTOUPDATE || ""));
-// For the codex while it runs (every few hours): is there a newer one? It shows the GM a bar saying so.
-const runningCheck = { skip, check: () => newer(10000).then(n => n ? ["DnD Codex.exe"] : []) };
+// Download a newer version next to this one, checking it arrived whole. onProgress(done, total) as it goes.
+async function downloadUpdate(found, onProgress) {
+  const a = found.asset, tmp = UPD + ".download";
+  try {
+    const got = await get(a.browser_download_url, { to: tmp, timeout: 120000, accept: "application/octet-stream", progress: n => onProgress && onProgress(n, a.size) });
+    const want = String(a.digest || "").replace(/^sha256:/, "");
+    if ((want && got.sha256 !== want) || got.size !== a.size) throw new Error("It didn't download cleanly. Check the internet connection and try again.");
+    try { fs.unlinkSync(UPD); } catch (e) {} fs.renameSync(tmp, UPD);
+  } catch (e) { try { fs.unlinkSync(tmp); } catch (e2) {} throw e; }
+}
+// Put the downloaded version in this one's place (Windows lets a running program be renamed) and start it, with no
+// window of its own and told to wait a moment for this one to let go of its port. Throws if it can't.
+function swapIn() {
+  try { try { fs.unlinkSync(OLD); } catch (e) {} fs.renameSync(EXE, OLD); }
+  catch (e) { throw new Error("Couldn't replace DnD Codex.exe (" + e.code + "). Is it in a folder Windows protects?"); }
+  try { fs.renameSync(UPD, EXE); } catch (e) { try { fs.renameSync(OLD, EXE); } catch (e2) {} throw new Error("Couldn't put the new version in place (" + e.code + ")."); }
+  try { fs.writeFileSync(F("codex-updated.txt"), new Date().toISOString()); } catch (e) {}
+  cp.spawn(EXE, [...KEEP_ARGS, "--no-window", "--updated"], { detached: true, stdio: "ignore", cwd: DIR }).on("error", () => {}).unref();
+}
+// For the codex while it runs: the "Codex updates" box on the Library file page (check, update with a progress bar,
+// restart), and a check every few hours that shows the GM a bar when there's a newer version.
+const U = { state: "idle", version: num(VERSION) };
+let latestFound = null;
+const runningCheck = {
+  skip, exe: true, info: () => U,
+  check: () => newer(10000).then(n => { latestFound = n || latestFound; if (n && U.state !== "downloading" && U.state !== "ready") Object.assign(U, { state: "available", latest: num(n.tag) }); else if (!n) Object.assign(U, { state: "uptodate", latest: U.version }); return n ? ["DnD Codex.exe"] : []; }),
+  async checkNow() { Object.assign(U, { state: "checking", error: "" }); try { await this.check(); } catch (e) { Object.assign(U, { state: "failed", error: e.message || String(e) }); } return U; },
+  install() { if (!latestFound || U.state === "downloading") return U; Object.assign(U, { state: "downloading", done: 0, total: latestFound.asset.size, error: "" });
+    downloadUpdate(latestFound, (n, t) => { U.done = n; U.total = t; }).then(() => { U.state = "ready"; }, e => Object.assign(U, { state: "failed", error: e.message || String(e) })); return U; },
+  // (The new version waits a moment before starting, while this one saves, lets go of its port and leaves.)
+  restart(prep) { if (U.state !== "ready") return U; try { swapIn(); } catch (e) { Object.assign(U, { state: "failed", error: e.message || String(e) }); return U; }
+    Object.assign(U, { state: "restarting" }); setTimeout(() => { try { prep(); } catch (e) {} setTimeout(() => process.exit(0), 200); }, 150); return U; }
+};
 
 // ---------- the update window ----------
 const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>DnD Codex</title><link rel="icon" href="icon.png">
@@ -122,26 +153,15 @@ function offerUpdate(found) {
     function startHere() { if (chosen) return; chosen = true; st = { state: "starting" };
       resolveStart(async port => { st = { state: "open", url: codexUrl(port) }; await sleep(4000); srv.close(); }); }
     async function download() {
-      const a = found.asset, tmp = UPD + ".download";
-      st = { state: "downloading", to: num(found.tag), done: 0, total: a.size };
-      try {
-        const got = await get(a.browser_download_url, { to: tmp, timeout: 120000, accept: "application/octet-stream", progress: n => { st.done = n; } });
-        const want = String(a.digest || "").replace(/^sha256:/, "");
-        if ((want && got.sha256 !== want) || got.size !== a.size) throw new Error("It didn't download cleanly. Check the internet connection and try again.");
-        try { fs.unlinkSync(UPD); } catch (e) {} fs.renameSync(tmp, UPD);
-        st = { state: "done", to: num(found.tag) };
-      } catch (e) { try { fs.unlinkSync(tmp); } catch (e2) {} st = { state: "failed", error: e.message || String(e) }; }
+      st = { state: "downloading", to: num(found.tag), done: 0, total: found.asset.size };
+      try { await downloadUpdate(found, n => { st.done = n; }); st = { state: "done", to: num(found.tag) }; }
+      catch (e) { st = { state: "failed", error: e.message || String(e) }; }
     }
-    // Swap the new version in (Windows lets a running program be renamed), start it with no window of its own, and once
-    // it's ready send this window to it. Then step aside.
+    // Swap the new version in and start it with no window of its own; once it's ready, send this window to it.
     async function restart() {
       st = { state: "restarting" };
-      try { try { fs.unlinkSync(OLD); } catch (e) {} fs.renameSync(EXE, OLD); }
-      catch (e) { st = { state: "failed", error: "Couldn't replace DnD Codex.exe (" + e.code + "). Is it in a folder Windows protects?" }; return; }
-      try { fs.renameSync(UPD, EXE); } catch (e) { try { fs.renameSync(OLD, EXE); } catch (e2) {} st = { state: "failed", error: "Couldn't put the new version in place (" + e.code + ")." }; return; }
-      try { fs.writeFileSync(F("codex-updated.txt"), new Date().toISOString()); } catch (e) {}
       try { fs.unlinkSync(F("codex-port.txt")); } catch (e) {}
-      cp.spawn(EXE, [...KEEP_ARGS, "--no-window"], { detached: true, stdio: "ignore", cwd: DIR }).on("error", () => {}).unref();
+      try { swapIn(); } catch (e) { st = { state: "failed", error: e.message }; return; }
       const port = await waitForCodex(60);
       if (!port) { st = { state: "failed", error: "The new version didn't start. codex.log in the codex's folder says why." }; return; }
       st = { state: "open", url: codexUrl(port) }; await sleep(4000); process.exit(0);
@@ -167,10 +187,12 @@ function startCodex() {
 }
 
 (async () => {
+  const UPDATED = ARGS.includes("--updated");
+  if (UPDATED) await sleep(1500); // (the old version is letting go of its port)
   try { fs.unlinkSync(OLD); } catch (e) {} // (left from the last update)
   try { fs.unlinkSync(UPD + ".download"); } catch (e) {}
   // Already running? Just open another window.
-  const was = readPort(); if (await alive(was)) { if (!NO_WINDOW) openWindow(codexUrl(was)); return process.exit(0); }
+  const was = readPort(); if (!UPDATED && await alive(was)) { if (!NO_WINDOW) openWindow(codexUrl(was)); return process.exit(0); }
   // A newer version? Offer it first (a quick look: if GitHub doesn't answer in a few seconds, it just starts).
   let found = null, thenOpen = null;
   if (!NO_WINDOW && !skip()) { try { found = await newer(4000); } catch (e) {} }

@@ -241,6 +241,7 @@ function srvListen() {
     lfNotify(m.path || null);
   };
   es.addEventListener("reload", () => srvLoadAll().then(lfNotify).catch(() => {}));
+  es.addEventListener("restarting", () => srvRestarting());
   es.addEventListener("update", ev => { try { if (SRV.info) SRV.info.update = JSON.parse(ev.data); srvUpdateNote(); } catch (e) {} });
   es.addEventListener("github", ev => { try { if (SRV.info) SRV.info.github = JSON.parse(ev.data); srvGhRefresh(); } catch (e) {} });
   es.onerror = () => { dropped = true; SRV.online = false; lfStatus("Reconnecting to the codex computer…", true); };
@@ -366,6 +367,42 @@ function srvUpdateNote() { const u = SRV.info && SRV.info.update; if (!u || PLAY
   if (u.justUpdated && !SRV.saidUpdated) { SRV.saidUpdated = true; toast("DnD Codex updated itself to the newest version."); }
   if (u.ready && !SRV.saidReady) { SRV.saidReady = true; let b = document.getElementById("updbar"); if (!b) { b = document.createElement("div"); b.id = "updbar"; b.className = "updbar"; document.body.appendChild(b); }
     b.innerHTML = `<span>⬆ A DnD Codex update is out. Close the codex and open it again to get it.</span><button class="iconbtn" aria-label="Hide" onclick="this.parentNode.remove()">✕</button>`; } }
+// ----- the "Codex updates" box (Library file page): check, update with a progress bar, restart -----
+const UPDB = { t: 0, info: null };
+const updPost = action => fetch("api/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) }).then(r => r.json()).catch(() => ({ state: "failed", error: "The codex didn't answer." }));
+async function updRefresh(info) {
+  const box = document.getElementById("updbox"); if (!box) return;
+  if (!info) info = await fetch("api/update", { cache: "no-store" }).then(r => r.json()).catch(() => null);
+  if (!info || !document.getElementById("updbox")) return; UPDB.info = info;
+  const st = info.state, ver = info.exe ? `You have <strong>build ${info.version || "?"}</strong>.` : "This is the folder version: it updates itself each time it starts.";
+  const pc = info.total ? Math.round((info.done || 0) / info.total * 100) : 0;
+  let html = `<p class="muted small">${ver}</p>`;
+  if (st === "checking") html += `<p><span class="updspin"></span> Checking GitHub for a newer version…</p>`;
+  else if (st === "available") html += info.exe ? `<p><strong>Build ${info.latest} is out.</strong> Your library stays just as it is.</p><div class="row"><button class="btn" data-act="updinstall">Update to build ${info.latest}</button></div>`
+    : `<p><strong>A newer version is out.</strong> Close the codex and open it again to get it.</p>`;
+  else if (st === "downloading") html += `<p>Downloading build ${info.latest || ""}…</p><div class="updbar2"><i style="width:${pc}%"></i></div><p class="muted small">${((info.done || 0) / 1048576).toFixed(1)} of ${((info.total || 0) / 1048576).toFixed(1)} MB (${pc}%)</p>`;
+  else if (st === "ready") html += `<p><strong>Update complete.</strong> Restart the codex to use build ${info.latest}. Anyone connected will be back in a few seconds.</p><div class="row"><button class="btn" data-act="updrestart">Restart now</button></div>`;
+  else if (st === "restarting") html += `<p><span class="updspin"></span> Restarting…</p>`;
+  else if (st === "uptodate") html += `<p>✓ You have the newest version.</p><div class="row"><button class="btn ghost small" data-act="updcheck">Check again</button></div>`;
+  else if (st === "failed") html += `<p class="bad">${esc(info.error || "That didn't work.")}</p><div class="row"><button class="btn ghost small" data-act="updcheck">Try again</button></div>`;
+  else html += `<div class="row"><button class="btn" data-act="updcheck">Check for updates</button></div>`;
+  if (box.innerHTML !== html) box.innerHTML = html;
+  clearTimeout(UPDB.t); if (st === "downloading" || st === "checking") UPDB.t = setTimeout(() => updRefresh(), 400);
+}
+document.addEventListener("click", async ev => {
+  const el = ev.target.closest("[data-act^=upd]"); if (!el || !SERVER || READONLY) return;
+  const a = el.dataset.act; el.disabled = true;
+  if (a === "updcheck") { updRefresh({ state: "checking", exe: UPDB.info && UPDB.info.exe, version: UPDB.info && UPDB.info.version }); updRefresh(await updPost("check")); }
+  else if (a === "updinstall") updRefresh(await updPost("install"));
+  else if (a === "updrestart") { updRefresh(await updPost("restart")); srvRestarting(); }
+});
+// The codex is restarting (an update): say so, wait for it to come back, then reload.
+function srvRestarting() {
+  if (document.getElementById("restartcover")) return;
+  const d = document.createElement("div"); d.id = "restartcover"; d.className = "restartcover"; d.innerHTML = `<div><span class="updspin"></span><p>Restarting the codex with the new version…</p></div>`; document.body.appendChild(d);
+  let n = 0; const poll = async () => { n++; try { const r = await fetch(location.pathname + "?ping=" + Date.now(), { cache: "no-store" }); if (r.ok && n > 2) return location.reload(); } catch (e) {} if (n < 120) setTimeout(poll, 1000); else d.querySelector("p").textContent = "The codex didn't come back. Open it again from its icon."; };
+  setTimeout(poll, 1500);
+}
 function srvGhRefresh() { const box = document.getElementById("ghsync"); if (box) box.innerHTML = srvGhInner(); }
 document.addEventListener("click", async ev => {
   if (!SERVER) return;

@@ -643,6 +643,33 @@ async function handle(req, res) {
       if (body.action === "connect") { const r = await ghConnect(String(body.repo || "").trim(), String(body.token || "").trim()); return send(res, r.ok ? 200 : 400, Object.assign(ghStatus(), r)); }
       return send(res, 400, { error: "unknown action" });
     }
+    // Updates (GM): the "Codex updates" box on the Library file page. DnD Codex.exe can download and restart itself;
+    // the folder version updates as it starts, so it just says whether there's one.
+    if (p === "/api/update") {
+      if (role !== "gm") return send(res, 403, { error: "gm only" });
+      let Up = global.CODEX_UPDATER; if (!Up) try { Up = require("./codex-update.js"); } catch (e) { Up = null; }
+      const info = () => Up && Up.exe ? Object.assign({ exe: true }, Up.info()) : { exe: false, state: updateReady.length ? "available" : (updateChecked ? "uptodate" : "idle"), error: updateErr };
+      if (req.method === "GET") return send(res, 200, info());
+      const body = JSON.parse((await readBody(req, 4096)).toString("utf8") || "{}");
+      if (!Up || (Up.skip && Up.skip())) return send(res, 400, { error: "Updates are turned off (no-auto-update.txt is in the codex's folder)." });
+      if (body.action === "check") {
+        if (Up.exe) { await Up.checkNow(); return send(res, 200, info()); }
+        try { updateReady = (await Up.check()).map(f => f.name || f); updateChecked = true; updateErr = ""; } catch (e) { updateErr = e.message; }
+        return send(res, 200, info());
+      }
+      if (body.action === "install" && Up.exe) return send(res, 200, Object.assign({ exe: true }, Up.install()));
+      if (body.action === "restart" && Up.exe) {
+        const r = Up.restart(() => {
+          clearTimeout(saveTimer); save(); stopFunnel();
+          try { fs.unlinkSync(path.join(DIR, "codex-port.txt")); } catch (e) {}
+          for (const c of clients) { try { c.write("event: restarting\ndata: {}\n\n"); c.end(); } catch (e) {} }
+          server.close(); publicServer.close(); if (server.closeAllConnections) { server.closeAllConnections(); publicServer.closeAllConnections(); }
+          console.log("  Restarting with the new version.");
+        });
+        return send(res, 200, Object.assign({ exe: true }, r));
+      }
+      return send(res, 400, { error: "unknown action" });
+    }
     // Tidying pictures (GM): what nothing uses, and taking those away, here and (on the next sync) on GitHub.
     if (p === "/api/images/unused" && req.method === "GET") {
       if (role !== "gm") return send(res, 403, { error: "gm only" });
@@ -825,7 +852,7 @@ server.listen(PORT, "0.0.0.0", () => {
 });
 // ---------- updates: the Start files update the codex before it starts (codex-update.js); while it runs, it checks
 // every few hours and tells the GM when a newer version is out (it installs next time the codex starts).
-let updateReady = [];
+let updateReady = [], updateChecked = false, updateErr = "";
 let justUpdated = (() => { try { const t = Date.parse(fs.readFileSync(path.join(DIR, "codex-updated.txt"), "utf8")); fs.unlinkSync(path.join(DIR, "codex-updated.txt")); return Date.now() - t < 10 * 60000; } catch (e) { return false; } })();
 function updateInfo() { const r = { ready: updateReady.length > 0, justUpdated }; return r; }
 function updateCheck() {
