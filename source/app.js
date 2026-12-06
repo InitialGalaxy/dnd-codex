@@ -223,7 +223,7 @@ function md(src, opts) {
   for (let li = 0; li < rawLines.length; li++) {
     const rawL = rawLines[li];
     const aoe = rawL.match(AOE_RE);
-    if (aoe) { flushP(); flushL(); out.push(aoeFigure(aoe[1])); continue; }
+    if (aoe) { flushP(); flushL(); const lastP = out.length ? out[out.length - 1] : "", nm = lastP.startsWith("<p>") && lastP.match(/^<p><strong>(?:<em>)?([^<]+?)(?:<\/em>)?<\/strong>/); out.push(aoeFigure(aoe[1], nm ? nm[1].replace(/&(amp|lt|gt|quot|#39);/g, (m, k) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[k]).replace(/\(.*?\)/g, "").replace(/[.:]\s*$/, "").trim() : "")); continue; }
     const fr = rawL.match(FRES_RE);
     if (fr) { flushP(); flushL(); out.push(fresStaticHtml(fr[1])); continue; }
     const lib = rawL.match(LIB_RE);

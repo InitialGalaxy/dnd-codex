@@ -1833,6 +1833,19 @@ input.smname:hover, input.smname:focus { border-color: rgba(255,255,255,.4); out
 .aoefig { margin: 10px 0; display: inline-flex; flex-direction: column; gap: 4px; max-width: 100%; }
 .aoesvg { max-width: min(100%, 340px); height: auto; border-radius: 7px; display: block; box-shadow: 0 3px 8px rgba(40,20,5,.35); }
 .aoefig.small .aoesvg { max-width: 200px; }
+/* in a book the diagram is a neat pencil sketch on a taped-in scrap of graph paper */
+.aoefig.sketch { position: relative; display: block; width: fit-content; max-width: min(100%, 330px); margin: 16px 0 18px 4px; padding: 0; background: none; border: 0; box-shadow: none; transform: rotate(var(--tilt, 1deg)); }
+.aoefig.sketch .aoesvg { max-width: 100%; height: auto; border-radius: 0; box-shadow: none; overflow: visible; }
+.tape { position: absolute; width: 100px; height: 26px; background: linear-gradient(180deg, rgba(236,222,180,.82), rgba(222,204,156,.78)); box-shadow: 0 1px 2px rgba(0,0,0,.15); pointer-events: none;
+  clip-path: polygon(0 8%, 4% 0, 8% 10%, 12% 0, 100% 0, 96% 12%, 100% 25%, 97% 40%, 100% 55%, 96% 70%, 100% 85%, 97% 100%, 0 100%, 3% 85%, 0 70%, 4% 55%, 0 40%, 3% 25%); }
+.aoefig.sketch .tape { left: 50%; top: -12px; margin-left: -50px; transform: rotate(-3deg); }
+/* a creature's picture: a printed photo taped into the book */
+.tpimg > figure.img:not(.ext) { position: relative; display: inline-block; max-width: calc(100% - 30px); margin: 10px 8px; padding: 12px; background: #fbfaf5; border: 0; border-radius: 0; transform: rotate(-1.6deg); box-shadow: 0 1px 1px rgba(0,0,0,.18), 0 10px 18px -6px rgba(60,35,10,.45); }
+.tpimg > figure.img:not(.ext) img { display: block; max-width: 100%; max-height: 40vh; border-radius: 0; box-shadow: none; filter: saturate(.92) contrast(1.02); }
+.tpimg > figure.img:not(.ext)::before, .tpimg > figure.img:not(.ext)::after { content: ""; position: absolute; top: 6px; width: 110px; height: 30px; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(236,222,180,.82), rgba(222,204,156,.78)); box-shadow: 0 1px 2px rgba(0,0,0,.15);
+  clip-path: polygon(0 8%, 4% 0, 8% 10%, 12% 0, 100% 0, 96% 12%, 100% 25%, 97% 40%, 100% 55%, 96% 70%, 100% 85%, 97% 100%, 0 100%, 3% 85%, 0 70%, 4% 55%, 0 40%, 3% 25%); }
+.tpimg > figure.img:not(.ext)::before { left: -36px; transform: rotate(-38deg); } .tpimg > figure.img:not(.ext)::after { right: -36px; transform: rotate(36deg); }
+.bench.narrow .tpimg > figure.img:not(.ext)::before, .bench.narrow .tpimg > figure.img:not(.ext)::after { width: 80px; height: 24px; } .bench.narrow .tpimg > figure.img:not(.ext)::before { left: -26px; } .bench.narrow .tpimg > figure.img:not(.ext)::after { right: -26px; }
 .aoelegend { display: flex; flex-wrap: wrap; gap: 10px; font: .76rem var(--ui); color: var(--muted); }
 .aoelegend .lg { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
 .lg.cr { background: radial-gradient(circle at 38% 32%, #f6dfb2, #d2a66a 60%, #8f6535); box-shadow: 0 0 0 1px #6b4a24; } .lg.mv { background: radial-gradient(circle at 38% 32%, #8a6a4c, #4b3220 60%, #26170c); box-shadow: 0 0 0 1px #1a0f07; } .lg.en { background: radial-gradient(circle at 38% 32%, #d8664f, #93321f 60%, #521609); box-shadow: 0 0 0 1px #3a0c04; }

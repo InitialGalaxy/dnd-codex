@@ -1834,6 +1834,19 @@ input.smname:hover, input.smname:focus { border-color: rgba(255,255,255,.4); out
 .aoefig { margin: 10px 0; display: inline-flex; flex-direction: column; gap: 4px; max-width: 100%; }
 .aoesvg { max-width: min(100%, 340px); height: auto; border-radius: 7px; display: block; box-shadow: 0 3px 8px rgba(40,20,5,.35); }
 .aoefig.small .aoesvg { max-width: 200px; }
+/* in a book the diagram is a neat pencil sketch on a taped-in scrap of graph paper */
+.aoefig.sketch { position: relative; display: block; width: fit-content; max-width: min(100%, 330px); margin: 16px 0 18px 4px; padding: 0; background: none; border: 0; box-shadow: none; transform: rotate(var(--tilt, 1deg)); }
+.aoefig.sketch .aoesvg { max-width: 100%; height: auto; border-radius: 0; box-shadow: none; overflow: visible; }
+.tape { position: absolute; width: 100px; height: 26px; background: linear-gradient(180deg, rgba(236,222,180,.82), rgba(222,204,156,.78)); box-shadow: 0 1px 2px rgba(0,0,0,.15); pointer-events: none;
+  clip-path: polygon(0 8%, 4% 0, 8% 10%, 12% 0, 100% 0, 96% 12%, 100% 25%, 97% 40%, 100% 55%, 96% 70%, 100% 85%, 97% 100%, 0 100%, 3% 85%, 0 70%, 4% 55%, 0 40%, 3% 25%); }
+.aoefig.sketch .tape { left: 50%; top: -12px; margin-left: -50px; transform: rotate(-3deg); }
+/* a creature's picture: a printed photo taped into the book */
+.tpimg > figure.img:not(.ext) { position: relative; display: inline-block; max-width: calc(100% - 30px); margin: 10px 8px; padding: 12px; background: #fbfaf5; border: 0; border-radius: 0; transform: rotate(-1.6deg); box-shadow: 0 1px 1px rgba(0,0,0,.18), 0 10px 18px -6px rgba(60,35,10,.45); }
+.tpimg > figure.img:not(.ext) img { display: block; max-width: 100%; max-height: 40vh; border-radius: 0; box-shadow: none; filter: saturate(.92) contrast(1.02); }
+.tpimg > figure.img:not(.ext)::before, .tpimg > figure.img:not(.ext)::after { content: ""; position: absolute; top: 6px; width: 110px; height: 30px; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(236,222,180,.82), rgba(222,204,156,.78)); box-shadow: 0 1px 2px rgba(0,0,0,.15);
+  clip-path: polygon(0 8%, 4% 0, 8% 10%, 12% 0, 100% 0, 96% 12%, 100% 25%, 97% 40%, 100% 55%, 96% 70%, 100% 85%, 97% 100%, 0 100%, 3% 85%, 0 70%, 4% 55%, 0 40%, 3% 25%); }
+.tpimg > figure.img:not(.ext)::before { left: -36px; transform: rotate(-38deg); } .tpimg > figure.img:not(.ext)::after { right: -36px; transform: rotate(36deg); }
+.bench.narrow .tpimg > figure.img:not(.ext)::before, .bench.narrow .tpimg > figure.img:not(.ext)::after { width: 80px; height: 24px; } .bench.narrow .tpimg > figure.img:not(.ext)::before { left: -26px; } .bench.narrow .tpimg > figure.img:not(.ext)::after { right: -26px; }
 .aoelegend { display: flex; flex-wrap: wrap; gap: 10px; font: .76rem var(--ui); color: var(--muted); }
 .aoelegend .lg { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
 .lg.cr { background: radial-gradient(circle at 38% 32%, #f6dfb2, #d2a66a 60%, #8f6535); box-shadow: 0 0 0 1px #6b4a24; } .lg.mv { background: radial-gradient(circle at 38% 32%, #8a6a4c, #4b3220 60%, #26170c); box-shadow: 0 0 0 1px #1a0f07; } .lg.en { background: radial-gradient(circle at 38% 32%, #d8664f, #93321f 60%, #521609); box-shadow: 0 0 0 1px #3a0c04; }
@@ -7024,7 +7037,58 @@ function aoeSvg(d, opts) {
   const legend = [`<span><i class="lg cr"></i>creature</span>`, (d.mv || []).length ? `<span><i class="lg mv"></i>moves to</span>` : "", (d.en || []).length ? `<span><i class="lg en"></i>enemy target</span>` : ""].filter(Boolean).join("");
   return `<svg class="aoesvg" viewBox="0 0 ${WW} ${HH}" width="${WW}" height="${HH}" role="img" aria-label="Area of effect diagram, ${d.w} by ${d.h} squares">${parts.join("")}</svg>${opts.noLegend ? "" : `<figcaption class="aoelegend">${legend}</figcaption>`}`;
 }
-const aoeFigure = s => `<figure class="aoefig">${aoeSvg(aoeDecode(s))}</figure>`;
+// The diagram as it's shown in a book: a neat coloured-pencil sketch on a scrap of graph paper, taped in.
+// Each colour is lightly filled and shaded darker toward its outline; the creature is a shaded pencil ball,
+// targets are red crosses, and where it lands is a dashed circle with an arrow from the creature.
+const AOE_PEN = { "#d9534f": "#c8382c", "#f0883e": "#e0701c", "#e3c04a": "#d8a90f", "#5cb85c": "#3f9a3a", "#4aa3df": "#2f7fc4", "#9b6fd6": "#7a4cc0" };
+function aoeSketch(d, title) {
+  const C = 26, W = d.w * C, H = d.h * C, P = Math.max(26, (210 - W) / 2), PT = 30, legendOn = (d.en || []).length || (d.mv || []).length, PB = title ? (legendOn ? 70 : 46) : (legendOn ? 46 : 22),
+    WW = W + 2 * P, HH = H + PT + PB, id = "aos" + (++AOE_N), cells = d.cells || {}, o = [];
+  let s = 5 + d.w * 3 + d.h; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  o.push(`<defs><filter id="${id}t" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="3" result="n"/><feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -.9 1.25" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>
+    <filter id="${id}p" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="5"/><feColorMatrix values="0 0 0 0 .45 0 0 0 0 .4 0 0 0 0 .3 0 0 0 .07 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+    <filter id="${id}s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#3a220a" flood-opacity=".32"/></filter>
+    <radialGradient id="${id}c" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#8d8a84"/><stop offset=".55" stop-color="#55524c"/><stop offset="1" stop-color="#2c2a26"/></radialGradient>
+    <radialGradient id="${id}m" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#3f3d38" stop-opacity=".1"/><stop offset="1" stop-color="#3f3d38" stop-opacity=".35"/></radialGradient></defs>`);
+  // the scrap: neatly torn along the top, cut straight on the other sides, with faint blue squares
+  const e = []; for (let x = 0; x <= WW; x += 4) e.push([x, 3 + rnd() * 3]); e.push([WW, HH], [0, HH]);
+  const edge = "M" + e.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L") + "Z";
+  o.push(`<clipPath id="${id}k"><path d="${edge}"/></clipPath><g filter="url(#${id}s)"><path d="${edge}" fill="#f8f8f3"/></g><g clip-path="url(#${id}k)"><rect width="${WW}" height="${HH}" fill="#fff" filter="url(#${id}p)"/>`);
+  const g = C / 2; let bl = "";
+  for (let x = P % g; x < WW; x += g) bl += `M${x} 0V${HH}`; for (let y = PT % g; y < HH; y += g) bl += `M0 ${y}H${WW}`;
+  o.push(`<path d="${bl}" stroke="#9dbbdb" stroke-opacity=".38" stroke-width=".6"/></g><g transform="translate(${P} ${PT})">`);
+  // a ruled grid in graphite
+  let gl = ""; for (let x = 1; x < d.w; x++) gl += `M${x * C} 0V${H}`; for (let y = 1; y < d.h; y++) gl += `M0 ${y * C}H${W}`;
+  o.push(`<g filter="url(#${id}t)"><path d="${gl}" stroke="#57534d" stroke-opacity=".42" stroke-width=".8"/><rect width="${W}" height="${H}" fill="none" stroke="#4a4640" stroke-opacity=".7" stroke-width="1.2"/></g>`);
+  // the area, one colour at a time
+  [...new Set(Object.values(cells))].forEach((c, k) => {
+    const pc = AOE_PEN[c] || c, geo = aoeGeom(d.w, d.h, (x, y) => cells[x + "," + y] === c ? c : undefined, C), dd = geo.fill[c]; if (!dd) return;
+    const cid = id + "a" + k; let h = ""; for (let t = -H; t < W + H; t += 3.2) h += `M${t} 0L${t - H} ${H}`;
+    o.push(`<clipPath id="${cid}"><path d="${dd}"/></clipPath><g filter="url(#${id}t)"><path d="${dd}" fill="${esc(pc)}" fill-opacity=".26"/>
+      <g clip-path="url(#${cid})" fill="none" stroke="${esc(pc)}"><path d="${geo.line}" stroke-opacity=".38" stroke-width="10" stroke-linejoin="round"/><path d="${geo.line}" stroke-opacity=".3" stroke-width="5"/><path d="${h}" stroke-opacity=".4" stroke-width=".8"/></g>
+      <path d="${geo.line}" stroke="${esc(pc)}" stroke-width="1.8" fill="none" stroke-linecap="round"/></g>`);
+  });
+  // the marks
+  const cs = d.cs || 1, cx = (d.cx + cs / 2) * C, cy = (d.cy + cs / 2) * C, r = (cs * .5 - .12) * C, t = [];
+  (d.mv || []).forEach(([x, y]) => { const mx = (x + cs / 2) * C, my = (y + cs / 2) * C, dx = mx - cx, dy = my - cy, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    const sx = cx + ux * (r + 3), sy = cy + uy * (r + 3), ex = mx - ux * (r + 4), ey = my - uy * (r + 4), bend = Math.min(14, L * .12), qx = (sx + ex) / 2 - uy * bend, qy = (sy + ey) / 2 + ux * bend;
+    const ax = ex - qx, ay = ey - qy, al = Math.hypot(ax, ay) || 1, vx = ax / al, vy = ay / al;
+    t.push(`<circle cx="${mx}" cy="${my}" r="${r}" fill="url(#${id}m)" stroke="#3b3934" stroke-width="1.3" stroke-dasharray="3.5 2.5"/>`);
+    if (L > r * 2.2) t.push(`<path d="M${sx} ${sy}Q${qx} ${qy} ${ex} ${ey}M${ex - vx * 7 - vy * 3.5} ${ey - vy * 7 + vx * 3.5}L${ex} ${ey}L${ex - vx * 7 + vy * 3.5} ${ey - vy * 7 - vx * 3.5}" stroke="#3b3934" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`); });
+  (d.en || []).forEach(([x, y, sz]) => { sz = sz || 1; const ex = (x + sz / 2) * C, ey = (y + sz / 2) * C, q = sz * C * .26;
+    t.push(`<circle cx="${ex}" cy="${ey}" r="${q * 1.55}" fill="#fff" fill-opacity=".55"/><path d="M${ex - q} ${ey - q}L${ex + q} ${ey + q}M${ex + q} ${ey - q}L${ex - q} ${ey + q}" stroke="#b3261e" stroke-width="2.6" stroke-linecap="round"/>`); });
+  t.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id}c)" stroke="#24221f" stroke-width="1.5"/>`);
+  o.push(`<g filter="url(#${id}t)">${t.join("")}</g></g>`);
+  // handwriting underneath: the attack's name, and a key when it's needed
+  let ty = PT + H; if (title) { ty += 32; o.push(`<text x="${Math.min(P, 26)}" y="${ty}" font-family="'Reenie Beanie', cursive" font-size="27" fill="#2b3d70">${esc(title)}</text>`); }
+  if (legendOn) { const ly = ty + (title ? 26 : 30); let lx = Math.min(P, 26), k = "";
+    if ((d.en || []).length) { k += `<path d="M${lx} ${ly - 9}l8 8m0 -8l-8 8" stroke="#b3261e" stroke-width="2.2" stroke-linecap="round"/><text x="${lx + 14}" y="${ly}">target</text>`; lx += 80; }
+    if ((d.mv || []).length) k += `<circle cx="${lx + 5}" cy="${ly - 5}" r="6" fill="none" stroke="#3b3934" stroke-width="1.2" stroke-dasharray="3 2"/><text x="${lx + 16}" y="${ly}">lands here</text>`;
+    o.push(`<g font-family="'Reenie Beanie', cursive" font-size="21" fill="#3f3b35">${k}</g>`); }
+  return `<svg class="aoesvg aoesketch" viewBox="0 0 ${WW} ${HH}" width="${WW}" height="${HH}" role="img" aria-label="Area of effect diagram, ${d.w} by ${d.h} squares">${o.join("")}</svg>`;
+}
+const aoeFigure = (s, title) => { const d = aoeDecode(s), tilt = ((d.w * 7 + d.h * 3 + (d.cx || 0)) % 5 - 2) * .45 || .6;
+  return `<figure class="aoefig sketch" style="--tilt:${tilt.toFixed(2)}deg">${aoeSketch(d, title)}<i class="tape" aria-hidden="true"></i></figure>`; };
 function aoeAtom(s) {
   return `<div class="mdblock aoeblock" contenteditable="false" data-md="${esc("{{aoe:" + s + "}}")}"><div class="aoebar"><span class="mdtag">Area of effect</span><button type="button" class="btn small" data-aoe="edit">Edit</button><button type="button" class="btn ghost small" data-aoe="rm">Remove</button></div>${aoeFigure(s)}</div>`;
 }
@@ -21480,7 +21544,7 @@ function md(src, opts) {
   for (let li = 0; li < rawLines.length; li++) {
     const rawL = rawLines[li];
     const aoe = rawL.match(AOE_RE);
-    if (aoe) { flushP(); flushL(); out.push(aoeFigure(aoe[1])); continue; }
+    if (aoe) { flushP(); flushL(); const lastP = out.length ? out[out.length - 1] : "", nm = lastP.startsWith("<p>") && lastP.match(/^<p><strong>(?:<em>)?([^<]+?)(?:<\/em>)?<\/strong>/); out.push(aoeFigure(aoe[1], nm ? nm[1].replace(/&(amp|lt|gt|quot|#39);/g, (m, k) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[k]).replace(/\(.*?\)/g, "").replace(/[.:]\s*$/, "").trim() : "")); continue; }
     const fr = rawL.match(FRES_RE);
     if (fr) { flushP(); flushL(); out.push(fresStaticHtml(fr[1])); continue; }
     const lib = rawL.match(LIB_RE);
