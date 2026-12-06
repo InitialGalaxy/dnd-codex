@@ -16,7 +16,7 @@ function caseSpine(id, b, st, last) {
 }
 // A planned book: a bundle of pages tied with string, its title on a slip tucked under the string.
 function caseBundle(id, b) {
-  const h = caseHash(id), th = 40 + Math.min(12, Math.round(Math.log10((b.words || 0) + 10) * 2.5)), dm = b.hidden && !READONLY;
+  const h = caseHash(id), th = 38 + Math.min(8, Math.round(Math.log10((b.words || 0) + 10) * 2)), dm = b.hidden && !READONLY;
   return `<a class="cbun" href="#book-${esc(id)}" title="${esc(b.title || "Untitled")}${dm ? " (DM only)" : ""} · ${fmt(b.words || 0)} words" style="--th:${th}px;--sk:${(h % 5 - 2) * 3}px;--pc:${["#efe3c6", "#e8dcc0", "#f3e9d2", "#e4d6b6"][h % 4]}">
     <span class="cbslip"><b>${esc(b.title || "Untitled")}</b></span>${dm ? `<i class="seal" aria-label="DM only"></i>` : ""}</a>`;
 }
@@ -27,7 +27,7 @@ function viewBooks() {
     .concat([{ st: "Source", label: "Source books", items: SRD_BOOK_LIST.map(d => [d.id, srdBook(d.id)]) }]);
   const colHtml = c => {
     let inner;
-    if (c.st === "Planned") { const piles = []; for (let i = 0; i < c.items.length; i += 3) piles.push(c.items.slice(i, i + 3));
+    if (c.st === "Planned") { const piles = []; for (let i = 0; i < c.items.length; i += 4) piles.push(c.items.slice(i, i + 4));
       inner = piles.map(p => `<span class="cpile">${p.map(([id, b]) => caseBundle(id, b)).join("")}</span>`).join(""); }
     else inner = c.items.map(([id, b], i) => caseSpine(id, b, c.st, i === c.items.length - 1 && c.items.length > 1)).join("");
     return `<div class="bkcol" data-st="${esc(c.st)}"><i class="clight" aria-hidden="true"></i><i class="cfix" aria-hidden="true"></i>
@@ -37,8 +37,8 @@ function viewBooks() {
   return `<section class="casepage">
     <div class="benchbar"><div class="libhead"><div class="bbtitle"><h1>Supplement books</h1><span class="muted">${all.length} book${all.length === 1 ? "" : "s"} · ${fmt(all.reduce((n, [, b]) => n + (b.words || 0), 0))} words</span></div>
       ${READONLY ? "" : `<div><button class="btn" data-act="newbook">+ New book</button></div>`}</div></div>
-    <div class="bookcase">${cols.map(colHtml).join("")}</div>
-    <p class="casecredit">${SRD_CREDIT}</p>
+    <div class="casewall"><div class="bookcase">${cols.map(colHtml).join("")}</div></div>
+    <div class="casecredit">${SRD_CREDIT}</div>
   </section>`;
 }
 // Fit each title on its spine (or slip): shrink it, and let it take two lines, until it fits.

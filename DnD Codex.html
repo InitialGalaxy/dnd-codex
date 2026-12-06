@@ -524,9 +524,12 @@ button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--bra
 .updbar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 200; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--brass); box-shadow: 0 8px 30px rgba(0,0,0,.5); max-width: calc(100% - 24px); }
 /* ===== Supplement books: the bookcase ===== */
 body.casemode main { max-width: none; padding: 0; }
-.casepage { display: flex; flex-direction: column; min-height: calc(100dvh - var(--toph, 60px)); background: #2a170b; }
-.bookcase { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; padding: 0 12px 14px; background: #3b220f; box-shadow: inset 0 10px 14px rgba(0,0,0,.5); }
-.bkcol { position: relative; display: flex; flex-direction: column; min-height: 790px; background: linear-gradient(180deg, #160c05, #1f1209 60%, #1a0f07); box-shadow: inset 10px 0 14px -6px rgba(0,0,0,.7), inset -10px 0 14px -6px rgba(0,0,0,.7); }
+.casepage { display: flex; flex-direction: column; min-height: calc(100dvh - var(--toph, 60px)); background: radial-gradient(ellipse 60% 55% at 50% 45%, rgba(255,190,120,.07), transparent 70%), linear-gradient(180deg, var(--bg), #0b0e14); }
+.casewall { flex: 1; display: flex; justify-content: center; align-items: flex-start; padding: 46px 20px 0; position: relative; }
+.bookcase { position: relative; width: clamp(760px, 58vw, 1060px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 30px 14px 34px; background: #3b220f; border-radius: 4px 4px 2px 2px; box-shadow: 0 30px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,210,160,.06); margin-bottom: 40px; }
+.bookcase::before { content: ""; position: absolute; left: -10px; right: -10px; top: -14px; height: 26px; border-radius: 3px; background: linear-gradient(180deg, #6a3f1e, #4a2a12 40%, #3b220f 70%, #2a170b); box-shadow: 0 6px 10px rgba(0,0,0,.55); }
+.bookcase::after { content: ""; position: absolute; left: -4px; right: -4px; bottom: -6px; height: 32px; border-radius: 2px; background: linear-gradient(180deg, #2a170b, #4a2a12 25%, #3b220f 70%, #24140a); box-shadow: 0 8px 14px rgba(0,0,0,.6); }
+.bkcol { position: relative; display: flex; flex-direction: column; min-height: 520px; background: linear-gradient(180deg, #160c05, #1f1209 60%, #1a0f07); box-shadow: inset 10px 0 14px -6px rgba(0,0,0,.7), inset -10px 0 14px -6px rgba(0,0,0,.7); }
 .cfix { position: absolute; top: 0; left: 50%; width: 28px; height: 16px; margin-left: -14px; border-radius: 0 0 14px 14px; background: linear-gradient(#2c2c2c, #0e0e0e); z-index: 6; box-shadow: 0 10px 18px 2px rgba(255,200,130,.55); }
 .cfix::after { content: ""; position: absolute; left: 7px; right: 7px; bottom: 1px; height: 3px; border-radius: 2px; background: #fff1cc; box-shadow: 0 0 8px 2px rgba(255,220,160,.9); }
 .clight { position: absolute; inset: 0; pointer-events: none; z-index: 5; mix-blend-mode: screen; background: radial-gradient(ellipse 62% 105% at 50% 0, rgba(255,198,125,.46), rgba(255,165,80,.15) 45%, transparent 78%); }
@@ -550,7 +553,7 @@ body.casemode main { max-width: none; padding: 0; }
 .cbun .seal { left: auto; right: 6px; bottom: auto; top: 50%; margin: -6px 0 0; }
 .casepage .libhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .cpile { height: 230px; padding-bottom: 16px; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; flex: none; margin-right: 12px; }
-.cbun { position: relative; z-index: 2; display: block; width: 150px; height: var(--th); margin-left: var(--sk); margin-top: 1px; border-radius: 2px; text-decoration: none; color: inherit;
+.cbun { position: relative; z-index: 2; display: block; width: 132px; height: var(--th); margin-left: var(--sk); margin-top: 1px; border-radius: 2px; text-decoration: none; color: inherit;
   background: linear-gradient(180deg, rgba(0,0,0,.06), transparent 30%, rgba(0,0,0,.12)), repeating-linear-gradient(180deg, var(--pc) 0 2px, #c9b791 2px 3px);
   box-shadow: 0 2px 2px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.5); transition: transform .22s cubic-bezier(.2,.7,.2,1), filter .22s; }
 .cbun::before { content: ""; position: absolute; top: -1px; bottom: -1px; right: 22px; width: 3px; background: linear-gradient(90deg, #6a4a22, #b08a4e, #6a4a22); border-radius: 1px; }
@@ -558,9 +561,9 @@ body.casemode main { max-width: none; padding: 0; }
 .cbslip { position: absolute; left: 6px; right: 30px; top: 4px; bottom: 4px; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 0 5px; background: #f8f0dc; border: 1px solid rgba(90,60,20,.25); box-shadow: 0 1px 1px rgba(0,0,0,.15); transform: rotate(-.6deg); }
 .cbslip b { display: block; text-align: center; line-height: 1.1; font: italic 600 13px var(--display); color: #3a2a14; }
 .cempty { align-self: flex-start; margin: 60px auto 0; color: #c9a96e; font: italic .9rem var(--display); opacity: .7; position: relative; z-index: 2; }
-.casecredit { margin: 0; padding: 10px 20px 16px; background: #2a170b; } .casecredit .srdcredit { margin: 0; color: #a88d66; }
-@media (max-width: 1100px) { .bookcase { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bkcol { min-height: 560px; } }
-@media (max-width: 640px) { .bookcase { grid-template-columns: 1fr; padding: 0 8px 10px; } .bkcol { min-height: 330px; } }
+.casecredit { margin: 0; padding: 0 20px 16px; text-align: center; } .casecredit p { margin: 0 auto; max-width: 900px; } .casecredit .srdcredit { margin: 0; color: #a88d66; }
+@media (max-width: 1100px) { .bookcase { width: min(100%, 680px); grid-template-columns: repeat(2, minmax(0, 1fr)); } .bkcol { min-height: 520px; } }
+@media (max-width: 640px) { .casewall { padding: 30px 12px 0; } .bookcase { width: 100%; grid-template-columns: 1fr; padding: 24px 10px 28px; } .bkcol { min-height: 300px; } }
 
 /* ===== Bestiary workbench: a wooden table of leather books ===== */
 body.benchmode main { max-width: none; padding: 0; }
@@ -20947,7 +20950,7 @@ function caseSpine(id, b, st, last) {
 }
 // A planned book: a bundle of pages tied with string, its title on a slip tucked under the string.
 function caseBundle(id, b) {
-  const h = caseHash(id), th = 40 + Math.min(12, Math.round(Math.log10((b.words || 0) + 10) * 2.5)), dm = b.hidden && !READONLY;
+  const h = caseHash(id), th = 38 + Math.min(8, Math.round(Math.log10((b.words || 0) + 10) * 2)), dm = b.hidden && !READONLY;
   return `<a class="cbun" href="#book-${esc(id)}" title="${esc(b.title || "Untitled")}${dm ? " (DM only)" : ""} · ${fmt(b.words || 0)} words" style="--th:${th}px;--sk:${(h % 5 - 2) * 3}px;--pc:${["#efe3c6", "#e8dcc0", "#f3e9d2", "#e4d6b6"][h % 4]}">
     <span class="cbslip"><b>${esc(b.title || "Untitled")}</b></span>${dm ? `<i class="seal" aria-label="DM only"></i>` : ""}</a>`;
 }
@@ -20958,7 +20961,7 @@ function viewBooks() {
     .concat([{ st: "Source", label: "Source books", items: SRD_BOOK_LIST.map(d => [d.id, srdBook(d.id)]) }]);
   const colHtml = c => {
     let inner;
-    if (c.st === "Planned") { const piles = []; for (let i = 0; i < c.items.length; i += 3) piles.push(c.items.slice(i, i + 3));
+    if (c.st === "Planned") { const piles = []; for (let i = 0; i < c.items.length; i += 4) piles.push(c.items.slice(i, i + 4));
       inner = piles.map(p => `<span class="cpile">${p.map(([id, b]) => caseBundle(id, b)).join("")}</span>`).join(""); }
     else inner = c.items.map(([id, b], i) => caseSpine(id, b, c.st, i === c.items.length - 1 && c.items.length > 1)).join("");
     return `<div class="bkcol" data-st="${esc(c.st)}"><i class="clight" aria-hidden="true"></i><i class="cfix" aria-hidden="true"></i>
@@ -20968,8 +20971,8 @@ function viewBooks() {
   return `<section class="casepage">
     <div class="benchbar"><div class="libhead"><div class="bbtitle"><h1>Supplement books</h1><span class="muted">${all.length} book${all.length === 1 ? "" : "s"} · ${fmt(all.reduce((n, [, b]) => n + (b.words || 0), 0))} words</span></div>
       ${READONLY ? "" : `<div><button class="btn" data-act="newbook">+ New book</button></div>`}</div></div>
-    <div class="bookcase">${cols.map(colHtml).join("")}</div>
-    <p class="casecredit">${SRD_CREDIT}</p>
+    <div class="casewall"><div class="bookcase">${cols.map(colHtml).join("")}</div></div>
+    <div class="casecredit">${SRD_CREDIT}</div>
   </section>`;
 }
 // Fit each title on its spine (or slip): shrink it, and let it take two lines, until it fits.
