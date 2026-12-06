@@ -48,30 +48,44 @@ function aoeGeom(w, h, colAt, C) {
 }
 
 // One board with grid lines; same-coloured neighbours join into a single textured shape with one outline.
+// Drawn as a little leather game mat (stitched edge, pressed grid) with carved wooden tokens on it: the area is
+// dyed into the leather, hatched and outlined so it reads clearly as the area; the creature is light wood, enemies
+// red-stained, and where it moves to dark wood.
+const AOE_C = 24, AOE_F = 10; let AOE_N = 0;
 function aoeSvg(d, opts) {
   opts = opts || {};
-  const C = 24, W = d.w * C, H = d.h * C, cells = d.cells || {}, parts = [];
+  const C = AOE_C, F = AOE_F, W = d.w * C, H = d.h * C, WW = W + 2 * F, HH = H + 2 * F, cells = d.cells || {}, parts = [], id = "aoe" + (++AOE_N);
   const sel = new Set(opts.sel || []);
-  parts.push(`<defs><pattern id="aoetex" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.2" height="7" fill="rgba(255,255,255,.16)"/></pattern></defs>`);
-  parts.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#1c212d"/>`);
-  for (let x = 1; x < d.w; x++) parts.push(`<line x1="${x * C}" y1="0" x2="${x * C}" y2="${H}" stroke="#2f3747" stroke-width="1"/>`);
-  for (let y = 1; y < d.h; y++) parts.push(`<line x1="0" y1="${y * C}" x2="${W}" y2="${y * C}" stroke="#2f3747" stroke-width="1"/>`);
-  const filled = Object.entries(cells).map(([k, c]) => { const [x, y] = k.split(",").map(Number); return { x, y, c }; }).filter(o => o.x >= 0 && o.y >= 0 && o.x < d.w && o.y < d.h);
+  const grad = (k, a, b, c) => `<radialGradient id="${id}${k}" cx="38%" cy="32%" r="72%"><stop offset="0" stop-color="${a}"/><stop offset=".6" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></radialGradient>`;
+  parts.push(`<defs><filter id="${id}n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="3" seed="8"/><feColorMatrix values="0 0 0 0 .2 0 0 0 0 .1 0 0 0 0 .03 0 0 0 .22 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+    <radialGradient id="${id}v" cx="50%" cy="45%" r="70%"><stop offset=".55" stop-color="rgba(0,0,0,0)"/><stop offset="1" stop-color="rgba(40,20,5,.32)"/></radialGradient>
+    <pattern id="${id}t" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.7" height="6" fill="rgba(255,244,222,.42)"/></pattern>
+    <filter id="${id}sh" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.3" flood-color="#000" flood-opacity=".5"/></filter>
+    ${grad("cr", "#f6dfb2", "#d2a66a", "#8f6535")}${grad("en", "#d8664f", "#93321f", "#521609")}${grad("mv", "#8a6a4c", "#4b3220", "#26170c")}</defs>`);
+  // the mat: stitched leather border, then the pressed grid
+  parts.push(`<rect width="${WW}" height="${HH}" rx="7" fill="#7a4f2a"/><rect width="${WW}" height="${HH}" rx="7" fill="#7a4f2a" filter="url(#${id}n)"/><rect x="4" y="4" width="${WW - 8}" height="${HH - 8}" rx="4" fill="none" stroke="#e6c48e" stroke-width="1" stroke-dasharray="3 2.2" opacity=".8"/>`);
+  parts.push(`<g transform="translate(${F} ${F})"><rect width="${W}" height="${H}" fill="#b98a58"/><rect width="${W}" height="${H}" fill="#b98a58" filter="url(#${id}n)"/>`);
+  for (let x = 1; x < d.w; x++) parts.push(`<line x1="${x * C}" y1="0" x2="${x * C}" y2="${H}" stroke="rgba(90,55,25,.45)"/><line x1="${x * C + 1}" y1="0" x2="${x * C + 1}" y2="${H}" stroke="rgba(255,225,180,.25)" stroke-width=".8"/>`);
+  for (let y = 1; y < d.h; y++) parts.push(`<line x1="0" y1="${y * C}" x2="${W}" y2="${y * C}" stroke="rgba(90,55,25,.45)"/><line x1="0" y1="${y * C + 1}" x2="${W}" y2="${y * C + 1}" stroke="rgba(255,225,180,.25)" stroke-width=".8"/>`);
+  parts.push(`<rect width="${W}" height="${H}" fill="url(#${id}v)"/>`);
+  // the area: dyed, hatched, outlined
   const geo = aoeGeom(d.w, d.h, (x, y) => cells[x + "," + y], C);
-  Object.entries(geo.fill).forEach(([c, dd]) => parts.push(`<path d="${dd}" fill="${esc(c)}" fill-opacity=".82"/>`));
+  Object.entries(geo.fill).forEach(([c, dd]) => parts.push(`<path d="${dd}" fill="${esc(c)}" fill-opacity=".62"/>`));
   const all = Object.values(geo.fill).join("");
-  if (all) parts.push(`<path d="${all}" fill="url(#aoetex)"/>`);
-  if (geo.line) parts.push(`<path d="${geo.line}" stroke="rgba(255,255,255,.6)" stroke-width="1.6" stroke-linecap="round" fill="none"/>`);
+  if (all) parts.push(`<path d="${all}" fill="url(#${id}t)"/>`);
+  if (geo.line) parts.push(`<path d="${geo.line}" stroke="rgba(60,28,8,.85)" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="${geo.line}" stroke="rgba(255,236,200,.55)" stroke-width=".8" stroke-linecap="round" fill="none" transform="translate(.6 .6)"/>`);
   if (sel.size) { const sg = aoeGeom(d.w, d.h, (x, y) => sel.has(x + "," + y) ? "s" : undefined, C); if (sg.line) parts.push(`<path d="${sg.line}" stroke="#fff" stroke-width="2" stroke-dasharray="4 3" fill="none"/>`); }
+  // the tokens
   const cs = d.cs || 1;
-  const dot = (x, y, sz, fill, stroke, f) => `<circle cx="${(x + sz / 2) * C}" cy="${(y + sz / 2) * C}" r="${(sz === 1 ? f : f + (sz - 1) * .5) * C}" fill="${fill}" stroke="${stroke}" stroke-width="${sz > 1 ? 2.5 : 2}"/>`;
-  (d.en || []).forEach(([x, y, sz], i) => { parts.push(dot(x, y, sz || 1, "#c62828", "#2a0a0a", .3)); if (opts.enSel === i) parts.push(`<rect x="${x * C + 1}" y="${y * C + 1}" width="${(sz || 1) * C - 2}" height="${(sz || 1) * C - 2}" rx="4" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 3"/>`); });
-  (d.mv || []).forEach(([x, y]) => parts.push(dot(x, y, cs, "#111", "#e8e8e8", .3)));
-  parts.push(`<circle cx="${(d.cx + cs / 2) * C}" cy="${(d.cy + cs / 2) * C}" r="${(.42 + (cs - 1) * .5) * C}" fill="rgba(255,255,255,.25)"/>` + dot(d.cx, d.cy, cs, "#fff", "#222", .28));
-  if (opts.hover) parts.push(`<rect x="${opts.hover[0] * C + 1}" y="${opts.hover[1] * C + 1}" width="${C - 2}" height="${C - 2}" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="2" rx="2"/>`);
-  parts.push(`<rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" fill="none" stroke="#3b4557" stroke-width="1"/>`);
+  const tok = (k, x, y, sz, f) => { const cx = (x + sz / 2) * C, cy = (y + sz / 2) * C, r = (f + (sz - 1) * .5) * C;
+    return `<g filter="url(#${id}sh)"><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id}${k})" stroke="${k === "cr" ? "#6b4a24" : k === "en" ? "#3a0c04" : "#1a0f07"}"/><circle cx="${cx}" cy="${cy}" r="${r * .62}" fill="none" stroke="rgba(0,0,0,.25)"/><circle cx="${cx - .4}" cy="${cy - .4}" r="${r * .62}" fill="none" stroke="rgba(255,240,210,.25)" stroke-width=".6"/></g>`; };
+  (d.en || []).forEach(([x, y, sz], i) => { parts.push(tok("en", x, y, sz || 1, .36)); if (opts.enSel === i) parts.push(`<rect x="${x * C + 1}" y="${y * C + 1}" width="${(sz || 1) * C - 2}" height="${(sz || 1) * C - 2}" rx="4" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 3"/>`); });
+  (d.mv || []).forEach(([x, y]) => parts.push(tok("mv", x, y, cs, .34)));
+  parts.push(tok("cr", d.cx, d.cy, cs, .38));
+  if (opts.hover) parts.push(`<rect x="${opts.hover[0] * C + 1}" y="${opts.hover[1] * C + 1}" width="${C - 2}" height="${C - 2}" fill="none" stroke="rgba(255,250,235,.85)" stroke-width="2" rx="2"/>`);
+  parts.push(`</g>`);
   const legend = [`<span><i class="lg cr"></i>creature</span>`, (d.mv || []).length ? `<span><i class="lg mv"></i>moves to</span>` : "", (d.en || []).length ? `<span><i class="lg en"></i>enemy target</span>` : ""].filter(Boolean).join("");
-  return `<svg class="aoesvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Area of effect diagram, ${d.w} by ${d.h} squares">${parts.join("")}</svg>${opts.noLegend ? "" : `<figcaption class="aoelegend">${legend}</figcaption>`}`;
+  return `<svg class="aoesvg" viewBox="0 0 ${WW} ${HH}" width="${WW}" height="${HH}" role="img" aria-label="Area of effect diagram, ${d.w} by ${d.h} squares">${parts.join("")}</svg>${opts.noLegend ? "" : `<figcaption class="aoelegend">${legend}</figcaption>`}`;
 }
 const aoeFigure = s => `<figure class="aoefig">${aoeSvg(aoeDecode(s))}</figure>`;
 function aoeAtom(s) {
@@ -102,7 +116,7 @@ function aoeEdit(start, onSave) {
           ${tool === "creature" ? sizeBtns(d.cs, "Creature size") : tool === "en" ? sizeBtns(enSel >= 0 && d.en[enSel] ? d.en[enSel][2] || 1 : enSize, enSel >= 0 ? "This token's size" : "New token size") : ""}
           ${sel.length || tool === "flip" ? `<span class="aoeflip"><button type="button" class="btn ghost small" data-flip="h" title="Flip left to right">⇋ Flip ${sel.length ? "shape" : "diagram"} left–right</button><button type="button" class="btn ghost small" data-flip="v" title="Flip top to bottom">⇅ Flip ${sel.length ? "shape" : "diagram"} top–bottom</button></span>` : ""}</div>
       </div>
-      <div class="aoeframe">${edgeBtns("top")}${edgeBtns("left")}<div class="aoeboard" style="aspect-ratio:${d.w}/${d.h}"></div>${edgeBtns("right")}${edgeBtns("bottom")}</div>
+      <div class="aoeframe">${edgeBtns("top")}${edgeBtns("left")}<div class="aoeboard" style="aspect-ratio:${d.w * AOE_C + 2 * AOE_F}/${d.h * AOE_C + 2 * AOE_F}"></div>${edgeBtns("right")}${edgeBtns("bottom")}</div>
       <p class="muted small aoehint">${HINT[tool]} Use + and − on each side to grow or shrink the grid from that edge.</p>
       <div class="acts"><button type="button" class="btn ghost" data-x="clear">Clear</button><span class="spacer"></span><button type="button" class="btn ghost" data-x="cancel">Cancel</button><button type="button" class="btn" data-x="save">Save diagram</button></div>
     </div>`;
@@ -110,7 +124,7 @@ function aoeEdit(start, onSave) {
   };
   const cellAt = ev => {
     const svg = dlg.querySelector(".aoeboard svg"); if (!svg) return null;
-    const r = svg.getBoundingClientRect(), x = Math.floor((ev.clientX - r.left) / r.width * d.w), y = Math.floor((ev.clientY - r.top) / r.height * d.h);
+    const r = svg.getBoundingClientRect(), WW = d.w * AOE_C + 2 * AOE_F, HH = d.h * AOE_C + 2 * AOE_F, x = Math.floor(((ev.clientX - r.left) / r.width * WW - AOE_F) / AOE_C), y = Math.floor(((ev.clientY - r.top) / r.height * HH - AOE_F) / AOE_C);
     return x >= 0 && y >= 0 && x < d.w && y < d.h ? [x, y] : null;
   };
   const region = (x, y) => {

@@ -1732,11 +1732,11 @@ input.smname:hover, input.smname:focus { border-color: rgba(255,255,255,.4); out
 
 /* Area-of-effect diagrams */
 .aoefig { margin: 10px 0; display: inline-flex; flex-direction: column; gap: 4px; max-width: 100%; }
-.aoesvg { max-width: min(100%, 340px); height: auto; border-radius: 6px; display: block; }
+.aoesvg { max-width: min(100%, 340px); height: auto; border-radius: 7px; display: block; box-shadow: 0 3px 8px rgba(40,20,5,.35); }
 .aoefig.small .aoesvg { max-width: 200px; }
 .aoelegend { display: flex; flex-wrap: wrap; gap: 10px; font: .76rem var(--ui); color: var(--muted); }
 .aoelegend .lg { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
-.lg.cr { background: #fff; box-shadow: 0 0 0 1px #222; } .lg.mv { background: #111; box-shadow: 0 0 0 1px #ddd; } .lg.en { background: #c62828; }
+.lg.cr { background: radial-gradient(circle at 38% 32%, #f6dfb2, #d2a66a 60%, #8f6535); box-shadow: 0 0 0 1px #6b4a24; } .lg.mv { background: radial-gradient(circle at 38% 32%, #8a6a4c, #4b3220 60%, #26170c); box-shadow: 0 0 0 1px #1a0f07; } .lg.en { background: radial-gradient(circle at 38% 32%, #d8664f, #93321f 60%, #521609); box-shadow: 0 0 0 1px #3a0c04; }
 .statblock .aoelegend, .sbfeat .aoelegend, .eqpop .aoelegend { color: #5a4a3a; }
 .rtedit .mdblock.aoeblock { max-height: none; opacity: 1; padding: 6px 8px; }
 .aoebar { display: flex; align-items: center; gap: 6px; }
