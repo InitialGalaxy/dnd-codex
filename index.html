@@ -607,6 +607,18 @@ body.benchmode main { max-width: none; padding: 0; }
 .scrap.boss { box-shadow: inset 4px 0 0 #a3271b; } .scrap.uniq { box-shadow: inset 4px 0 0 #d07a2c; }
 .scn { display: block; font-weight: 700; font-size: 1rem; line-height: 1.25; } .scs { display: block; font-size: .8rem; color: #6e5f49; font-family: var(--ui); }
 .scrap .dmonly { font-size: .7rem; }
+/* turning a page */
+.tspread { position: relative; }
+.leaf, .leafunder { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+.leaf { z-index: 6; transform-style: preserve-3d; will-change: transform; }
+.leafunder { z-index: 5; }
+.leaf.right, .leafunder.right { left: 50%; width: 50%; } .leaf.left, .leafunder.left { left: 0; width: 50%; } .leaf.full, .leafunder.full { left: 0; width: 100%; }
+.leafface { position: absolute; inset: 0; overflow: hidden !important; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.leafface.back { transform: rotateY(180deg); }
+.leafunder .leafface { backface-visibility: visible; }
+.leaf .leafface.tr { box-shadow: inset 8px 0 14px -8px rgba(80,55,20,.45); } .leaf .leafface.tl { box-shadow: inset -8px 0 14px -8px rgba(80,55,20,.45); }
+.leafshade { position: absolute; inset: 0; z-index: 2; opacity: 0; background: linear-gradient(90deg, rgba(70,45,15,.55), rgba(70,45,15,.1) 50%, rgba(255,240,210,.15)); }
+.bench.narrow .leafface { border-radius: 4px; }
 .tflip, .tltab { display: none; }
 
 /* phones and narrow windows: one page at a time; the list slides in */
@@ -20736,7 +20748,43 @@ function benchTomeHtml(D, t) {
 
 // ----- after drawing: keep scroll places, play the opening -----
 const BENCH_KEEP = {};
-function benchBefore() { ["tpl", "tpr", "scraps"].forEach(id => { const el = document.getElementById(id); if (el) BENCH_KEEP[id] = el.scrollTop; }); BENCH_KEEP.key = (S.beast.tome || "") + "|" + (S.beast.sel || ""); }
+function benchBefore() { ["tpl", "tpr", "scraps"].forEach(id => { const el = document.getElementById(id); if (el) BENCH_KEEP[id] = el.scrollTop; }); BENCH_KEEP.key = (S.beast.tome || "") + "|" + (S.beast.sel || "");
+  // (what the pages showed, for the page that turns over)
+  const sp = document.querySelector(".tspread"), l = document.getElementById("tpl"), r = document.getElementById("tpr");
+  BENCH_OLD = sp ? { l: l && l.innerHTML, r: r && r.innerHTML, ls: l ? l.scrollTop : 0, rs: r ? r.scrollTop : 0, page: sp.classList.contains("p-r") ? "r" : "l" } : null; }
+let BENCH_OLD = null;
+// Turn a page: the old page lifts at its edge and swings over the spine, its back carrying the new facing page.
+// Forward (a creature further down the list, or on to the stat block) turns a right-hand page leftwards; back turns a
+// left-hand page rightwards. On a phone (one page) the old page swings away to the left, or the new one swings in.
+function benchTurn(dir) {
+  const sp = document.querySelector(".tspread"), O = BENCH_OLD; if (!sp || !O) return;
+  const narrow = sp.closest(".bench.narrow"), D = 720, ease = "cubic-bezier(.4,.1,.25,1)";
+  const face = (cls, html, scroll, back) => { const f = document.createElement("div"); f.className = "tpage leafface " + cls + (back ? " back" : ""); f.innerHTML = html || ""; requestAnimationFrame(() => { f.scrollTop = scroll || 0; }); return f; };
+  const layer = (side, html, scroll) => { const u = document.createElement("div"); u.className = "leafunder " + side; u.appendChild(face(side === "full" ? "tl" : side === "left" ? "tl" : "tr", html, scroll)); sp.appendChild(u); return u; };
+  const leafOf = (side, origin) => { const lf = document.createElement("div"); lf.className = "leaf " + side; lf.style.transformOrigin = origin; sp.appendChild(lf); return lf; };
+  let under, leaf, frames;
+  if (narrow) {
+    const oldHtml = O.page === "r" ? O.r : O.l, oldScroll = O.page === "r" ? O.rs : O.ls;
+    const cur = document.getElementById(S.beast.page === "r" ? "tpr" : "tpl");
+    if (dir > 0) { under = null; leaf = leafOf("full", "left center"); leaf.appendChild(face("tl", oldHtml, oldScroll)); leaf.appendChild(face("tr", "", 0, true));
+      frames = [{ transform: "perspective(1800px) rotateY(0deg)" }, { transform: "perspective(1800px) rotateY(-180deg)" }]; }
+    else { under = layer("full", oldHtml, oldScroll); leaf = leafOf("full", "left center"); leaf.appendChild(face("tl", cur ? cur.innerHTML : "", 0)); leaf.appendChild(face("tr", "", 0, true));
+      frames = [{ transform: "perspective(1800px) rotateY(-180deg)" }, { transform: "perspective(1800px) rotateY(0deg)" }]; }
+  } else if (dir > 0) {
+    under = layer("left", O.l, O.ls); leaf = leafOf("right", "left center");
+    leaf.appendChild(face("tr", O.r, O.rs)); leaf.appendChild(face("tl", (document.getElementById("tpl") || {}).innerHTML, 0, true));
+    frames = [{ transform: "perspective(2400px) rotateY(0deg)" }, { transform: "perspective(2400px) rotateY(-180deg)" }];
+  } else {
+    under = layer("right", O.r, O.rs); leaf = leafOf("left", "right center");
+    leaf.appendChild(face("tl", O.l, O.ls)); leaf.appendChild(face("tr", (document.getElementById("tpr") || {}).innerHTML, 0, true));
+    frames = [{ transform: "perspective(2400px) rotateY(0deg)" }, { transform: "perspective(2400px) rotateY(180deg)" }];
+  }
+  const shade = document.createElement("div"); shade.className = "leafshade"; leaf.appendChild(shade);
+  shade.animate([{ opacity: 0 }, { opacity: .35, offset: .5 }, { opacity: 0 }], { duration: D, easing: ease });
+  const a = leaf.animate(frames, { duration: D, easing: ease, fill: "both" });
+  const done = () => { leaf.remove(); if (under) under.remove(); };
+  a.onfinish = done; a.oncancel = done;
+}
 function benchAfter() {
   document.body.classList.toggle("benchmode", route().v === "bestiary");
   const top = document.querySelector(".top"); if (top) document.documentElement.style.setProperty("--toph", top.offsetHeight + "px");
@@ -20755,9 +20803,7 @@ function benchAfter() {
     tome.animate([{ transform: `translate(${a.x + a.w / 2 - tx}px, ${a.y + a.h / 2 - ty}px) scale(${sx}, ${sy})`, opacity: .9 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,.7,.2,1)" });
     if (cover) { cover.style.display = "flex"; const an = cover.animate([{ transform: "perspective(2200px) rotateY(0deg)" }, { transform: "perspective(2200px) rotateY(-178deg)" }], { duration: 650, delay: 380, easing: "cubic-bezier(.45,.05,.3,1)", fill: "both" }); an.onfinish = () => { cover.style.display = "none"; }; }
     tome.querySelectorAll(".tpage").forEach(p => p.animate([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: 900, easing: "ease-out" }));
-  } else if (tome && B.turn && !still && tome.animate) {
-    tome.querySelectorAll(".tpage").forEach((p, i) => p.animate([{ opacity: .15, transform: `translateX(${i ? 14 : -14}px)` }, { opacity: 1, transform: "none" }], { duration: 260, easing: "ease-out" }));
-  }
+  } else if (tome && B.turn && !still && tome.animate) benchTurn(B.turn);
   B.anim = null; B.turn = false;
 }
 
@@ -20766,8 +20812,8 @@ function benchAction(a, el) {
   const B = S.beast;
   if (a === "benchopen") { const r = el.getBoundingClientRect(); B.anim = { x: r.left, y: r.top, w: r.width, h: r.height }; B.tome = el.dataset.v; B.sel = null; B.page = "l"; B.listOpen = false; B.moreOpen = false; window.scrollTo(0, 0); render(); }
   else if (a === "benchclose") { B.tome = null; B.listOpen = false; render(); }
-  else if (a === "benchsel") { if (B.sel !== el.dataset.id) { B.sel = el.dataset.id; B.turn = true; B.page = "l"; BENCH_KEEP.tpl = BENCH_KEEP.tpr = 0; } B.listOpen = false; render(); const l = document.getElementById("tpl"), r = document.getElementById("tpr"); if (l) l.scrollTop = 0; if (r) r.scrollTop = 0; }
-  else if (a === "benchflip") { B.page = B.page === "r" ? "l" : "r"; B.turn = true; render(); }
+  else if (a === "benchsel") { if (B.sel !== el.dataset.id) { const ids = [...document.querySelectorAll(".scrap")].map(x => x.dataset.id); B.turn = ids.indexOf(el.dataset.id) < ids.indexOf(B.sel) ? -1 : 1; B.sel = el.dataset.id; B.page = "l"; BENCH_KEEP.tpl = BENCH_KEEP.tpr = 0; } B.listOpen = false; render(); const l = document.getElementById("tpl"), r = document.getElementById("tpr"); if (l) l.scrollTop = 0; if (r) r.scrollTop = 0; }
+  else if (a === "benchflip") { B.page = B.page === "r" ? "l" : "r"; B.turn = B.page === "r" ? 1 : -1; render(); }
   else if (a === "benchlist") { B.listOpen = !B.listOpen; render(); }
   else return false;
   return true;
@@ -20777,7 +20823,7 @@ document.addEventListener("keydown", ev => { if (ev.key === "Escape" && route().
 (() => { let x0 = null, y0 = 0;
   document.addEventListener("touchstart", ev => { const p = ev.target.closest && ev.target.closest(".bench.narrow .tspread"); x0 = p ? ev.touches[0].clientX : null; y0 = p ? ev.touches[0].clientY : 0; }, { passive: true });
   document.addEventListener("touchend", ev => { if (x0 == null) return; const t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const want = dx < 0 ? "r" : "l"; if ((S.beast.page === "r" ? "r" : "l") !== want) { S.beast.page = want; S.beast.turn = true; render(); } } }, { passive: true });
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const want = dx < 0 ? "r" : "l"; if ((S.beast.page === "r" ? "r" : "l") !== want) { S.beast.page = want; S.beast.turn = want === "r" ? 1 : -1; render(); } } }, { passive: true });
 })();
 
 // ---------- DnD Codex ----------

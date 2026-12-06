@@ -606,6 +606,18 @@ body.benchmode main { max-width: none; padding: 0; }
 .scrap.boss { box-shadow: inset 4px 0 0 #a3271b; } .scrap.uniq { box-shadow: inset 4px 0 0 #d07a2c; }
 .scn { display: block; font-weight: 700; font-size: 1rem; line-height: 1.25; } .scs { display: block; font-size: .8rem; color: #6e5f49; font-family: var(--ui); }
 .scrap .dmonly { font-size: .7rem; }
+/* turning a page */
+.tspread { position: relative; }
+.leaf, .leafunder { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+.leaf { z-index: 6; transform-style: preserve-3d; will-change: transform; }
+.leafunder { z-index: 5; }
+.leaf.right, .leafunder.right { left: 50%; width: 50%; } .leaf.left, .leafunder.left { left: 0; width: 50%; } .leaf.full, .leafunder.full { left: 0; width: 100%; }
+.leafface { position: absolute; inset: 0; overflow: hidden !important; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.leafface.back { transform: rotateY(180deg); }
+.leafunder .leafface { backface-visibility: visible; }
+.leaf .leafface.tr { box-shadow: inset 8px 0 14px -8px rgba(80,55,20,.45); } .leaf .leafface.tl { box-shadow: inset -8px 0 14px -8px rgba(80,55,20,.45); }
+.leafshade { position: absolute; inset: 0; z-index: 2; opacity: 0; background: linear-gradient(90deg, rgba(70,45,15,.55), rgba(70,45,15,.1) 50%, rgba(255,240,210,.15)); }
+.bench.narrow .leafface { border-radius: 4px; }
 .tflip, .tltab { display: none; }
 
 /* phones and narrow windows: one page at a time; the list slides in */
