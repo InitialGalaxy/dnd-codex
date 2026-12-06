@@ -378,7 +378,7 @@ async function updRefresh(info) {
   const pc = info.total ? Math.round((info.done || 0) / info.total * 100) : 0;
   let html = `<p class="muted small">${ver}</p>`;
   if (st === "checking") html += `<p><span class="updspin"></span> Checking GitHub for a newer version…</p>`;
-  else if (st === "available") html += info.exe ? `<p><strong>Build ${info.latest} is out.</strong> Your library stays just as it is.</p><div class="row"><button class="btn" data-act="updinstall">Update to build ${info.latest}</button></div>`
+  else if (st === "available") html += info.exe ? `<p><strong>Build ${info.latest} is out.</strong> Your library stays just as it is.</p>${(info.notes || []).length ? `<div class="updnew"><b>What's new</b><ul>${info.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul></div>` : ""}<div class="row"><button class="btn" data-act="updinstall">Update to build ${info.latest}</button></div>`
     : `<p><strong>A newer version is out.</strong> Close the codex and open it again to get it.</p>`;
   else if (st === "downloading") html += `<p>Downloading build ${info.latest || ""}…</p><div class="updbar2"><i style="width:${pc}%"></i></div><p class="muted small">${((info.done || 0) / 1048576).toFixed(1)} of ${((info.total || 0) / 1048576).toFixed(1)} MB (${pc}%)</p>`;
   else if (st === "ready") html += `<p><strong>Update complete.</strong> Restart the codex to use build ${info.latest}. Anyone connected will be back in a few seconds.</p><div class="row"><button class="btn" data-act="updrestart">Restart now</button></div>`;

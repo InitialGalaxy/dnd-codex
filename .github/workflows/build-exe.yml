@@ -16,6 +16,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -60,9 +62,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $n = "${{ github.run_number }}"
-          $notes = "Download **DnD-Codex.exe**, put it in your DnD Codex folder (where library.json is) and double-click it. Nothing to install. Windows may say 'Windows protected your PC' the first time: click **More info**, then **Run anyway**. Once you have it, it updates itself."
-          $PSNativeCommandUseErrorActionPreference = $true
-          gh release create "exe-$n" DnD-Codex.exe --title "DnD Codex (build $n)" --notes $notes --latest
+          # What changed: every change since the last build, one line each.
+          $prev = git tag -l "exe-*" --sort=-v:refname | Select-Object -First 1
+          $range = if ($prev) { "$prev..HEAD" } else { "HEAD~10..HEAD" }
+          $changes = git log $range --no-merges --format="- %s" | Where-Object { $_ -notmatch "^- (exe build|Merge)" }
+          if (-not $changes) { $changes = "- Small fixes" }
+          $how = "**Getting it:** the codex offers this update when you open it, or use *More → Library file → Codex updates*. New here? Download **DnD-Codex.exe**, put it in your DnD Codex folder (where library.json is) and double-click it. Windows may say 'Windows protected your PC' the first time: click **More info**, then **Run anyway**."
+          $notes = "## What's new`n`n" + ($changes -join "`n") + "`n`n" + $how
+          Set-Content -Path notes.md -Value $notes -Encoding utf8
+          gh release create "exe-$n" DnD-Codex.exe --title "DnD Codex (build $n)" --notes-file notes.md --target $env:GITHUB_SHA --latest
           # Keep the newest three.
           $old = gh release list --limit 50 --json tagName --jq '.[3:][].tagName'
           foreach ($t in $old) { if ($t -like "exe-*") { gh release delete $t --yes --cleanup-tag } }

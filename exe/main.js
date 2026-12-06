@@ -63,7 +63,8 @@ const num = t => parseInt(String(t || "").replace(/\D+/g, ""), 10) || 0;
 async function newer(timeout) {
   const rel = JSON.parse(String(await get(`https://api.github.com/repos/${REPO}/releases/latest`, { timeout })));
   const a = (rel.assets || []).find(x => /\.exe$/i.test(x.name));
-  return num(rel.tag_name) > num(VERSION) && a ? { tag: rel.tag_name, asset: a } : null;
+  const notes = String(rel.body || "").split(/\r?\n/).filter(l => /^\s*[-*] /.test(l)).map(l => l.replace(/^\s*[-*] /, "").trim()).slice(0, 15);
+  return num(rel.tag_name) > num(VERSION) && a ? { tag: rel.tag_name, asset: a, notes } : null;
 }
 const skip = () => fs.existsSync(F("no-auto-update.txt")) || /^(1|yes|on|true)$/i.test(String(process.env.CODEX_NO_AUTOUPDATE || ""));
 // Download a newer version next to this one, checking it arrived whole. onProgress(done, total) as it goes.
@@ -91,7 +92,7 @@ const U = { state: "idle", version: num(VERSION) };
 let latestFound = null;
 const runningCheck = {
   skip, exe: true, info: () => U,
-  check: () => newer(10000).then(n => { latestFound = n || latestFound; if (n && U.state !== "downloading" && U.state !== "ready") Object.assign(U, { state: "available", latest: num(n.tag) }); else if (!n) Object.assign(U, { state: "uptodate", latest: U.version }); return n ? ["DnD Codex.exe"] : []; }),
+  check: () => newer(10000).then(n => { latestFound = n || latestFound; if (n && U.state !== "downloading" && U.state !== "ready") Object.assign(U, { state: "available", latest: num(n.tag), notes: n.notes }); else if (!n) Object.assign(U, { state: "uptodate", latest: U.version }); return n ? ["DnD Codex.exe"] : []; }),
   async checkNow() { Object.assign(U, { state: "checking", error: "" }); try { await this.check(); } catch (e) { Object.assign(U, { state: "failed", error: e.message || String(e) }); } return U; },
   install() { if (!latestFound || U.state === "downloading") return U; Object.assign(U, { state: "downloading", done: 0, total: latestFound.asset.size, error: "" });
     downloadUpdate(latestFound, (n, t) => { U.done = n; U.total = t; }).then(() => { U.state = "ready"; }, e => Object.assign(U, { state: "failed", error: e.message || String(e) })); return U; },
@@ -110,7 +111,7 @@ img{width:64px;height:64px;border-radius:14px}h1{font:600 22px Georgia,serif;mar
 .row{display:flex;gap:10px;justify-content:center;margin-top:20px}button{font:600 15px system-ui,"Segoe UI",sans-serif;padding:10px 22px;border-radius:10px;border:1px solid #3a4150;background:#232834;color:#e8e3d8;cursor:pointer}
 button.go{background:#e8c27a;border-color:#e8c27a;color:#1a1408}button:hover{filter:brightness(1.1)}button:disabled{opacity:.5;cursor:default}
 .spin{width:34px;height:34px;border:3px solid #2a303c;border-top-color:#e8c27a;border-radius:50%;margin:16px auto 4px;animation:s .9s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
-.small{font-size:13px;color:#8d877b}
+.small{font-size:13px;color:#8d877b}.new{text-align:left;margin:14px 0 0;padding:10px 14px;background:#141820;border:1px solid #2c3240;border-radius:10px;max-height:34vh;overflow:auto}.new b{color:#e8c27a;font-size:13px;letter-spacing:.04em;text-transform:uppercase}.new ul{margin:6px 0 0;padding-left:18px;font-size:13.5px;color:#cfc9bc}.new li{margin:3px 0}
 </style></head><body><div class="card"><img src="icon.png" alt=""><h1>DnD <b>Codex</b></h1><div id="v"></div></div>
 <script>
 const v = document.getElementById("v"), post = a => fetch(a, { method: "POST" });
@@ -121,7 +122,8 @@ function show(s) {
     shown = "downloading"; const pc = s.total ? Math.round(s.done / s.total * 100) : 0; document.getElementById("b").style.width = pc + "%";
     document.getElementById("t").textContent = (s.done / 1048576).toFixed(1) + " of " + (s.total / 1048576).toFixed(1) + " MB (" + pc + "%)"; return; }
   const key = s.state + (s.error || ""); if (key === shown) return; shown = key;
-  if (s.state === "offer") v.innerHTML = '<p><strong>New version detected</strong></p><p>Build ' + s.to + ' is out (you have build ' + s.from + '). Update now? Your library stays just as it is.</p><div class="row"><button id="no">Cancel</button><button class="go" id="go">Update</button></div>';
+  const esc = t => String(t).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  if (s.state === "offer") v.innerHTML = '<p><strong>New version detected</strong></p><p>Build ' + s.to + ' is out (you have build ' + s.from + '). Update now? Your library stays just as it is.</p>' + (s.notes && s.notes.length ? '<div class="new"><b>What’s new</b><ul>' + s.notes.map(n => '<li>' + esc(n) + '</li>').join("") + '</ul></div>' : "") + '<div class="row"><button id="no">Cancel</button><button class="go" id="go">Update</button></div>';
   else if (s.state === "done") v.innerHTML = '<p><strong>Update complete</strong></p><p>Restarting the application.</p><div class="row"><button class="go" id="ok">OK</button></div>';
   else if (s.state === "restarting" || s.state === "starting") v.innerHTML = '<div class="spin"></div><p>' + (s.state === "restarting" ? "Restarting…" : "Opening the codex…") + '</p>';
   else if (s.state === "failed") v.innerHTML = '<p><strong>The update didn’t work</strong></p><p class="small">' + s.error + '</p><div class="row"><button id="no">Open without updating</button><button class="go" id="go">Try again</button></div>';
@@ -136,7 +138,7 @@ function show(s) {
 // the new version takes over.
 function offerUpdate(found) {
   return new Promise(resolveStart => {
-    let st = { state: "offer", from: num(VERSION), to: num(found.tag) }, chosen = false;
+    let st = { state: "offer", from: num(VERSION), to: num(found.tag), notes: found.notes }, chosen = false;
     const json = (res, o) => { res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(o || {})); };
     const srv = http.createServer((req, res) => {
       const u = req.url.split("?")[0];
