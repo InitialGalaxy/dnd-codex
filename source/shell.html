@@ -567,9 +567,9 @@ body.casemode main { max-width: none; padding: 0; }
 
 /* ===== Reading a book ===== */
 .rdspread { --text: #2a2016; --muted: #6e5f49; --line: #ccb68b; --panel: #eadbbb; --panel-2: #e2d0ab; --brass: #7a4f15; --bg: #efe3c6; color: var(--text); }
-.rdpage { padding: 0; overflow: hidden; }
+.rdpage { padding: 30px 36px 54px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #b59a6a transparent; }
 .rdview { position: absolute; z-index: 1; overflow: hidden; }
-.rdflow { max-width: none !important; margin: 0; font-size: 1.02rem; line-height: 1.55; orphans: 2; widows: 2; will-change: transform; transition: none; }
+.rdflow { max-width: none !important; margin: 0; font-size: 1.02rem; line-height: 1.55; }
 .rdflow a { color: #7a2e14; }
 .rdflow h1, .rdflow h2, .rdflow h3, .rdflow h4 { break-after: avoid; break-inside: avoid; color: #5d1a0e; font-family: var(--display); }
 .rdflow > h2:first-child { font-size: 1.9rem; margin-top: 0; text-align: center; font-variant: small-caps; border-bottom: 1px solid rgba(120,80,30,.35); padding-bottom: 8px; }
@@ -595,15 +595,15 @@ body.casemode main { max-width: none; padding: 0; }
 .rdcontents ul li button::before { content: "– "; color: #a08860; }
 .rdcontents li button { flex: 1; text-align: left; background: none; border: 0; padding: 2px 0; cursor: pointer; font: 600 1.08rem var(--body); color: #2a2016; border-bottom: 1px dotted rgba(90,60,20,.35); }
 .rdcontents li button:hover, .rdcontents ul li button:hover { color: #7a2e14 !important; }
-.rdnum { position: absolute; bottom: 14px; z-index: 3; font: italic .85rem var(--body); color: #7a6a52; max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.rdnum.l { left: 36px; } .rdnum.r { right: 36px; }
+.rdnum { position: absolute; bottom: 2px; z-index: 3; height: 50px; width: calc(50% - 8px); display: flex; align-items: flex-end; padding: 0 44px 12px; font: italic .85rem var(--body); color: #7a6a52; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; background: linear-gradient(180deg, rgba(242,231,205,0), #f2e7cd 60%); }
+.rdnum.l { left: 2px; } .rdnum.r { right: 2px; justify-content: flex-end; }
 .rdturn { position: absolute; bottom: 0; z-index: 4; width: 46px; height: 46px; border: 0; cursor: pointer; font: 700 1.2rem var(--body); color: #5a4a30; opacity: .75; transition: opacity .15s, transform .15s; }
 .rdturn.prev { left: 0; background: linear-gradient(45deg, #cdb487 0 50%, transparent 50%); padding: 14px 20px 0 0; border-radius: 0 0 0 4px; }
 .rdturn.next { right: 0; background: linear-gradient(-45deg, #cdb487 0 50%, transparent 50%); padding: 14px 0 0 20px; border-radius: 0 0 4px 0; }
 .rdturn:hover { opacity: 1; transform: scale(1.12); } .rdturn:disabled { display: none; }
-.bench.narrow .rdpage.tr { display: none; } .bench.narrow .rdpage.tl { border-radius: 4px; }
+.bench.narrow .rdpage.tr { display: none; } .bench.narrow .rdpage.tl { border-radius: 4px; padding: 22px 18px 54px; }
 .bench.narrow .rdfront { grid-template-columns: 1fr; } .bench.narrow .rdfront > :nth-child(2) { display: none; } .bench.narrow .rdfront.p-r > :nth-child(1) { display: none; } .bench.narrow .rdfront.p-r > :nth-child(2) { display: block; }
-.bench.narrow .rdnum.l { left: 22px; } .bench.narrow .rdnum.r { right: 22px; }
+.bench.narrow .rdnum { width: 50%; padding: 0 40px 12px; } .bench.narrow .rdnum.l { left: 2px; } .bench.narrow .rdnum.r { right: 2px; }
 .rdlist .scraps .scrap .scn { font-size: .95rem; }
 
 /* ===== Bestiary workbench: a wooden table of leather books ===== */
