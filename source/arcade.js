@@ -88,7 +88,7 @@ const arcFoodIcon = c => ARC_FOOD[c.f] ? `<i class="jfi f-${c.f}" aria-hidden="t
 
 // ----- running it (the GM's device) -----
 function arcStart(o) {
-  const g = { gid: "g" + Date.now().toString(36), kind: "bounty", round: 1, phase: "move", turn: 0, score: 0, beast: o.beast, env: o.env || "Jungle",
+  const g = { gid: "g" + Date.now().toString(36), kind: "bounty", round: 1, phase: "move", turn: 0, score: 0, beast: o.beast, env: o.env || "Jungle", hide: o.hide || "", cold: Number(o.cold) || 0,
     hexes: arcHexes(o.size || 2), players: o.players.map(p => Object.assign({ hex: null, pick: null, hand: [arcDraw()], n: 0, done: false }, p)), log: [], trans: [], last: null };
   g.hexes.forEach(h => h.t.push(arcRoll()));
   g.log.unshift(`The hunt begins in the ${g.env}. Every Area rolled its first token.`);
@@ -123,19 +123,23 @@ function arcAct(g, pi, a) {
       for (let step = 0; step < N; step++) { const nb = arcNb(g, at), d0 = arcDist(H[at], H[me]), far = nb.filter(k => arcDist(H[k], H[me]) > d0); if (!nb.length) break; at = arcPick(far.length ? far : nb); }
       if (at === me) keep.push(tok); else H[at].t.push(tok); }); H[me].t = keep; }
   else if (K === "trap") { if (!H[a.hex]) return; for (let i = 0; i < N; i++) H[a.hex].t.push(c.f); }
-  else if (K === "alarm") { const h = H[a.hex], f = c.f || a.f; if (!h) return; let k = 0; for (let i = 0; i < N; i++) { const j = h.t.indexOf(f); if (j < 0) break; h.t.splice(j, 1); k++; } if (!k) return; }
+  else if (K === "alarm") { const h = H[a.hex], f = c.f || a.f; if (!h || !ARC_FOOD[f]) return; let k = 0; for (let i = 0; i < N; i++) { const j = h.t.indexOf(f); if (j < 0) break; h.t.splice(j, 1); k++; }
+    if (!k && arcSeen(g, a.hex)) return; if (!arcSeen(g, a.hex)) g.log.unshift(k ? `The alarm scattered ${k} hidden ${ARC_FOOD[f][0].toLowerCase()} track${k === 1 ? "" : "s"}.` : `The alarm went off over empty ground.`); }
   else if (K === "transmog") { if (!g.players.some(x => x.cid === a.who)) return; g.trans.push(a.who); }
   else if (K === "trail") g.score = (g.score || 0) + (Number(c.amt) || 0);
   p.hand.splice(a.i, 1); g.last = { who: p.name, card: arcCardName(c), at: Date.now() };
   g.log.unshift(`${p.name} played ${arcCardName(c)}${K === "transmog" ? " on " + ((g.players.find(x => x.cid === a.who) || {}).name || "") : ""}.`);
   if (!p.hand.length) { g.turn++; arcSkipEmpty(g); }
 }
+// Which Areas show their tokens: all of them, only where a hunter stands ("signs"), or none ("all" hidden).
+const arcSeen = (g, i) => !g.hide || (g.hide === "signs" && g.players.some(p => p.hex === i));
 function arcCollect(g) {
   const got = []; let delta = 0;
   [...new Set(g.players.map(p => p.hex))].forEach(i => { const h = g.hexes[i]; if (!h) return; const trans = g.players.some(p => p.hex === i && g.trans.includes(p.cid));
     const d = h.t.reduce((s, tok) => s + arcVal(g, tok, trans), 0); if (h.t.length) got.push({ i, d, n: h.t.length }); delta += d; h.t = []; });
   g.score += delta; g.collected = got; g.phase = "collect"; g.trans = [];
   g.log.unshift(`Collected ${got.reduce((s, x) => s + x.n, 0)} tokens: trail ${delta >= 0 ? "+" : ""}${delta} (now ${g.score > 0 ? "+" : ""}${g.score}).`);
+  if (g.cold && g.round % g.cold === 0) { g.score -= 1; g.cooled = g.round; g.log.unshift(`The trail is going cold: −1 (now ${g.score > 0 ? "+" : ""}${g.score}).`); }
   if (g.score >= g.beast.track) { g.phase = "end"; g.result = "found"; const p = arcPick(g.players); g.foundAt = p.hex; g.log.unshift(`The ${g.beast.name} is found, in ${p.name}'s Area!`); return; }
   if (g.score <= g.beast.rec) { g.phase = "end"; g.result = "lost"; g.log.unshift(`The ${g.beast.name}'s trail goes cold. It escaped.`); return; }
   clearTimeout(ARC.timer); ARC.timer = setTimeout(() => { const g2 = arcGame(); if (!g2 || g2.gid !== g.gid || g2.phase !== "collect") return; arcForage(g2); arcSave(g2); }, 3200);
@@ -181,6 +185,9 @@ function viewArcadeNew() {
         <label><span>Diet</span><select id="an-diet">${Object.entries(ARC_FOOD).map(([k, [n]]) => `<option value="${k}"${k === (pb.diet || "c") ? " selected" : ""}>${n}</option>`).join("")}</select></label></div>
       <div class="jrow"><label><span>Tracking score</span><input id="an-track" type="number" min="1" value="${pb.track || 8}"></label><label><span>Recession score</span><input id="an-rec" type="number" max="-1" value="${pb.rec || -5}"></label>
         <label><span>Environment</span><input id="an-env" value="Jungle"></label><label><span>Board</span><select id="an-size"><option value="2">19 Areas</option><option value="3">37 Areas</option></select></label></div>
+      <div class="jrow"><label><span>Tokens</span><select id="an-hide"><option value="signs" selected>Hidden: hunters read the signs where they stand</option><option value="all">Hidden: completely</option><option value="">Visible to everyone</option></select></label>
+        <label><span>The trail goes cold</span><select id="an-cold"><option value="0">Never</option><option value="3" selected>−1 every 3 rounds</option><option value="2">−1 every 2 rounds</option><option value="1">−1 every round</option></select></label></div>
+      <p class="jhint">Hidden tokens show face down: everyone sees how many tracks an Area holds, but not what they are. With <i>read the signs</i>, the Areas a hunter is standing in show theirs. A trail that goes cold keeps the hunt moving and makes losing possible.</p>
       <p class="jhint" id="an-diethint"></p><p class="jhint" id="an-from">${pe && bhOf(pe[1]) ? `Trail filled in from the ${esc(pre)}'s bestiary entry.` : ""}</p>
       <h2>Hunters</h2><p class="jhint">Initiative is rolled for you; change it to what was rolled at the table. Hand size is the Survival modifier (at least 1).</p>
       <div class="jhunters">${chars.map(([id, c]) => `<label class="jhunter"><input type="checkbox" value="${esc(id)}"><span class="jn">${esc(c.name)}</span>
@@ -202,7 +209,7 @@ document.addEventListener("submit", ev => { if (!ev.target || ev.target.id !== "
     return { cid, name: c.name || "Hunter", img: c.token || c.image || "", init: Number(l.querySelector(".an-init").value) || 0, surv: Number(l.querySelector(".an-surv").value) || 0 }; });
   if (!players.length) { toast("Tick at least one hunter."); return; }
   const track = Math.max(1, Number(f.querySelector("#an-track").value) || 8), rec = Math.min(-1, Number(f.querySelector("#an-rec").value) || -5);
-  arcStart({ beast: { name: f.querySelector("#an-beast").value.trim() || "behemoth", diet: f.querySelector("#an-diet").value, track, rec }, env: f.querySelector("#an-env").value.trim() || "Jungle", size: Number(f.querySelector("#an-size").value) || 2, players }); });
+  arcStart({ beast: { name: f.querySelector("#an-beast").value.trim() || "behemoth", diet: f.querySelector("#an-diet").value, track, rec }, env: f.querySelector("#an-env").value.trim() || "Jungle", size: Number(f.querySelector("#an-size").value) || 2, hide: f.querySelector("#an-hide").value, cold: Number(f.querySelector("#an-cold").value) || 0, players }); });
 
 // ----- the game: the TV (GM) or the controller (a phone) -----
 function viewArcadeGame() {
@@ -221,8 +228,9 @@ function arcBoardSvg(g, o) {
     out += `<g class="jhex${o.tap ? " tap" : ""}" data-hex="${i}"><path d="${hex(cx, cy, s * .97)}" fill="url(#jhx)" stroke="${sel ? "#ffe39a" : found ? "#ff7a5a" : "#2a1d0e"}" stroke-width="${sel || found ? 9 : 4}"/>`;
     // foliage around the rim
     out += `<g opacity=".55">${[0, 1, 2, 3, 4, 5].map(k => { const a = Math.PI / 3 * k + (i % 3) * .4, r = s * .7; return `<path d="M${cx + Math.cos(a) * r} ${cy + Math.sin(a) * r} q ${Math.cos(a + 1) * 22} ${Math.sin(a + 1) * 22} ${Math.cos(a) * 18} ${Math.sin(a) * 18}" stroke="#1d3a12" stroke-width="10" stroke-linecap="round" fill="none"/>`; }).join("")}</g>`;
-    const T = h.t, n = T.length; T.forEach((tok, j) => { const ang = (j / Math.max(1, n)) * Math.PI * 2 - Math.PI / 2, rr = n > 1 ? s * (n > 6 ? .45 : .34) : 0, x = cx + Math.cos(ang) * rr, y = cy + Math.sin(ang) * rr, R = n > 6 ? s * .15 : s * .19, F = ARC_FOOD[tok];
-      out += `<g filter="url(#jsh)"><circle cx="${x}" cy="${y}" r="${R}" fill="${F[2]}" stroke="#f3e6c2" stroke-width="4"/><text x="${x}" y="${y + R * .38}" text-anchor="middle" font-size="${R * 1.05}">${F[1]}</text></g>`; });
+    const T = h.t, n = T.length, shown = arcSeen(g, i) || o.all; T.forEach((tok, j) => { const ang = (j / Math.max(1, n)) * Math.PI * 2 - Math.PI / 2, rr = n > 1 ? s * (n > 6 ? .45 : .34) : 0, x = cx + Math.cos(ang) * rr, y = cy + Math.sin(ang) * rr, R = n > 6 ? s * .15 : s * .19, F = ARC_FOOD[tok];
+      out += shown ? `<g filter="url(#jsh)"><circle cx="${x}" cy="${y}" r="${R}" fill="${F[2]}" stroke="#f3e6c2" stroke-width="4"/><text x="${x}" y="${y + R * .38}" text-anchor="middle" font-size="${R * 1.05}">${F[1]}</text></g>`
+        : `<g filter="url(#jsh)"><circle cx="${x}" cy="${y}" r="${R}" fill="#6a4a24" stroke="#c9a25a" stroke-width="4"/><text x="${x}" y="${y + R * .42}" text-anchor="middle" font-size="${R * 1.1}" fill="#f0dcae" font-family="Georgia,serif" font-weight="700">?</text></g>`; });
     if (got) out += `<text class="jgot" x="${cx}" y="${cy - s * .55}" text-anchor="middle" font-size="${s * .42}" fill="${got.d > 0 ? "#9ff08a" : got.d < 0 ? "#ff8f7a" : "#f3e6c2"}">${got.d > 0 ? "+" : ""}${got.d}</text>`;
     if (found) out += `<text x="${cx}" y="${cy + s * .2}" text-anchor="middle" font-size="${s * .7}">🐉</text>`;
     out += `</g>`; });
@@ -247,7 +255,7 @@ function arcTvHtml(g) {
   const ord = arcOrder(g), cur = g.phase === "cards" ? ord[g.turn] : -1, recent = g.last && Date.now() - g.last.at < 6000 ? g.last : null;
   return `<section class="jtv jungle" id="jtv">
     <header class="jhead"><div class="jsign"><b>Behemoth Bounty</b><small>Tracking the ${esc(g.beast.name)} · ${esc(ARC_FOOD[g.beast.diet][0].toLowerCase())} · ${esc(g.env)}</small></div>
-      <div class="jround">Round ${g.round}<small>Tracking +${g.beast.track} · Recession ${g.beast.rec}</small></div></header>
+      <div class="jround">Round ${g.round}<small>Tracking +${g.beast.track} · Recession ${g.beast.rec}${g.hide ? ` · ${g.hide === "signs" ? "hidden tracks" : "all tracks hidden"}` : ""}${g.cold ? ` · goes cold every ${g.cold === 1 ? "round" : g.cold + " rounds"}` : ""}</small></div></header>
     <div class="jphase">${arcPhaseText(g)}</div>
     <div class="jmain"><div class="jboardwrap">${arcBoardSvg(g, { tap: g.phase === "move" && !!ARC.gmFor, sel: null })}</div>
       <aside class="jside"><div class="jcard jinit"><h3>Hunters</h3>${ord.map(i => { const p = g.players[i];
@@ -276,7 +284,7 @@ function arcPhoneHtml(g) {
   if (g.phase === "move") { const sent = (S.arcade && S.arcade.get("p-" + VLIVE_ID)) || {}, locked = me.pick != null || (sent.gid === g.gid && sent.round === g.round && Number.isInteger(sent.pick)), sel = ARC.pick != null ? ARC.pick : locked ? (me.pick != null ? me.pick : sent.pick) : null;
     body = `<div class="jpphase">${locked ? "Locked in. Waiting for the others…" : "Pick your Area"}<small>Any Area. Everyone's picks show at once.</small></div>
       <div class="jpboard">${arcBoardSvg(g, { tap: true, sel })}</div>
-      ${sel != null ? `<p class="jpinfo">This Area holds: ${g.hexes[sel].t.length ? g.hexes[sel].t.map(t => ARC_FOOD[t][1]).join(" ") : "nothing yet"}</p>` : ""}
+      ${sel != null ? `<p class="jpinfo">This Area holds: ${!g.hexes[sel].t.length ? "nothing yet" : arcSeen(g, sel) ? g.hexes[sel].t.map(t => ARC_FOOD[t][1]).join(" ") : `${g.hexes[sel].t.length} hidden track${g.hexes[sel].t.length === 1 ? "" : "s"}`}</p>` : ""}
       <button class="jbtn big" data-act="arclock"${sel == null ? " disabled" : ""}>${locked ? "Change to this Area" : "Lock in this Area"}</button>`; }
   else if (g.phase === "cards") {
     const c = ARC.card != null ? me.hand[ARC.card] : null;
@@ -291,9 +299,10 @@ function arcPhoneHtml(g) {
 function arcTargetHtml(g, me, c) {
   const K = arcKind(c), fixed = K === "alarm" && c.f;
   const need = K === "trap" || fixed ? "hex" : K === "alarm" ? "hexkind" : K === "transmog" ? "who" : "", h = ARC.cardHex != null ? g.hexes[ARC.cardHex] : null;
-  const ready = !need || (need === "hex" && h && (!fixed || h.t.includes(c.f))) || (need === "hexkind" && h && ARC.cardKind && h.t.includes(ARC.cardKind)) || (need === "who" && ARC.cardWho);
-  return `<div class="jtarget">${need === "hex" || need === "hexkind" ? `<p class="jpinfo">${fixed ? `Tap an Area with ${ARC_FOOD[c.f][0].toLowerCase()} food in it` : need === "hex" ? "Tap the Area to place it in" : "Tap the Area, then the token to destroy"}</p><div class="jpboard small">${arcBoardSvg(g, { tap: true, sel: ARC.cardHex })}</div>` : ""}
-    ${need === "hexkind" && h ? `<div class="jkinds">${[...new Set(h.t)].map(k => `<button type="button" class="jbtn${ARC.cardKind === k ? "" : " ghost"}" data-act="arckind" data-v="${k}">${ARC_FOOD[k][1]} ${ARC_FOOD[k][0]}</button>`).join("") || `<span class="jpinfo">Nothing to destroy there.</span>`}</div>` : ""}
+  const blind = h && !arcSeen(g, ARC.cardHex);
+  const ready = !need || (need === "hex" && h && (!fixed || blind || h.t.includes(c.f))) || (need === "hexkind" && h && ARC.cardKind && (blind || h.t.includes(ARC.cardKind))) || (need === "who" && ARC.cardWho);
+  return `<div class="jtarget">${need === "hex" || need === "hexkind" ? `<p class="jpinfo">${fixed ? `Tap an Area with ${ARC_FOOD[c.f][0].toLowerCase()} food in it${g.hide ? " (or gamble on a hidden one)" : ""}` : need === "hex" ? "Tap the Area to place it in" : g.hide ? "Tap the Area, then the food to scare off (hidden Areas are a gamble)" : "Tap the Area, then the token to destroy"}</p><div class="jpboard small">${arcBoardSvg(g, { tap: true, sel: ARC.cardHex })}</div>` : ""}
+    ${need === "hexkind" && h ? `<div class="jkinds">${(blind ? ["h", "c", "o"] : [...new Set(h.t)]).map(k => `<button type="button" class="jbtn${ARC.cardKind === k ? "" : " ghost"}" data-act="arckind" data-v="${k}">${ARC_FOOD[k][1]} ${ARC_FOOD[k][0]}</button>`).join("") || `<span class="jpinfo">Nothing to destroy there.</span>`}</div>` : ""}
     ${need === "who" ? `<div class="jkinds">${g.players.map(p => `<button type="button" class="jbtn${ARC.cardWho === p.cid ? "" : " ghost"}" data-act="arcwho" data-v="${esc(p.cid)}">${esc(p.name)}</button>`).join("")}</div>` : ""}
     <button class="jbtn big" data-act="arcplay"${ready ? "" : " disabled"}>Play ${esc(arcCardName(c))}</button></div>`;
 }
