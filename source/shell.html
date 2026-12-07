@@ -826,6 +826,55 @@ body.arcfull .jgm { opacity: .35; } body.arcfull .jgm:hover { opacity: 1; }
 .jcardc.big .jfi { width: 58px; height: 58px; font-size: 2rem; }
 .jhand .jcardc { width: 148px; } .jhand .jcardc b { font-size: .86rem; overflow-wrap: anywhere; }
 .jdrows { display: grid; gap: 18px; } .jdrow h3 { margin: 0 0 8px; font: 700 .8rem var(--ui); letter-spacing: .14em; text-transform: uppercase; color: #cfc19a; }
+/* ----- Behemoth Bounty setup: form on the left, the rules leaflet on the right (PC) ----- */
+.arcsplit { display: grid; gap: 26px; align-items: start; }
+@media (min-width: 1100px) { .arcsplit { grid-template-columns: minmax(420px, 1fr) minmax(520px, 1.15fr); } .arcsplit > .jpanel { max-width: none; position: sticky; top: 84px; } .jrulesbtn { display: none !important; } }
+@media (max-width: 1099px) { .jrules { display: none; } .jrulesw.open .jrules { display: block; margin-top: 12px; } }
+.jrules { --ink: #231a12; --red: #b5281d; --mustard: #d9a21b; --orange: #d4631c; --brown: #6b3b17; position: relative; color: var(--ink); padding: 0 34px 26px; border-radius: 3px;
+  font: 1rem/1.5 Alegreya, Georgia, serif; transform: rotate(.35deg);
+  background: linear-gradient(90deg, transparent calc(50% - 1px), rgba(90,60,20,.18) 50%, rgba(255,255,255,.35) calc(50% + 1px), transparent calc(50% + 3px)),
+    radial-gradient(ellipse at 15% 10%, rgba(255,255,255,.35), transparent 50%), radial-gradient(ellipse at 90% 95%, rgba(140,90,30,.22), transparent 55%),
+    repeating-radial-gradient(circle at 30% 40%, rgba(120,80,30,.035) 0 1px, transparent 1px 3px), #f1e3c0;
+  box-shadow: 0 24px 40px rgba(0,0,0,.55), inset 0 0 60px rgba(120,80,30,.25), inset 0 0 0 1px rgba(90,60,20,.3); }
+.jrules::after { content: ""; position: absolute; right: 0; top: 0; width: 46px; height: 46px; background: linear-gradient(225deg, #1c3214 50%, #d8c79c 50%, #f1e3c0); box-shadow: -3px 3px 6px rgba(0,0,0,.2); border-bottom-left-radius: 4px; }
+.rstripe { display: flex; flex-direction: column; gap: 3px; margin: 0 -34px; padding-top: 18px; } .rstripe i { height: 7px; } .rstripe i:nth-child(1) { background: var(--mustard); } .rstripe i:nth-child(2) { background: var(--orange); } .rstripe i:nth-child(3) { background: var(--red); } .rstripe i:nth-child(4) { background: var(--brown); }
+.rhead { position: relative; text-align: center; padding: 18px 0 12px; border-bottom: 3px double var(--ink); margin-bottom: 16px; }
+.rtitle { margin: 0; font: 900 italic clamp(2.4rem, 3.6vw, 3.6rem)/.9 "Alegreya Sans", "Trebuchet MS", sans-serif; text-transform: uppercase; letter-spacing: .02em; color: var(--red);
+  text-shadow: 3px 3px 0 var(--ink), 5px 5px 0 var(--mustard); transform: skewX(-6deg); }
+.rsub { margin: 10px 0 0; font: 700 .85rem "Alegreya Sans", sans-serif; letter-spacing: .22em; text-transform: uppercase; }
+.rage { position: absolute; right: -6px; top: 8px; width: 82px; height: 82px; border-radius: 50%; display: grid; place-items: center; text-align: center; transform: rotate(12deg);
+  background: var(--mustard); color: var(--ink); font: 800 .68rem/1.15 "Alegreya Sans", sans-serif; text-transform: uppercase; box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--mustard); }
+.rcols { columns: 2 300px; column-gap: 34px; column-rule: 1px dashed rgba(35,26,18,.35); }
+.rcols > section, .rcols > aside { break-inside: avoid; margin: 0 0 16px; }
+.jrules h3 { display: inline-block; margin: 0 0 8px; padding: 3px 10px 2px; background: var(--ink); color: #f1e3c0; font: 800 italic 1rem "Alegreya Sans", sans-serif; letter-spacing: .1em; text-transform: uppercase; transform: skewX(-8deg); box-shadow: 3px 3px 0 var(--red); }
+.jrules p { margin: 0 0 8px; } .jrules b { font-weight: 700; }
+.requip { margin: 0; padding-left: 18px; } .requip li { margin: 3px 0; }
+.rtok { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; font-style: normal; font-size: .85em; vertical-align: -.35em; border: 2px solid var(--ink); }
+.rtok.f-h { background: #8fc77f; } .rtok.f-c { background: #e48a7a; } .rtok.f-o { background: #8cc0e8; } .rtok.k-alarm { background: #f5d465; } .rtok.k-transmog { background: #d6cce6; }
+.rtable { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font: .9rem "Alegreya Sans", sans-serif; text-align: center; }
+.rtable th { background: var(--red); color: #fff3dc; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; padding: 5px 4px; border: 2px solid var(--ink); }
+.rtable td { border: 2px solid var(--ink); padding: 5px 4px; background: rgba(255,255,255,.3); } .rtable td:first-child { text-align: left; font-weight: 700; }
+.rtable.small td, .rtable.small th { font-size: .78rem; }
+.rsteps { list-style: none; margin: 0 0 8px; padding: 0; } .rsteps li { position: relative; padding-left: 38px; margin: 0 0 8px; min-height: 28px; }
+.rnum { position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--mustard); font: 900 1rem "Alegreya Sans", sans-serif; box-shadow: 2px 2px 0 var(--red); }
+.rcards { margin: 0; display: grid; gap: 6px; } .rcards div { display: grid; grid-template-columns: 116px 1fr; gap: 8px; align-items: baseline; padding-bottom: 6px; border-bottom: 1px dotted rgba(35,26,18,.35); }
+.rcards dt { color: var(--ink) !important; font: 800 .92rem "Alegreya Sans", sans-serif; text-transform: uppercase; letter-spacing: .04em; } .rcards dd { margin: 0; font-size: .95rem; }
+.rwin { padding: 10px 12px; border: 3px solid var(--red); outline: 2px solid var(--ink); outline-offset: -8px; background: rgba(217,162,27,.16); }
+.rwin h3 { box-shadow: 3px 3px 0 var(--mustard); }
+.rhint { padding: 10px 14px; border-radius: 10px; background: var(--mustard); border: 2px solid var(--ink); transform: rotate(-1deg); box-shadow: 4px 4px 0 var(--ink); }
+.rhint > b { font: 900 italic 1.05rem "Alegreya Sans", sans-serif; text-transform: uppercase; color: var(--red); } .rhint p { margin: 4px 0 0; font-size: .95rem; }
+.rfoot { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 3px double var(--ink); font: 700 .72rem "Alegreya Sans", sans-serif; letter-spacing: .2em; text-transform: uppercase; color: var(--brown); }
+@media (max-width: 640px) { .jrules { padding: 0 16px 18px; transform: none; background: radial-gradient(ellipse at 15% 10%, rgba(255,255,255,.35), transparent 50%), radial-gradient(ellipse at 90% 95%, rgba(140,90,30,.22), transparent 55%), #f1e3c0; } .rtable td:first-child { white-space: nowrap; font-size: .8rem; } .rtable th { font-size: .62rem; letter-spacing: .02em; } .rstripe { margin: 0 -16px; } .rage { width: 64px; height: 64px; font-size: .55rem; right: -4px; } .rcards div { grid-template-columns: 1fr; gap: 2px; } }
+/* ----- the card deck editor fills the page on PC ----- */
+@media (min-width: 1100px) {
+  .jdeck .jpanel.jedit { max-width: none; padding: 26px 30px; }
+  .jdeck .jeditgrid { grid-template-columns: minmax(0, 1fr) 300px; gap: 36px; }
+  .jdeck .jedit .jrow { gap: 18px; } .jdeck .jedit input, .jdeck .jedit select, .jdeck .jedit textarea { font-size: 1.1rem; padding: 12px 14px; }
+  .jdeck .jedit textarea { min-height: 150px; } .jdeck .jedit h2 { font-size: 1.6rem; }
+  .jdeck .jeditprev .jcardc.big { min-height: 400px; padding: 20px 18px; gap: 14px; font-size: 1.1rem; justify-content: flex-start; } .jdeck .jeditprev .jcardc.big b { font-size: 1.45rem; }
+  .jdeck .jeditprev .jcardc.big .jfi { width: 90px; height: 90px; font-size: 3rem; }
+  div.jdeck { gap: 20px; } .jdeckc { width: 200px; }
+}
 /* ===== Supplement books: the bookcase ===== */
 body.casemode main { max-width: none; padding: 0; }
 .casepage { display: flex; flex-direction: column; min-height: calc(100dvh - var(--toph, 60px)); background: radial-gradient(ellipse 60% 55% at 50% 45%, rgba(255,190,120,.07), transparent 70%), linear-gradient(180deg, var(--bg), #0b0e14); }

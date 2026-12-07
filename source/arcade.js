@@ -187,7 +187,7 @@ function viewArcadeNew() {
   const pe = pre && beasts.find(([, e]) => e.title === pre), pb = pe ? bhOf(pe[1]) || {} : {};
   const surv = c => { try { return cSkill(c, "survival"); } catch (e) { return 0; } }, ini = c => { try { return parseInt(cInit(c), 10) || 0; } catch (e) { return 0; } };
   return `<section class="arcset jungle"><a class="arcback" href="#arcade">← The Arcade</a><h1 class="jtitle">Behemoth Bounty</h1><p class="jsub">Set up the hunt</p>
-    <form id="arcnew" class="jpanel">
+    <div class="arcsplit"><form id="arcnew" class="jpanel">
       <div class="jrow"><label><span>Behemoth</span><input id="an-beast" list="an-beasts" placeholder="Name of the behemoth" value="${esc(pre)}"><datalist id="an-beasts">${beasts.map(([, e]) => `<option value="${esc(e.title)}">${isBehemoth(e) ? "Behemoth" : ""}</option>`).join("")}</datalist></label>
         <label><span>Diet</span><select id="an-diet">${Object.entries(ARC_FOOD).map(([k, [n]]) => `<option value="${k}"${k === (pb.diet || "c") ? " selected" : ""}>${n}</option>`).join("")}</select></label></div>
       <div class="jrow"><label><span>Tracking score</span><input id="an-track" type="number" min="1" value="${pb.track || 8}"></label><label><span>Recession score</span><input id="an-rec" type="number" max="-1" value="${pb.rec || -5}"></label>
@@ -199,7 +199,7 @@ function viewArcadeNew() {
       <h2>Hunters</h2><p class="jhint">Initiative is rolled for you; change it to what was rolled at the table. Hand size is half the Survival modifier, rounded down (at least 1).</p>
       <div class="jhunters">${chars.map(([id, c]) => `<label class="jhunter"><input type="checkbox" value="${esc(id)}"><span class="jn">${esc(c.name)}</span>
         <span class="jf"><small>Initiative</small><input type="number" class="an-init" value="${ini(c) + 1 + Math.floor(Math.random() * 20)}"></span><span class="jf"><small>Survival</small><input type="number" class="an-surv" value="${surv(c)}"></span></label>`).join("")}</div>
-      <div class="jacts"><button class="jbtn" type="submit">Start the hunt</button> <a class="jbtn ghost" href="#arcade-cards">View and make cards</a></div></form></section>`;
+      <div class="jacts"><button class="jbtn" type="submit">Start the hunt</button> <a class="jbtn ghost" href="#arcade-cards">View and make cards</a></div></form>${arcRulesHtml()}</div></section>`;
 }
 document.addEventListener("change", ev => { if (ev.target && ev.target.id === "an-diet") arcDietHint(); if (ev.target && ev.target.id === "an-beast") arcBeastFill(); });
 document.addEventListener("input", ev => { if (ev.target && ev.target.id === "an-beast") arcBeastFill(); });
@@ -409,3 +409,53 @@ document.addEventListener("click", ev => { const el = ev.target.closest && ev.ta
   else if (a === "arcdcancel") { ARC.edit = null; render(); }
   else if (a === "arcddel") { const c = D.custom.find(x => x.id === el.dataset.id); if (!c || !confirm(`Delete “${c.name || "this card"}”?`)) return; D.custom = D.custom.filter(x => x !== c); if (ARC.edit === c.id) ARC.edit = null; arcDeckSave(D); render(); }
 });
+
+// ----- the rules sheet beside the setup (PC), styled like the folded rules leaflet from an old board game box -----
+function arcRulesHtml() {
+  const tok = f => `<i class="rtok f-${f}">${ARC_FOOD[f][1]}</i>`;
+  const n = k => `<b class="rnum">${k}</b>`;
+  return `<div class="jrulesw"><button type="button" class="jbtn ghost jrulesbtn" data-act="arcrulestog">📜 How to play</button>
+  <article class="jrules" aria-label="Rules of play">
+    <div class="rstripe" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <header class="rhead"><span class="rage">For 1–6 Hunters<br>Ages 10 &amp; up</span>
+      <h2 class="rtitle">Behemoth<br>Bounty</h2><p class="rsub">The Great Jungle Tracking Game · Rules of Play</p></header>
+    <div class="rcols">
+      <section><h3>Object of the Game</h3>
+        <p>A great behemoth has fled into the wilds. Work together to follow its tracks across the land and <b>find it before its trail goes cold!</b> The whole party wins or loses together.</p></section>
+      <section><h3>Equipment</h3>
+        <ul class="requip"><li><b>1 Game Board</b> of hexagonal Areas (19 or 37)</li><li><b>Food Tokens</b> in three kinds: ${tok("h")} Herbivorous, ${tok("c")} Carnivorous and ${tok("o")} Piscivorous</li>
+          <li><b>1 Hunter Pawn</b> for each player</li><li><b>1 Deck of Hunting Cards</b></li><li><b>1 Trail Track</b>, running from <i>Lost</i> to <i>Found</i></li></ul></section>
+      <section><h3>The Behemoth</h3>
+        <p>Every behemoth has a <b>diet</b>, a <b>tracking score</b> (positive) and a <b>recession score</b> (negative), found in its stat block.</p>
+        <table class="rtable"><thead><tr><th>It eats</th><th>Leads to it<br>+1</th><th>Drives it off<br>−1</th><th>No effect</th></tr></thead>
+          <tbody>${["h", "c", "o"].map(d => { const r = ARC_REC[d], x = ["h", "c", "o"].find(k => k !== d && k !== r); return `<tr><td>${tok(d)} ${ARC_FOOD[d][0]}</td><td>${tok(d)}</td><td>${tok(r)}</td><td>${tok(x)}</td></tr>`; }).join("")}</tbody></table>
+        <p><b>Stealthy</b> behemoths hide their tracks: Food Tokens lie <b>face down</b>, and only the Areas where a Hunter stands are turned face up. Tokens a Hunter places or lures in with a card are always face up.</p>
+        <p><b>Elusive</b> behemoths' trails go cold: at the end of the round the Trail moves <b>1 toward Lost</b>.</p>
+        <table class="rtable small"><thead><tr><th>Elusiveness</th><th>0</th><th>1</th><th>2</th><th>3</th></tr></thead><tbody><tr><td>Goes cold</td><td>Never</td><td>Every 3rd round</td><td>Every 2nd round</td><td>Every round</td></tr></tbody></table></section>
+      <section><h3>Setting Up</h3>
+        <ol class="rsteps"><li>${n(1)}Each Hunter rolls <b>initiative</b>. This is the order cards are played in.</li>
+          <li>${n(2)}Each Hunter draws <b>1 Hunting Card</b>. A Hunter may hold cards up to <b>half their Survival modifier</b>, rounded down (at least 1).</li>
+          <li>${n(3)}Roll a d6 for <b>every Area</b> and place a Food Token there:</li></ol>
+        <table class="rtable small"><thead><tr><th>d6</th><th>1–2</th><th>3–4</th><th>5–6</th></tr></thead><tbody><tr><td>Token</td><td>${tok("h")}</td><td>${tok("c")}</td><td>${tok("o")}</td></tr></tbody></table>
+        <p>The Trail starts at <b>0</b>.</p></section>
+      <section><h3>How to Play</h3><p>Each round has five steps:</p>
+        <ol class="rsteps"><li>${n(1)}<b>MOVE.</b> Every Hunter secretly picks <b>any</b> Area. All moves are revealed at once.</li>
+          <li>${n(2)}<b>CARDS.</b> In initiative order, each Hunter may play <b>one</b> card, or pass and save their cards.</li>
+          <li>${n(3)}<b>COLLECT.</b> Every Area with a Hunter in it is cleared. Each token moves the Trail +1, −1 or not at all. An Area is collected only once, however many Hunters share it.</li>
+          <li>${n(4)}<b>FORAGE.</b> Roll a d6 for every Area and add a new token. Uncollected tokens stay, so tracks pile up!</li>
+          <li>${n(5)}<b>DRAW.</b> Each Hunter draws 1 card, if their hand isn't full.</li></ol></section>
+      <section><h3>Hunting Cards</h3>
+        <dl class="rcards"><div><dt>${tok("c")} Lure</dt><dd>Tokens of its food in the Areas next to yours move into your Area.</dd></div>
+          <div><dt>${tok("h")} Repel</dt><dd>Tokens of its food in your Area scatter to the Areas around it.</dd></div>
+          <div><dt>${tok("o")} Trap</dt><dd>Place a token of its food in any Area.</dd></div>
+          <div><dt><i class="rtok k-alarm">⏰</i> Alarm</dt><dd>Destroy one token of any kind in any Area.</dd></div>
+          <div><dt><i class="rtok k-transmog">💨</i> Transmog</dt><dd>For one round, a Hunter's untouched food counts as +1.</dd></div></dl></section>
+      <section class="rwin"><h3>Winning the Game</h3>
+        <p>When the Trail reaches the <b>tracking score</b>, the behemoth is <b>FOUND!</b> It appears in a random Area occupied by a Hunter, and combat begins. Moving to a neighbouring Area takes 1 round mounted, or 3 rounds on foot.</p>
+        <p>If the Trail falls to the <b>recession score</b>, the behemoth is <b>LOST</b> and slips away into the wilds.</p></section>
+      <aside class="rhint"><b>Hunter's Hint</b><p>Spread out! The Trail belongs to the whole party, so two Hunters in one Area waste a move. Save a Lure for the round the tracks pile up next to you.</p></aside>
+    </div>
+    <footer class="rfoot"><span>Dryrones Game Co.</span><span>Rules of Play · No. 1</span></footer>
+  </article></div>`;
+}
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=arcrulestog]"); if (b) b.parentNode.classList.toggle("open"); });
