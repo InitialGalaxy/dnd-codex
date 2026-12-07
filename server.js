@@ -43,6 +43,7 @@ function playerSees(p, doc) {
   if (col === "characters") return !!doc && !doc.hidden;
   if (col === "tags" || col === "map" || col === "maptowns") return true;
   if (col === "settings") return PLAYER_SETTINGS.has(id);
+  if (col === "arcade") return id === "game"; // the arcade: everyone sees the game; only the GM sees what each phone sent
   if (col === "vttcamps") return !!doc;
   // Maps: only the one the party is on, and any the GM has opened to players.
   if (col === "vttpages") return !!doc && vttVisible(id, doc);
@@ -109,7 +110,7 @@ function playerCopy(p, doc) {
     out.town = t; }
   return out;
 }
-const PLAYER_COLS = ["entries", "books", "tags", "characters", "map", "maptowns", "settings", "vttcamps", "vttpages", "vtttokens", "vttfog", "vttlive", "vttdraw"];
+const PLAYER_COLS = ["entries", "books", "tags", "characters", "map", "maptowns", "settings", "vttcamps", "vttpages", "vtttokens", "vttfog", "vttlive", "vttdraw", "arcade"];
 // Doodles: players may add drawings on a map they can see, and rub any of them out.
 function playerDraw(p, doc) {
   if (!/^vttdraw\/[A-Za-z0-9_-]{1,40}$/.test(p)) return false;
@@ -229,7 +230,9 @@ function playerDoorWrite(p, doc) {
   const walls = (old.walls || []).map(w => { const m = Array.isArray(w) && w[5]; if (!m || m.k !== "door" || m.locked || m.secret || !want.has(m.id) || want.get(m.id) === !!m.open) return w; changed = true; return w.slice(0, 5).concat([Object.assign({}, m, { open: want.get(m.id) })]); });
   return changed || jn ? Object.assign({}, old, changed ? { walls } : {}, jn ? { journey: jn } : {}) : null;
 }
-const playerMayWrite = (p, doc) => /^characters\/[A-Za-z0-9_.-]+$/.test(p) || (/^vttfog\/[A-Za-z0-9_.-]+$/.test(p) && !!doc && typeof doc.bits === "string" && doc.bits.length < 400000) || playerTokenMove(p, doc) || playerSummonToken(p, doc) || playerLive(p, doc) || playerDraw(p, doc);
+// The arcade: each phone sends its own moves (arcade/p-<device>), small; the game itself is the GM's laptop's.
+const playerArcade = (p, doc) => /^arcade\/p-[A-Za-z0-9_-]{1,40}$/.test(p) && (!doc || JSON.stringify(doc).length < 3000);
+const playerMayWrite = (p, doc) => /^characters\/[A-Za-z0-9_.-]+$/.test(p) || (/^vttfog\/[A-Za-z0-9_.-]+$/.test(p) && !!doc && typeof doc.bits === "string" && doc.bits.length < 400000) || playerTokenMove(p, doc) || playerSummonToken(p, doc) || playerLive(p, doc) || playerDraw(p, doc) || playerArcade(p, doc);
 // Wrong passwords: 5 in 15 minutes locks that address out for 15 minutes; 30 from the internet in total
 // in 15 minutes turns internet sign-ins off for 15 minutes (in case someone keeps changing address).
 const tries = new Map(), WINDOW = 15 * 60000;
@@ -418,7 +421,7 @@ async function ghSyncOnce(why, retry) {
   let base = {}; try { base = fromFile(baseFile || {}); } catch (e) {}
   const local = fromFile(toFile());
   const { out, fromRemote, clashes } = ghMerge(base, local, remote);
-  const live = Object.fromEntries(Object.entries(docs).filter(([k]) => k.startsWith("vttlive/")));
+  const live = Object.fromEntries(Object.entries(docs).filter(([k]) => k.startsWith("vttlive/") || k.startsWith("arcade/"))); // (live things and a game in progress: kept through a sync)
   const changedHere = !ghSame(out, local);
   if (changedHere) {
     if (fs.existsSync(LIB)) { fs.mkdirSync(BAK, { recursive: true }); fs.copyFileSync(LIB, path.join(BAK, "library-before-sync-" + new Date().toISOString().slice(0, 10) + ".json")); }
@@ -721,7 +724,7 @@ async function handle(req, res) {
       }
       // Opening or closing maps to players: their devices reload what they're allowed to see.
       if (visBefore !== null && visBefore !== vttVisibleSig()) for (const c of clients) if (c.role === "player") c.write("event: reload\ndata: {}\n\n");
-      if ((body.ops || []).some(o => !String(o.path).startsWith("vttlive/"))) scheduleSave();
+      if ((body.ops || []).some(o => !/^(vttlive|arcade)\//.test(String(o.path)))) scheduleSave();
       return send(res, 200, { ok: true, rejected, saved });
     }
     if (p === "/api/import" && req.method === "POST") {

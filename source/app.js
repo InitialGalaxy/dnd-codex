@@ -477,6 +477,8 @@ function connectDb(db) {
   vttSub("vttfog", "vttFog", () => { if (route().v === "vttc") vDraw(); });
   vttSub("vttdraw", "vttDraw", () => { if (route().v === "vttc" && typeof vDrawingsRefresh === "function") vDrawingsRefresh(); });
   if (window.__CODEX_SERVER) vttSub("vttlive", "vttLive", () => { if (route().v === "vttc" && typeof vLiveSnap === "function") vLiveSnap(); });
+  // The arcade: the game (everyone) and what each phone sent (the GM's laptop runs the game from those).
+  if (window.__CODEX_SERVER) vttSub("arcade", "arcade", () => { if (typeof arcSnap === "function") arcSnap(); if (READONLY && route().v !== "arcadegame" && typeof arcBanner === "function") { const had = !!document.querySelector(".arcban"), want = !!arcBanner(); if (had !== want) render(); } });
   db.collection("characters").onSnapshot(snap => {
     const next = new Map(snap.docs.filter(d => d.exists).map(d => [d.id, d.data()]));
     // Keep the local copy of any sheet that has a save still waiting, so typing never jumps back.
@@ -542,6 +544,9 @@ function route() {
   if (h.startsWith("char-")) return { v: "char", id: h.slice(5) };
   if (h.startsWith("spell-")) return { v: "spellpage", id: h.slice(6) };
   if (h.startsWith("vtt-")) return { v: "vttc", id: h.slice(4) };
+  if (h === "arcade") return { v: "arcade" };
+  if (h === "arcade-new") return { v: "arcadenew" };
+  if (h.startsWith("arcade-")) return { v: "arcadegame", g: h.slice(7) };
   if (h.startsWith("camp-")) return { v: "camp", id: h.slice(5) };
   if (h.startsWith("mapedit-")) return { v: "mapedit", id: h.slice(8) };
   if (h === "gen" || h.startsWith("gen/")) { const [, kind, type] = h.split("/"); return { v: "gen", camp: "", kind: kind || "", type: type || "" }; }
@@ -565,6 +570,7 @@ function render() {
   { const nav = document.querySelector(".nav"), on = nav && nav.querySelector("a.on"); if (on && nav.scrollWidth > nav.clientWidth) { const l = on.offsetLeft - nav.offsetLeft, r = l + on.offsetWidth; if (l < nav.scrollLeft || r > nav.scrollLeft + nav.clientWidth - 28) nav.scrollLeft = Math.max(0, l - 24); } }
   { const q = document.getElementById("q"); if (q && document.activeElement !== q && !q.value) document.body.classList.remove("showsearch"); }
   document.body.classList.toggle("vttmode", r.v === "vttc");
+  document.body.classList.toggle("arcmode", r.v === "arcade" || r.v === "arcadenew" || r.v === "arcadegame");
   if (r.v === "vttc" && r.id) { try { localStorage.setItem("codexLastCamp", r.id); } catch (e) {} }
   document.body.classList.toggle("at-home", r.v === "home");
   beLeave(r);
@@ -587,6 +593,9 @@ function render() {
   else if (r.v === "mapedit") html = viewMapEdit(r.id);
   else if (r.v === "backup") html = READONLY ? viewLibrary(false) : viewBackup();
   else if (r.v === "items") html = viewItems();
+  else if (r.v === "arcade") html = viewArcade();
+  else if (r.v === "arcadenew") html = viewArcadeNew();
+  else if (r.v === "arcadegame") html = viewArcadeGame();
   else if (r.v === "books") html = viewBooks();
   else if (r.v === "book") html = viewBook(r.id);
   else if (r.v === "bookedit") html = viewBookEdit(r.id);
@@ -606,7 +615,7 @@ function render() {
   const focusId = document.activeElement && document.activeElement.id;
   const selStart = document.activeElement && document.activeElement.selectionStart;
   benchBefore(); wsBefore();
-  main.innerHTML = banner + dupBanner(r.v) + html;
+  main.innerHTML = banner + (typeof arcBanner === "function" ? arcBanner() : "") + dupBanner(r.v) + html;
   if (focusId && focusId !== "q") { const el = document.getElementById(focusId); if (el && el.matches("input[type=search],input[type=text]")) { el.focus(); try { el.setSelectionRange(selStart, selStart); } catch (e) {} } }
   benchAfter(); caseAfter(); wsAfter(); if (r.v === "book") rdMount(r.id);
   if (r.v === "backup" && document.getElementById("updbox")) updRefresh();

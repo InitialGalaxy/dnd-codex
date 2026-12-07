@@ -665,6 +665,108 @@ button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--bra
 .bench.narrow.wscat-open .tpage { padding: 20px 14px 10px; } .bench.narrow.wscat-open .wslist { padding-bottom: 64px; }
 .ws.narrow .wscrate .cloth { display: none; }
 .wslistview { padding-top: 8px; }
+/* ===== The Arcade ===== */
+body.arcmode main { max-width: none; padding: 0; }
+.arcade { min-height: calc(100dvh - 64px); padding: 34px 20px 50px; text-align: center; color: #e8e0ff;
+  background: radial-gradient(ellipse at 50% 0, rgba(255,60,200,.18), transparent 55%), radial-gradient(ellipse at 15% 90%, rgba(60,200,255,.12), transparent 50%),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.018) 0 14px, transparent 14px 28px), linear-gradient(180deg, #120a24, #0a0716 70%, #07050f); }
+.arcneon { display: inline-block; font: 700 clamp(2.2rem, 6vw, 4rem) Cinzel, serif; letter-spacing: .12em; color: #ffd6f6; text-shadow: 0 0 6px #ff4fd8, 0 0 18px #ff4fd8, 0 0 40px #c02aa8; padding: 6px 28px; border: 3px solid #ff8fe8; border-radius: 16px; box-shadow: 0 0 14px #ff4fd8, inset 0 0 14px #ff4fd8; animation: arcflick 6s infinite; }
+@keyframes arcflick { 0%, 92%, 96%, 100% { opacity: 1; } 94% { opacity: .55; } }
+.arcsub { color: #b9a8e8; font: italic 1.05rem var(--body); margin: 14px 0 34px; }
+.arcrow { display: flex; justify-content: center; gap: clamp(16px, 4vw, 54px); flex-wrap: wrap; align-items: flex-end; }
+.acab { position: relative; width: 230px; display: flex; flex-direction: column; text-decoration: none; color: inherit; filter: drop-shadow(0 20px 26px rgba(0,0,0,.7)); transition: transform .2s; }
+a.acab:hover, a.acab:focus-visible { transform: translateY(-8px); outline: none; } a.acab:hover .ascreen { box-shadow: inset 0 0 30px rgba(0,0,0,.7), 0 0 30px rgba(120,255,140,.45); }
+.amarq { height: 62px; border-radius: 12px 12px 4px 4px; display: grid; place-items: center; background: linear-gradient(180deg, #1f6a2a, #0f3d17); border: 4px solid #0b1f0d; box-shadow: inset 0 0 18px rgba(170,255,140,.45); }
+.amarq b { font: 700 1.05rem Cinzel, serif; letter-spacing: .06em; color: #f3ffd8; text-shadow: 0 0 8px #8dff6a; }
+.ascreen { position: relative; height: 210px; margin: 0 10px; background: #0a120a; border: 10px solid #1a1a1f; border-top-width: 14px; box-shadow: inset 0 0 30px rgba(0,0,0,.7); overflow: hidden; display: grid; place-items: center; }
+.ascan { position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(0,0,0,.18) 0 2px, transparent 2px 4px); pointer-events: none; }
+.abart { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; background: radial-gradient(ellipse at 50% 40%, #4e7d2e, #1c3a14 70%, #0c1a08); }
+.abtitle { font: 700 1.5rem/1.05 Cinzel, serif; color: #ffe8a8; text-shadow: 0 3px 0 #5a3a10, 0 0 14px rgba(255,200,100,.6); animation: arcbob 2.4s ease-in-out infinite; }
+@keyframes arcbob { 50% { transform: translateY(-4px); } }
+.abfoot { font-size: 1.3rem; letter-spacing: .2em; }
+.alive { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 3px 10px; border-radius: 10px; background: #ff4fd8; color: #fff; font: 700 .8rem var(--ui); animation: arcflick 1.6s infinite; }
+.apanel { position: relative; height: 54px; margin: 0 -2px; background: linear-gradient(180deg, #3a3a44, #22222a); border-radius: 4px; transform: perspective(300px) rotateX(28deg); transform-origin: top; border: 3px solid #121216; }
+.astick { position: absolute; left: 34px; top: 10px; width: 14px; height: 26px; border-radius: 7px; background: #111; } .astick::after { content: ""; position: absolute; left: -6px; top: -10px; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff7a7a, #b31a1a); }
+.abtn { position: absolute; top: 18px; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 -3px 0 rgba(0,0,0,.35); } .abtn.a { left: 110px; background: #ffd23c; } .abtn.b { left: 140px; background: #3cc8ff; } .abtn.c { left: 170px; background: #7aff6a; }
+.abase { height: 120px; margin: 0 8px; background: linear-gradient(90deg, #15151a, #2a2a33 50%, #15151a); border: 3px solid #0e0e12; border-top: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px; }
+.abase small { font: .82rem var(--body); color: #b9b0d8; padding: 0 10px; }
+.acab.soon { opacity: .5; } .acab.soon .amarq { background: linear-gradient(180deg, #3a3a44, #22222a); box-shadow: none; } .acab.soon .amarq b { color: #9a98aa; text-shadow: none; }
+.asoon { font: 700 4rem Cinzel, serif; color: #3a3a44; }
+.arcnote { color: #b9a8e8; margin-top: 30px; font-size: .95rem; }
+.arcban { display: block; text-align: center; background: linear-gradient(90deg, #1f6a2a, #3f8a2a); color: #fff6d8 !important; font-weight: 700; text-decoration: none; }
+
+/* ----- Behemoth Bounty: a jungle adventure ----- */
+.jungle { --jgold: #f0c35a; --jcream: #f6ead0; color: var(--jcream); font-family: var(--body);
+  background: radial-gradient(ellipse at 50% 45%, rgba(255,220,120,.08), transparent 60%),
+    radial-gradient(ellipse at 0 0, rgba(10,30,8,.9), transparent 45%), radial-gradient(ellipse at 100% 100%, rgba(10,30,8,.9), transparent 45%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cg fill='none' stroke='%23163a12' stroke-width='9' stroke-linecap='round' opacity='.55'%3E%3Cpath d='M-10 40 Q60 10 90 70 T200 60'/%3E%3Cpath d='M20 200 Q80 140 140 190 T240 170'/%3E%3C/g%3E%3Cg fill='%231a4a14' opacity='.5'%3E%3Cellipse cx='40' cy='120' rx='22' ry='9' transform='rotate(-30 40 120)'/%3E%3Cellipse cx='170' cy='110' rx='20' ry='8' transform='rotate(25 170 110)'/%3E%3Cellipse cx='110' cy='30' rx='18' ry='7' transform='rotate(60 110 30)'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(180deg, #1c3214, #0f1e0b 70%, #0a1408); }
+.jbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 20px; border-radius: 10px; border: 2px solid #6a4a1c; cursor: pointer; text-decoration: none;
+  background: linear-gradient(180deg, #f3cf6e, #c9932e); color: #2a1a06 !important; font: 700 1rem var(--body); box-shadow: 0 4px 0 #6a4a1c, 0 8px 16px rgba(0,0,0,.4); }
+.jbtn:active { transform: translateY(2px); box-shadow: 0 2px 0 #6a4a1c; } .jbtn[disabled] { opacity: .45; pointer-events: none; }
+.jbtn.ghost { background: rgba(20,30,12,.6); color: var(--jcream) !important; border-color: #6a5a32; box-shadow: none; } .jbtn.small { padding: 7px 12px; font-size: .9rem; } .jbtn.big { width: 100%; padding: 15px; font-size: 1.1rem; }
+.arcset { min-height: calc(100dvh - 64px); padding: 26px 20px 60px; }
+.arcback { color: var(--jgold); font-weight: 600; }
+.jtitle { margin: 10px 0 0; font: 700 clamp(2rem, 5vw, 3.2rem) Cinzel, serif; color: var(--jgold); text-shadow: 0 3px 0 #4a2a08, 0 0 20px rgba(255,190,80,.35); }
+.jsub { font: italic 1.1rem var(--body); color: #cfc19a; margin: 2px 0 18px; }
+.jpanel { max-width: 860px; padding: 20px 22px; border-radius: 16px; background: linear-gradient(180deg, rgba(60,40,16,.92), rgba(40,26,10,.92)); border: 3px solid #7a5a24; box-shadow: 0 20px 40px rgba(0,0,0,.5), inset 0 0 0 2px rgba(255,220,150,.12); }
+.jpanel h2 { font: 700 1.2rem Cinzel, serif; color: var(--jgold); margin: 18px 0 4px; }
+.jrow { display: flex; flex-wrap: wrap; gap: 12px; } .jrow label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 150px; } .jrow label span { font: 600 .85rem var(--ui); color: #cfc19a; }
+.jpanel input, .jpanel select { padding: 9px 10px; border-radius: 8px; border: 1px solid #7a5a24; background: #1a1208; color: var(--jcream); font: 1rem var(--body); }
+.jhint { color: #cfc19a; font-size: .92rem; margin: 8px 0; }
+.jhunters { display: grid; gap: 8px; } .jhunter { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px; background: rgba(0,0,0,.25); border: 1px solid #5a4218; }
+.jhunter .jn { flex: 1; font-weight: 700; } .jhunter .jf { display: flex; flex-direction: column; } .jhunter .jf small { font-size: .72rem; color: #cfc19a; } .jhunter .jf input { width: 70px; padding: 6px; }
+.jacts { margin-top: 18px; }
+/* the TV */
+.jtv { position: relative; height: calc(100dvh - 64px); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; padding: 14px 22px 10px; gap: 8px; overflow: hidden; }
+body.arcfull .top, body.arcfull header.top, body.arcfull .site-top { display: none !important; } body.arcfull .jtv { height: 100dvh; }
+.jhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.jsign { padding: 10px 22px 12px; border-radius: 10px; background: linear-gradient(180deg, #7a4f22, #4f3014); border: 3px solid #2a1a08; box-shadow: 0 8px 18px rgba(0,0,0,.5), inset 0 0 0 2px rgba(255,220,150,.15); transform: rotate(-1deg); }
+.jsign b { display: block; font: 700 clamp(1.5rem, 2.6vw, 2.5rem) Cinzel, serif; color: var(--jgold); text-shadow: 0 2px 0 #2a1406; letter-spacing: .04em; }
+.jsign small { font: italic clamp(.85rem, 1.2vw, 1.15rem) var(--body); color: #f0dcae; }
+.jround { text-align: right; font: 700 clamp(1.1rem, 1.8vw, 1.7rem) Cinzel, serif; color: var(--jgold); } .jround small { display: block; font: italic .95rem var(--body); color: #cfc19a; }
+.jphase { justify-self: center; padding: 8px 24px; border-radius: 22px; background: var(--jgold); color: #2a1a06; font: 700 clamp(1rem, 1.6vw, 1.4rem) var(--body); box-shadow: 0 6px 18px rgba(0,0,0,.45); text-align: center; }
+.jmain { display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 22vw, 340px); gap: 18px; min-height: 0; }
+.jboardwrap { min-height: 0; display: flex; align-items: center; justify-content: center; } .jboard { width: 100%; height: 100%; max-height: 100%; }
+.jhex.tap { cursor: pointer; } .jhex.tap:hover path:first-child { stroke: #ffe39a; }
+.jhunt { transition: transform .8s cubic-bezier(.3,.8,.3,1); }
+.jgot { font-family: Cinzel, serif; font-weight: 700; paint-order: stroke; stroke: #1a1006; stroke-width: 8px; animation: jgot 3s ease-out forwards; }
+@keyframes jgot { 0% { opacity: 0; transform: translateY(20px); } 15% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
+.jside { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; }
+.jcard { padding: 10px 12px; border-radius: 12px; background: rgba(30,20,8,.82); border: 2px solid #6a4a1c; }
+.jcard h3 { margin: 0 0 6px; font: 700 .78rem var(--ui); letter-spacing: .14em; text-transform: uppercase; color: #cfc19a; }
+.jpl { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px; border: 0; border-radius: 8px; background: none; color: inherit; font: 1rem var(--body); cursor: pointer; text-align: left; }
+.jpl.now { background: linear-gradient(90deg, rgba(240,195,90,.35), transparent); } .jpl.gmfor { box-shadow: inset 0 0 0 2px var(--jgold); }
+.ji { width: 24px; text-align: right; font-weight: 700; color: #cfc19a; } .jav { width: 34px; height: 34px; flex: none; border-radius: 50%; border: 3px solid var(--jgold); background: #3a2a16 center/cover; display: grid; place-items: center; font: 700 .95rem Cinzel, serif; }
+.jpn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .jc { font-size: .85rem; color: #cfc19a; white-space: nowrap; }
+.jkey div { margin: 3px 0; font-size: .95rem; } .jlog p { margin: 4px 0; font-size: .88rem; color: #e8dcc0; } .jlog p:first-of-type { color: var(--jcream); font-weight: 600; }
+.jplayed { padding: 12px; border-radius: 12px; text-align: center; background: linear-gradient(160deg, #f6ead0, #e2cf9e); color: #2a1a06; border: 3px solid #b8893a; transform: rotate(-2deg); animation: jpop .4s ease-out; }
+.jplayed small { display: block; color: #6a5a3a; } .jplayed b { font: 700 1.25rem Cinzel, serif; color: #6a1a0a; }
+@keyframes jpop { from { transform: scale(.6) rotate(-8deg); opacity: 0; } }
+.jtrack { position: relative; height: 70px; margin: 0 clamp(20px, 12vw, 260px); }
+.jtrack .jbar { position: absolute; left: 0; right: 0; top: 30px; height: 16px; border-radius: 8px; background: linear-gradient(90deg, #8a2a1e 0, #3a2a1a var(--z), #2a3a1a var(--z), #3f8a3a 100%); box-shadow: inset 0 2px 6px rgba(0,0,0,.6), 0 0 0 2px #6a4a1c; }
+.jtrack .jl, .jtrack .jr { position: absolute; top: 0; font: 700 1rem Cinzel, serif; } .jtrack .jl { left: 0; color: #ff8f7a; } .jtrack .jr { right: 0; color: #9ff08a; }
+.jtick { position: absolute; top: 26px; width: 2px; height: 24px; background: rgba(255,240,210,.3); }
+.jmark { position: absolute; top: 14px; width: 46px; height: 46px; margin-left: -23px; border-radius: 50%; display: grid; place-items: center; font: 700 1.05rem var(--body); color: #2a1a06; background: radial-gradient(circle at 35% 35%, #fff0b0, #d9a92e 55%, #7d5a12); box-shadow: 0 0 18px rgba(255,210,110,.8); transition: left 1s cubic-bezier(.3,.8,.3,1); }
+.jtrack.small { height: 50px; margin: 6px 14px 0; } .jtrack.small .jbar { top: 22px; height: 10px; } .jtrack.small .jmark { top: 12px; width: 30px; height: 30px; margin-left: -15px; font-size: .8rem; } .jtrack.small .jl, .jtrack.small .jr { font-size: .78rem; }
+.jgm { display: flex; justify-content: center; gap: 8px; align-items: center; flex-wrap: wrap; opacity: .85; } .jgmnote { color: #cfc19a; font-size: .9rem; }
+body.arcfull .jgm { opacity: .35; } body.arcfull .jgm:hover { opacity: 1; }
+/* a phone */
+.jphone { min-height: calc(100dvh - 64px); padding-bottom: 30px; }
+.jptop { padding: 14px 16px 6px; } .jptop b { display: block; font: 700 1.35rem Cinzel, serif; color: var(--jgold); } .jptop small { color: #cfc19a; font-style: italic; }
+.jpphase { margin: 10px 14px; padding: 11px 14px; border-radius: 12px; background: rgba(40,28,10,.88); border: 2px solid #6a4a1c; font: 700 1.05rem var(--body); }
+.jpphase.hot { border-color: var(--jgold); background: rgba(90,62,16,.9); } .jpphase small { display: block; font: 400 .88rem var(--body); color: #cfc19a; margin-top: 2px; }
+.jpboard { height: 44vh; margin: 0 8px; } .jpboard.small { height: 32vh; } .jpboard .jboard { width: 100%; height: 100%; }
+.jpinfo { margin: 6px 16px; color: #e8dcc0; } .jphone .jbtn.big { display: flex; margin: 10px 14px 0; width: calc(100% - 28px); }
+.jwho { display: grid; gap: 10px; padding: 14px; }
+.jhand { display: flex; gap: 10px; padding: 14px 14px 10px; overflow-x: auto; scroll-snap-type: x mandatory; }
+.jcardc { flex: none; width: 128px; min-height: 176px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; text-align: center; cursor: pointer;
+  background: linear-gradient(160deg, #f6ead0, #e2cf9e); border: 3px solid #b8893a; color: #2a1a06; font: .85rem/1.25 var(--body); box-shadow: 0 6px 12px rgba(0,0,0,.45); }
+.jcardc b { font: 700 .95rem Cinzel, serif; color: #6a1a0a; } .jcardc[disabled] { opacity: .8; cursor: default; }
+.jcardc.sel { transform: translateY(-8px); box-shadow: 0 0 0 3px #fff, 0 0 18px rgba(255,220,140,.8); }
+.jcardc.lure b { color: #8a2a1e; } .jcardc.repel b { color: #2a4a7a; } .jcardc.trap b { color: #3a6a2a; } .jcardc.alarm b { color: #8a5a10; } .jcardc.transmog b { color: #6a2a8a; }
+.jtarget { margin-top: 4px; } .jkinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 14px; }
+@media (max-width: 860px) { .jtv { grid-template-rows: auto auto auto auto auto; height: auto; } .jmain { grid-template-columns: 1fr; } .jboardwrap { height: 60vh; } }
 /* ===== Supplement books: the bookcase ===== */
 body.casemode main { max-width: none; padding: 0; }
 .casepage { display: flex; flex-direction: column; min-height: calc(100dvh - var(--toph, 60px)); background: radial-gradient(ellipse 60% 55% at 50% 45%, rgba(255,190,120,.07), transparent 70%), linear-gradient(180deg, var(--bg), #0b0e14); }
@@ -2927,6 +3029,7 @@ a.gencard:hover { transform:translateY(-2px); border-color:var(--brass); } a.gen
       <a href="#world" data-nav="world" role="menuitem">World map</a>
       <a href="#srd" data-nav="srd" role="menuitem">SRD rules</a>
       <a href="#encounters" data-nav="encounters" role="menuitem">Encounters</a>
+      <a href="#arcade" data-nav="arcade" role="menuitem">Arcade</a>
       <a href="#tags" data-nav="tags" role="menuitem">Tags</a>
       <a href="#backup" data-nav="backup" role="menuitem">Library file</a>
       <button type="button" class="nmexport" data-act="export" role="menuitem">Export…</button>
@@ -22001,6 +22104,287 @@ document.addEventListener("keydown", ev => {
 })();
 let RD_RT = 0, RD_TWO = null; window.addEventListener("resize", () => { if (route().v !== "book") return; clearTimeout(RD_RT); RD_RT = setTimeout(() => { if (RD_TWO !== rdTwo()) { RD_TWO = rdTwo(); render(); } }, 150); });
 
+// ===== The Arcade: party mini-games played Jackbox-style =====
+// The GM's laptop shows the game on the TV; each player plays on their own phone, as their character. The game lives
+// in arcade/game (the GM's device runs it and is the only one that writes it); each phone sends what its player does
+// to arcade/p-<device> and the laptop takes it from there. It needs the codex running on the laptop (the app) so
+// phones can connect; nothing about a game is saved to the library.
+//
+// Behemoth Bounty (Practical Handbooks in Felling Giants, Tracking Behemoths). Each round:
+//   1. Move: everyone secretly picks any Area (hex); the picks are shown together.
+//   2. Cards: in initiative order, each player may play cards.
+//   3. Collect and forage: every occupied Area's tokens are collected (once, however many share it) and change the
+//      party's trail score; then every Area rolls a d6 for a new token (1-2 herbivorous, 3-4 carnivorous, 5-6 omnivorous).
+//   4. Draw: everyone draws a card, holding at most their Survival modifier (at least 1).
+// The behemoth's diet decides the tokens: its own kind +1, its recession kind -1 (herbivore → carnivorous, carnivore →
+// omnivorous, omnivore → herbivorous), the third (untouched ground) nothing. Found at the tracking score, lost at the
+// recession score (a negative number).
+
+const ARC = { local: null, seen: {}, timer: 0, sel: null, pick: null, card: null, cardHex: null, cardKind: "", cardWho: "", gmFor: "" };
+const ARC_ME_KEY = "codex.arcme";
+const ARC_FOOD = { h: ["Herbivorous", "🌿", "#4f9a4a"], c: ["Carnivorous", "🥩", "#c8463c"], o: ["Omnivorous", "🍎", "#d9a52b"] };
+const ARC_REC = { h: "c", c: "o", o: "h" };
+const ARC_CARDS = {
+  lure: ["Lure", "Every {f} token on the board moves one Area closer to yours.", true],
+  repel: ["Repel", "Every {f} token in your Area moves one Area away, each to a random neighbour.", true],
+  trap: ["Trap", "Place one {f} token in any Area.", true],
+  alarm: ["Alarm", "Destroy one food token of any type in any Area.", false],
+  transmog: ["Transmog", "Choose a player: this round, the untouched food they collect counts as positive.", false]
+};
+// (On the laptop, the copy it last wrote wins over an older one still on its way back from the server.)
+const arcGame = () => { const srv = S.arcade && S.arcade.get("game"); if (READONLY) return srv || null; if (!arcLive()) return ARC.local;
+  const m = ARC.mine; if (!m) return srv || null; if (!srv) return m; return (m.at || 0) >= (srv.at || 0) ? m : srv; };
+const arcLive = () => !!window.__CODEX_SERVER;
+async function arcSave(g) {
+  g.at = Date.now();
+  if (arcLive()) { ARC.mine = JSON.parse(JSON.stringify(g)); if (!S.arcade) S.arcade = new Map(); S.arcade.set("game", g); safeWrite(() => S.db.doc("arcade/game").set(g)); }
+  else ARC.local = g;
+  arcPaint();
+}
+function arcEnd() { ARC.mine = null; if (arcLive()) { if (S.arcade) S.arcade.delete("game"); safeWrite(() => S.db.doc("arcade/game").delete()); } ARC.local = null; location.hash = "#arcade"; render(); }
+
+// ----- the board -----
+const ARC_DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+function arcHexes(R) { const out = []; for (let q = -R; q <= R; q++) for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) out.push({ q, r, t: [] }); return out; }
+const arcDist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
+const arcNb = (g, i) => { const h = g.hexes[i]; return ARC_DIRS.map(([dq, dr]) => g.hexes.findIndex(x => x.q === h.q + dq && x.r === h.r + dr)).filter(j => j >= 0); };
+const arcRoll = () => { const d = 1 + Math.floor(Math.random() * 6); return d <= 2 ? "h" : d <= 4 ? "c" : "o"; };
+const arcPick = a => a[Math.floor(Math.random() * a.length)];
+const arcDraw = () => { const k = arcPick(Object.keys(ARC_CARDS)); return ARC_CARDS[k][2] ? { k, f: arcPick(["h", "c", "o"]) } : { k }; };
+const arcLimit = p => Math.max(1, Number(p.surv) || 0);
+const arcVal = (g, tok, trans) => tok === g.beast.diet ? 1 : tok === ARC_REC[g.beast.diet] ? -1 : trans ? 1 : 0;
+const arcOrder = g => g.players.map((p, i) => [p, i]).sort((a, b) => (Number(b[0].init) || 0) - (Number(a[0].init) || 0)).map(x => x[1]);
+const arcCardName = c => (ARC_CARDS[c.k][2] ? ARC_FOOD[c.f][0] + " " : "") + ARC_CARDS[c.k][0];
+const arcCardText = c => ARC_CARDS[c.k][1].replace("{f}", c.f ? ARC_FOOD[c.f][0].toLowerCase() : "");
+
+// ----- running it (the GM's device) -----
+function arcStart(o) {
+  const g = { gid: "g" + Date.now().toString(36), kind: "bounty", round: 1, phase: "move", turn: 0, score: 0, beast: o.beast, env: o.env || "Jungle",
+    hexes: arcHexes(o.size || 2), players: o.players.map(p => Object.assign({ hex: null, pick: null, hand: [arcDraw()], n: 0, done: false }, p)), log: [], trans: [], last: null };
+  g.hexes.forEach(h => h.t.push(arcRoll()));
+  g.log.unshift(`The hunt begins in the ${g.env}. Every Area rolled its first token.`);
+  arcSave(g); location.hash = "#arcade-bounty";
+}
+// What the phones sent: picks in the move phase, plays in the cards phase (each once: n counts up per player).
+function arcHostTick() {
+  const g = arcGame(); if (!g || READONLY) return;
+  if (g.phase === "collect" && Date.now() - (g.at || 0) > 4500) { arcForage(g); arcSave(g); return; } // (the laptop was reloaded mid-collect)
+  let ch = false;
+  (S.arcade || new Map()).forEach((d, id) => { if (!id.startsWith("p-") || !d || d.gid !== g.gid) return; const pi = g.players.findIndex(p => p.cid === d.cid); if (pi < 0) return; const p = g.players[pi];
+    if (g.phase === "move" && d.round === g.round && Number.isInteger(d.pick) && p.pick !== d.pick) { p.pick = d.pick; ch = true; }
+    if (g.phase === "cards" && d.act && d.act.n > (p.n || 0) && arcOrder(g)[g.turn] === pi) { p.n = d.act.n; arcAct(g, pi, d.act); ch = true; } });
+  if (ch) { arcAdvance(g); arcSave(g); }
+}
+function arcAdvance(g) {
+  if (g.phase === "move" && g.players.every(p => Number.isInteger(p.pick))) arcReveal(g);
+}
+function arcReveal(g) {
+  g.players.forEach(p => { if (Number.isInteger(p.pick)) p.hex = p.pick; else if (!Number.isInteger(p.hex)) p.hex = 0; p.pick = null; p.done = false; });
+  g.phase = "cards"; g.turn = 0; g.log.unshift(`Round ${g.round}: everyone has moved.`); arcSkipEmpty(g);
+}
+// Skip players with no cards; after the last, collect.
+function arcSkipEmpty(g) { const ord = arcOrder(g); while (g.turn < ord.length && !g.players[ord[g.turn]].hand.length) g.turn++; if (g.turn >= ord.length) arcCollect(g); }
+function arcAct(g, pi, a) {
+  const p = g.players[pi];
+  if (a.k === "done") { g.turn++; arcSkipEmpty(g); return; }
+  const c = p.hand[a.i]; if (!c) return; const H = g.hexes, me = p.hex;
+  if (c.k === "lure") { const moves = []; H.forEach((h, i) => { if (i === me) return; h.t.forEach((tok, j) => { if (tok !== c.f) return; const nb = arcNb(g, i), d0 = arcDist(h, H[me]), best = nb.filter(k => arcDist(H[k], H[me]) < d0); moves.push([i, j, arcPick(best.length ? best : [i])]); }); });
+    moves.sort((a, b) => b[1] - a[1]).forEach(([i, j]) => H[i].t.splice(j, 1)); moves.forEach(([, , k]) => H[k].t.push(c.f)); }
+  else if (c.k === "repel") { const nb = arcNb(g, me), keep = []; H[me].t.forEach(tok => { if (tok === c.f && nb.length) H[arcPick(nb)].t.push(tok); else keep.push(tok); }); H[me].t = keep; }
+  else if (c.k === "trap") { if (!H[a.hex]) return; H[a.hex].t.push(c.f); }
+  else if (c.k === "alarm") { const h = H[a.hex]; if (!h) return; const j = h.t.indexOf(a.f); if (j < 0) return; h.t.splice(j, 1); }
+  else if (c.k === "transmog") { if (!g.players.some(x => x.cid === a.who)) return; g.trans.push(a.who); }
+  p.hand.splice(a.i, 1); g.last = { who: p.name, card: arcCardName(c), at: Date.now() };
+  g.log.unshift(`${p.name} played ${arcCardName(c)}${c.k === "transmog" ? " on " + ((g.players.find(x => x.cid === a.who) || {}).name || "") : ""}.`);
+  if (!p.hand.length) { g.turn++; arcSkipEmpty(g); }
+}
+function arcCollect(g) {
+  const got = []; let delta = 0;
+  [...new Set(g.players.map(p => p.hex))].forEach(i => { const h = g.hexes[i]; if (!h) return; const trans = g.players.some(p => p.hex === i && g.trans.includes(p.cid));
+    const d = h.t.reduce((s, tok) => s + arcVal(g, tok, trans), 0); if (h.t.length) got.push({ i, d, n: h.t.length }); delta += d; h.t = []; });
+  g.score += delta; g.collected = got; g.phase = "collect"; g.trans = [];
+  g.log.unshift(`Collected ${got.reduce((s, x) => s + x.n, 0)} tokens: trail ${delta >= 0 ? "+" : ""}${delta} (now ${g.score > 0 ? "+" : ""}${g.score}).`);
+  if (g.score >= g.beast.track) { g.phase = "end"; g.result = "found"; const p = arcPick(g.players); g.foundAt = p.hex; g.log.unshift(`The ${g.beast.name} is found, in ${p.name}'s Area!`); return; }
+  if (g.score <= g.beast.rec) { g.phase = "end"; g.result = "lost"; g.log.unshift(`The ${g.beast.name}'s trail goes cold. It escaped.`); return; }
+  clearTimeout(ARC.timer); ARC.timer = setTimeout(() => { const g2 = arcGame(); if (!g2 || g2.gid !== g.gid || g2.phase !== "collect") return; arcForage(g2); arcSave(g2); }, 3200);
+}
+function arcForage(g) {
+  g.hexes.forEach(h => h.t.push(arcRoll()));
+  g.players.forEach(p => { if (p.hand.length < arcLimit(p)) p.hand.push(arcDraw()); });
+  g.round++; g.phase = "move"; g.collected = null; g.log.unshift(`New tracks appear. Everyone draws a card. Round ${g.round}.`);
+}
+
+// ----- the arcade room -----
+function viewArcade() {
+  const g = arcGame();
+  const cab = (cls, title, sub, art, href, live) => `<${href ? `a href="${href}"` : "div"} class="acab ${cls}${live ? " live" : ""}">
+      <span class="amarq"><b>${title}</b></span><span class="ascreen">${art}<i class="ascan"></i>${live ? `<span class="alive">Game on · join</span>` : ""}</span>
+      <span class="apanel"><i class="astick"></i><i class="abtn a"></i><i class="abtn b"></i><i class="abtn c"></i></span><span class="abase"><small>${sub}</small></span></${href ? "a" : "div"}>`;
+  const bountyArt = `<span class="abart"><span class="abtitle">Behemoth<br>Bounty</span><span class="abfoot">🐾 🥩 🌿 🍎</span></span>`;
+  return `<section class="arcade">
+    <div class="arcneon">The Arcade</div>
+    <p class="arcsub">Party games on the TV. Everyone plays on their phone.</p>
+    <div class="arcrow">
+      ${cab("bounty", "Behemoth Bounty", "Track a fleeing behemoth through the jungle", bountyArt, g ? "#arcade-bounty" : PLAYER || READONLY ? "" : "#arcade-new", !!g)}
+      ${cab("soon", "Coming soon", "Another game", `<span class="asoon">?</span>`, "", false)}
+      ${cab("soon", "Coming soon", "Another game", `<span class="asoon">?</span>`, "", false)}
+    </div>
+    ${!arcLive() && !READONLY ? `<p class="arcnote">Players join from their phones when the codex is running on this computer (the app). Here it plays on this screen only.</p>` : ""}
+    ${(PLAYER || READONLY) && !g ? `<p class="arcnote">Waiting for the GM to start a game.</p>` : ""}
+  </section>`;
+}
+
+// ----- setting up a hunt (GM) -----
+function viewArcadeNew() {
+  if (READONLY) return viewArcade();
+  const chars = [...S.chars].filter(([, c]) => !c.hidden).sort((a, b) => String(a[1].name).localeCompare(b[1].name));
+  const beasts = [...S.entries].filter(([, e]) => e.type === "creature").sort((a, b) => String(a[1].title).localeCompare(b[1].title));
+  const surv = c => { try { return cSkill(c, "survival"); } catch (e) { return 0; } }, ini = c => { try { return parseInt(cInit(c), 10) || 0; } catch (e) { return 0; } };
+  return `<section class="arcset jungle"><a class="arcback" href="#arcade">← The Arcade</a><h1 class="jtitle">Behemoth Bounty</h1><p class="jsub">Set up the hunt</p>
+    <form id="arcnew" class="jpanel">
+      <div class="jrow"><label><span>Behemoth</span><input id="an-beast" list="an-beasts" placeholder="Name of the behemoth" value=""><datalist id="an-beasts">${beasts.map(([, e]) => `<option value="${esc(e.title)}">`).join("")}</datalist></label>
+        <label><span>Diet</span><select id="an-diet">${Object.entries(ARC_FOOD).map(([k, [n]]) => `<option value="${k}"${k === "c" ? " selected" : ""}>${n}</option>`).join("")}</select></label></div>
+      <div class="jrow"><label><span>Tracking score</span><input id="an-track" type="number" min="1" value="8"></label><label><span>Recession score</span><input id="an-rec" type="number" max="-1" value="-5"></label>
+        <label><span>Environment</span><input id="an-env" value="Jungle"></label><label><span>Board</span><select id="an-size"><option value="2">19 Areas</option><option value="3">37 Areas</option></select></label></div>
+      <p class="jhint" id="an-diethint"></p>
+      <h2>Hunters</h2><p class="jhint">Initiative is rolled for you; change it to what was rolled at the table. Hand size is the Survival modifier (at least 1).</p>
+      <div class="jhunters">${chars.map(([id, c]) => `<label class="jhunter"><input type="checkbox" value="${esc(id)}"><span class="jn">${esc(c.name)}</span>
+        <span class="jf"><small>Initiative</small><input type="number" class="an-init" value="${ini(c) + 1 + Math.floor(Math.random() * 20)}"></span><span class="jf"><small>Survival</small><input type="number" class="an-surv" value="${surv(c)}"></span></label>`).join("")}</div>
+      <div class="jacts"><button class="jbtn" type="submit">Start the hunt</button></div></form></section>`;
+}
+document.addEventListener("change", ev => { if (ev.target && ev.target.id === "an-diet") arcDietHint(); });
+function arcDietHint() { const d = (document.getElementById("an-diet") || {}).value || "c", el = document.getElementById("an-diethint"); if (!el) return;
+  const n = ["h", "c", "o"].find(k => k !== d && k !== ARC_REC[d]);
+  el.innerHTML = `${ARC_FOOD[d][1]} ${ARC_FOOD[d][0]} tokens lead to it (+1) · ${ARC_FOOD[ARC_REC[d]][1]} ${ARC_FOOD[ARC_REC[d]][0]} drive it off (−1) · ${ARC_FOOD[n][1]} ${ARC_FOOD[n][0]} is untouched ground.`; }
+document.addEventListener("submit", ev => { if (!ev.target || ev.target.id !== "arcnew") return; ev.preventDefault(); const f = ev.target;
+  const players = [...f.querySelectorAll(".jhunter")].filter(l => l.querySelector("input[type=checkbox]").checked).map(l => { const cid = l.querySelector("input").value, c = S.chars.get(cid) || {};
+    return { cid, name: c.name || "Hunter", img: c.token || c.image || "", init: Number(l.querySelector(".an-init").value) || 0, surv: Number(l.querySelector(".an-surv").value) || 0 }; });
+  if (!players.length) { toast("Tick at least one hunter."); return; }
+  const track = Math.max(1, Number(f.querySelector("#an-track").value) || 8), rec = Math.min(-1, Number(f.querySelector("#an-rec").value) || -5);
+  arcStart({ beast: { name: f.querySelector("#an-beast").value.trim() || "behemoth", diet: f.querySelector("#an-diet").value, track, rec }, env: f.querySelector("#an-env").value.trim() || "Jungle", size: Number(f.querySelector("#an-size").value) || 2, players }); });
+
+// ----- the game: the TV (GM) or the controller (a phone) -----
+function viewArcadeGame() {
+  const g = arcGame();
+  if (!g) return `<section class="arcset jungle"><a class="arcback" href="#arcade">← The Arcade</a><h1 class="jtitle">Behemoth Bounty</h1><p class="jsub">No hunt is running.${READONLY ? " Waiting for the GM." : ""}</p>${READONLY ? "" : `<p><a class="jbtn" href="#arcade-new">Set one up</a></p>`}</section>`;
+  return READONLY ? arcPhoneHtml(g) : arcTvHtml(g);
+}
+function arcHexXY(h, s) { return [s * Math.sqrt(3) * (h.q + h.r / 2), s * 1.5 * h.r]; }
+function arcBoardSvg(g, o) {
+  const s = 100, pts = g.hexes.map(h => arcHexXY(h, s)), x0 = Math.min(...pts.map(p => p[0])) - s, x1 = Math.max(...pts.map(p => p[0])) + s, y0 = Math.min(...pts.map(p => p[1])) - s * 1.1, y1 = Math.max(...pts.map(p => p[1])) + s * 1.1;
+  const hex = (cx, cy, r) => { let d = ""; for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); d += (i ? "L" : "M") + (cx + r * Math.cos(a)).toFixed(1) + " " + (cy + r * Math.sin(a)).toFixed(1); } return d + "Z"; };
+  let out = `<svg class="jboard" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" preserveAspectRatio="xMidYMid meet"><defs>
+    <radialGradient id="jhx" cx=".45" cy=".4" r=".75"><stop offset="0" stop-color="#5a7d3a"/><stop offset=".7" stop-color="#365a26"/><stop offset="1" stop-color="#1f3a17"/></radialGradient>
+    <filter id="jsh"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-opacity=".6"/></filter></defs>`;
+  g.hexes.forEach((h, i) => { const [cx, cy] = pts[i], sel = o.sel === i, got = (g.collected || []).find(x => x.i === i), found = g.phase === "end" && g.result === "found" && g.foundAt === i;
+    out += `<g class="jhex${o.tap ? " tap" : ""}" data-hex="${i}"><path d="${hex(cx, cy, s * .97)}" fill="url(#jhx)" stroke="${sel ? "#ffe39a" : found ? "#ff7a5a" : "#2a1d0e"}" stroke-width="${sel || found ? 9 : 4}"/>`;
+    // foliage around the rim
+    out += `<g opacity=".55">${[0, 1, 2, 3, 4, 5].map(k => { const a = Math.PI / 3 * k + (i % 3) * .4, r = s * .7; return `<path d="M${cx + Math.cos(a) * r} ${cy + Math.sin(a) * r} q ${Math.cos(a + 1) * 22} ${Math.sin(a + 1) * 22} ${Math.cos(a) * 18} ${Math.sin(a) * 18}" stroke="#1d3a12" stroke-width="10" stroke-linecap="round" fill="none"/>`; }).join("")}</g>`;
+    const T = h.t, n = T.length; T.forEach((tok, j) => { const ang = (j / Math.max(1, n)) * Math.PI * 2 - Math.PI / 2, rr = n > 1 ? s * (n > 6 ? .45 : .34) : 0, x = cx + Math.cos(ang) * rr, y = cy + Math.sin(ang) * rr, R = n > 6 ? s * .15 : s * .19, F = ARC_FOOD[tok];
+      out += `<g filter="url(#jsh)"><circle cx="${x}" cy="${y}" r="${R}" fill="${F[2]}" stroke="#f3e6c2" stroke-width="4"/><text x="${x}" y="${y + R * .38}" text-anchor="middle" font-size="${R * 1.05}">${F[1]}</text></g>`; });
+    if (got) out += `<text class="jgot" x="${cx}" y="${cy - s * .55}" text-anchor="middle" font-size="${s * .42}" fill="${got.d > 0 ? "#9ff08a" : got.d < 0 ? "#ff8f7a" : "#f3e6c2"}">${got.d > 0 ? "+" : ""}${got.d}</text>`;
+    if (found) out += `<text x="${cx}" y="${cy + s * .2}" text-anchor="middle" font-size="${s * .7}">🐉</text>`;
+    out += `</g>`; });
+  // hunters, beside the hex they're on
+  const at = {}; g.players.forEach(p => { if (!Number.isInteger(p.hex)) return; const k = at[p.hex] = (at[p.hex] || 0) + 1, [cx, cy] = pts[p.hex], a = -Math.PI / 4 + (k - 1) * .9, x = cx + Math.cos(a) * s * .62, y = cy + Math.sin(a) * s * .62;
+    out += `<g class="jhunt" style="transform:translate(${x}px,${y}px)" filter="url(#jsh)"><circle r="${s * .27}" fill="#3a2a16" stroke="#e8c56a" stroke-width="6"/>${p.img ? `<clipPath id="jc${esc(p.cid)}"><circle r="${s * .24}"/></clipPath><image href="${esc(p.img)}" x="${-s * .24}" y="${-s * .24}" width="${s * .48}" height="${s * .48}" clip-path="url(#jc${esc(p.cid)})" preserveAspectRatio="xMidYMid slice"/>` : `<text y="${s * .1}" text-anchor="middle" font-size="${s * .28}" font-weight="700" fill="#f3e6c2">${esc((p.name || "?")[0])}</text>`}</g>`; });
+  return out + "</svg>";
+}
+function arcTrackHtml(g, small) {
+  const min = g.beast.rec, max = g.beast.track, pos = v => (Math.max(min, Math.min(max, v)) - min) / (max - min) * 100, z = pos(0);
+  return `<div class="jtrack${small ? " small" : ""}"><span class="jl">Lost ${min}</span><span class="jr">Found +${max}</span><div class="jbar" style="--z:${z}%"></div>
+    ${small ? "" : Array.from({ length: max - min + 1 }, (_, i) => `<i class="jtick" style="left:${pos(min + i)}%"></i>`).join("")}<div class="jmark" style="left:${pos(g.score)}%">${g.score > 0 ? "+" : ""}${g.score}</div></div>`;
+}
+function arcPhaseText(g) {
+  if (g.phase === "move") { const w = g.players.filter(p => !Number.isInteger(p.pick)); return w.length ? `Pick your Area · waiting on ${w.map(p => esc(p.name)).join(", ")}` : "Everyone has picked"; }
+  if (g.phase === "cards") { const p = g.players[arcOrder(g)[g.turn]]; return p ? `Cards · ${esc(p.name)}'s turn (initiative ${p.init})` : "Cards"; }
+  if (g.phase === "collect") return "Collecting and foraging…";
+  if (g.phase === "end") return g.result === "found" ? `The ${esc(g.beast.name)} has been found!` : `The ${esc(g.beast.name)} escaped`;
+  return "";
+}
+function arcTvHtml(g) {
+  const ord = arcOrder(g), cur = g.phase === "cards" ? ord[g.turn] : -1, recent = g.last && Date.now() - g.last.at < 6000 ? g.last : null;
+  return `<section class="jtv jungle" id="jtv">
+    <header class="jhead"><div class="jsign"><b>Behemoth Bounty</b><small>Tracking the ${esc(g.beast.name)} · ${esc(ARC_FOOD[g.beast.diet][0].toLowerCase())} · ${esc(g.env)}</small></div>
+      <div class="jround">Round ${g.round}<small>Tracking +${g.beast.track} · Recession ${g.beast.rec}</small></div></header>
+    <div class="jphase">${arcPhaseText(g)}</div>
+    <div class="jmain"><div class="jboardwrap">${arcBoardSvg(g, { tap: g.phase === "move" && !!ARC.gmFor, sel: null })}</div>
+      <aside class="jside"><div class="jcard jinit"><h3>Hunters</h3>${ord.map(i => { const p = g.players[i];
+          return `<button type="button" class="jpl${i === cur ? " now" : ""}${ARC.gmFor === p.cid ? " gmfor" : ""}" data-act="arcgmfor" data-v="${esc(p.cid)}" title="Pick an Area for them (if they're not on a phone)"><span class="ji">${p.init}</span><span class="jav"${p.img ? ` style="background-image:url('${esc(p.img)}')"` : ""}>${p.img ? "" : esc((p.name || "?")[0])}</span><span class="jpn">${esc(p.name)}</span><span class="jc">${g.phase === "move" ? (Number.isInteger(p.pick) ? "✔ picked" : "…") : `🂠 ${p.hand.length}/${arcLimit(p)}`}</span></button>`; }).join("")}</div>
+        <div class="jcard jkey"><h3>Tokens</h3>${["diet", "rec", "n"].map(w => { const k = w === "diet" ? g.beast.diet : w === "rec" ? ARC_REC[g.beast.diet] : ["h", "c", "o"].find(x => x !== g.beast.diet && x !== ARC_REC[g.beast.diet]); return `<div>${ARC_FOOD[k][1]} <b style="color:${ARC_FOOD[k][2]}">${ARC_FOOD[k][0]}</b> ${w === "diet" ? "+1 trail" : w === "rec" ? "−1 trail" : "untouched"}</div>`; }).join("")}</div>
+        ${recent ? `<div class="jplayed"><small>${esc(recent.who)} played</small><b>${esc(recent.card)}</b></div>` : ""}
+        <div class="jcard jlog"><h3>Trail log</h3>${g.log.slice(0, 5).map(l => `<p>${esc(l)}</p>`).join("")}</div></aside></div>
+    ${arcTrackHtml(g)}
+    <div class="jgm">${g.phase === "move" ? `<button class="jbtn small" data-act="arcreveal">Reveal moves now</button>${ARC.gmFor ? `<span class="jgmnote">Tap an Area for ${esc((g.players.find(p => p.cid === ARC.gmFor) || {}).name || "")}</span>` : `<span class="jgmnote">Tap a hunter to pick for them</span>`}` : ""}
+      ${g.phase === "cards" ? `<button class="jbtn small" data-act="arcskip">Skip ${esc((g.players[cur] || {}).name || "")}'s turn</button>` : ""}
+      ${g.phase === "end" ? `<button class="jbtn small" data-act="arcend">Back to the arcade</button>` : ""}
+      <button class="jbtn small ghost" data-act="arcfull">⛶ Full screen</button><button class="jbtn small ghost" data-act="arcquit">End the hunt</button></div>
+  </section>`;
+}
+
+// ----- a player's phone -----
+function arcMe(g) { let id = ""; try { id = localStorage.getItem(ARC_ME_KEY) || ""; } catch (e) {} return g.players.find(p => p.cid === id) || null; }
+function arcSend(g, o) { const me = arcMe(g); if (!me) return; const d = Object.assign({ gid: g.gid, cid: me.cid, round: g.round, t: Date.now() }, o);
+  if (!S.arcade) S.arcade = new Map(); S.arcade.set("p-" + VLIVE_ID, d); safeWrite(() => S.db.doc("arcade/p-" + VLIVE_ID).set(d)); }
+function arcPhoneHtml(g) {
+  const me = arcMe(g);
+  if (!me) return `<section class="jphone jungle"><div class="jptop"><b>Behemoth Bounty</b><small>Who are you hunting as?</small></div>
+    <div class="jwho">${g.players.map(p => `<button class="jbtn big" data-act="arcme" data-v="${esc(p.cid)}">${esc(p.name)}</button>`).join("")}</div></section>`;
+  const ord = arcOrder(g), myTurn = g.phase === "cards" && g.players[ord[g.turn]] && g.players[ord[g.turn]].cid === me.cid;
+  let body = "";
+  if (g.phase === "move") { const sent = (S.arcade && S.arcade.get("p-" + VLIVE_ID)) || {}, locked = me.pick != null || (sent.gid === g.gid && sent.round === g.round && Number.isInteger(sent.pick)), sel = ARC.pick != null ? ARC.pick : locked ? (me.pick != null ? me.pick : sent.pick) : null;
+    body = `<div class="jpphase">${locked ? "Locked in. Waiting for the others…" : "Pick your Area"}<small>Any Area. Everyone's picks show at once.</small></div>
+      <div class="jpboard">${arcBoardSvg(g, { tap: true, sel })}</div>
+      ${sel != null ? `<p class="jpinfo">This Area holds: ${g.hexes[sel].t.length ? g.hexes[sel].t.map(t => ARC_FOOD[t][1]).join(" ") : "nothing yet"}</p>` : ""}
+      <button class="jbtn big" data-act="arclock"${sel == null ? " disabled" : ""}>${locked ? "Change to this Area" : "Lock in this Area"}</button>`; }
+  else if (g.phase === "cards") {
+    const c = ARC.card != null ? me.hand[ARC.card] : null;
+    body = `<div class="jpphase${myTurn ? " hot" : ""}">${myTurn ? "Your turn to play a card" : `Waiting for ${esc((g.players[ord[g.turn]] || {}).name || "")}`}<small>Your hand · ${me.hand.length} of ${arcLimit(me)}</small></div>
+      <div class="jhand">${me.hand.map((x, i) => `<button type="button" class="jcardc ${x.k}${ARC.card === i ? " sel" : ""}" data-act="arccard" data-v="${i}"${myTurn ? "" : " disabled"}><b>${esc(arcCardName(x))}</b><span>${esc(arcCardText(x))}</span></button>`).join("") || `<p class="jpinfo">No cards.</p>`}</div>
+      ${myTurn && c ? arcTargetHtml(g, me, c) : ""}
+      ${myTurn ? `<button class="jbtn big ghost" data-act="arcdone">Done playing cards</button>` : ""}`; }
+  else if (g.phase === "collect") body = `<div class="jpphase">Collecting and foraging…<small>Watch the TV</small></div>`;
+  else if (g.phase === "end") body = `<div class="jpphase hot">${g.result === "found" ? `Found! The ${esc(g.beast.name)} is in ${esc((g.players.find(p => p.hex === g.foundAt) || {}).name || "a hunter")}'s Area.` : `The ${esc(g.beast.name)} escaped.`}</div>`;
+  return `<section class="jphone jungle"><div class="jptop"><b>Behemoth Bounty</b><small>Round ${g.round} · you are ${esc(me.name)} <button class="linkbtn" data-act="arcme" data-v="">change</button></small></div>${arcTrackHtml(g, true)}${body}</section>`;
+}
+function arcTargetHtml(g, me, c) {
+  const need = c.k === "trap" ? "hex" : c.k === "alarm" ? "hexkind" : c.k === "transmog" ? "who" : "", h = ARC.cardHex != null ? g.hexes[ARC.cardHex] : null;
+  const ready = !need || (need === "hex" && h) || (need === "hexkind" && h && ARC.cardKind && h.t.includes(ARC.cardKind)) || (need === "who" && ARC.cardWho);
+  return `<div class="jtarget">${need === "hex" || need === "hexkind" ? `<p class="jpinfo">${need === "hex" ? "Tap the Area to place it in" : "Tap the Area, then the token to destroy"}</p><div class="jpboard small">${arcBoardSvg(g, { tap: true, sel: ARC.cardHex })}</div>` : ""}
+    ${need === "hexkind" && h ? `<div class="jkinds">${[...new Set(h.t)].map(k => `<button type="button" class="jbtn${ARC.cardKind === k ? "" : " ghost"}" data-act="arckind" data-v="${k}">${ARC_FOOD[k][1]} ${ARC_FOOD[k][0]}</button>`).join("") || `<span class="jpinfo">Nothing to destroy there.</span>`}</div>` : ""}
+    ${need === "who" ? `<div class="jkinds">${g.players.map(p => `<button type="button" class="jbtn${ARC.cardWho === p.cid ? "" : " ghost"}" data-act="arcwho" data-v="${esc(p.cid)}">${esc(p.name)}</button>`).join("")}</div>` : ""}
+    <button class="jbtn big" data-act="arcplay"${ready ? "" : " disabled"}>Play ${esc(arcCardName(c))}</button></div>`;
+}
+
+// ----- clicks -----
+document.addEventListener("click", ev => {
+  const el = ev.target.closest && ev.target.closest("[data-act^=arc], .jhex.tap"); if (!el) return; const g = arcGame();
+  if (el.classList.contains("jhex")) { if (!g) return; const i = Number(el.dataset.hex);
+    if (!READONLY) { if (g.phase === "move" && ARC.gmFor) { const p = g.players.find(x => x.cid === ARC.gmFor); if (p) { p.pick = i; ARC.gmFor = ""; arcAdvance(g); arcSave(g); } } return; }
+    if (g.phase === "move") ARC.pick = i; else if (g.phase === "cards") { ARC.cardHex = i; ARC.cardKind = ""; } arcPaint(); return; }
+  const a = el.dataset.act, v = el.dataset.v;
+  if (a === "arcme") { try { localStorage.setItem(ARC_ME_KEY, v); } catch (e) {} ARC.pick = null; arcPaint(); }
+  else if (a === "arclock" && g && ARC.pick != null) { arcSend(g, { pick: ARC.pick }); toast("Locked in."); ARC.pick = null; arcPaint(); }
+  else if (a === "arccard") { ARC.card = ARC.card === Number(v) ? null : Number(v); ARC.cardHex = null; ARC.cardKind = ""; ARC.cardWho = ""; arcPaint(); }
+  else if (a === "arckind") { ARC.cardKind = v; arcPaint(); }
+  else if (a === "arcwho") { ARC.cardWho = v; arcPaint(); }
+  else if ((a === "arcplay" || a === "arcdone") && g) { const me = arcMe(g); if (!me) return; ARC.n = Math.max(ARC.n || 0, me.n || 0) + 1;
+    arcSend(g, { act: a === "arcdone" ? { k: "done", n: ARC.n } : { k: "play", i: ARC.card, hex: ARC.cardHex, f: ARC.cardKind, who: ARC.cardWho, n: ARC.n } }); ARC.card = null; ARC.cardHex = null; ARC.cardKind = ""; ARC.cardWho = ""; arcPaint(); }
+  else if (a === "arcgmfor") { if (READONLY || !g || g.phase !== "move") return; ARC.gmFor = ARC.gmFor === v ? "" : v; arcPaint(); }
+  else if (a === "arcreveal" && g && g.phase === "move") { arcReveal(g); arcSave(g); }
+  else if (a === "arcskip" && g && g.phase === "cards") { g.log.unshift(`${(g.players[arcOrder(g)[g.turn]] || {}).name || "A hunter"} passed.`); g.turn++; arcSkipEmpty(g); arcSave(g); }
+  else if (a === "arcend" || a === "arcquit") { if (a === "arcquit" && !confirm("End this hunt?")) return; arcEnd(); }
+  else if (a === "arcfull") { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
+});
+// Redraw just the game when something changes (no need to rebuild the page around it).
+function arcPaint() { const r = route(); if (r.v !== "arcadegame" && r.v !== "arcade") return; if (r.v === "arcade") { render(); return; }
+  const g = arcGame(), sec = document.querySelector(".jtv, .jphone, .arcset"); const html = viewArcadeGame(); if (!sec) { render(); return; }
+  const tmp = document.createElement("div"); tmp.innerHTML = html; const nu = tmp.firstElementChild; if (nu) sec.replaceWith(nu); }
+function arcSnap() { if (!READONLY) arcHostTick(); const r = route(); if (r.v === "arcadegame" || r.v === "arcade") arcPaint(); }
+// Players: a banner on every page while a hunt is on.
+function arcBanner() { const g = arcGame(), r = route(); if (!g || !READONLY || r.v === "arcadegame") return ""; return `<a class="banner arcban" href="#arcade-bounty">🐾 Behemoth Bounty is on: tap to join the hunt</a>`; }
+document.addEventListener("fullscreenchange", () => document.body.classList.toggle("arcfull", !!document.fullscreenElement && route().v === "arcadegame"));
+
 // ---------- DnD Codex ----------
 const TYPES = [
   { id: "creature", label: "Creature", plural: "Creatures", subject: true },
@@ -22480,6 +22864,8 @@ function connectDb(db) {
   vttSub("vttfog", "vttFog", () => { if (route().v === "vttc") vDraw(); });
   vttSub("vttdraw", "vttDraw", () => { if (route().v === "vttc" && typeof vDrawingsRefresh === "function") vDrawingsRefresh(); });
   if (window.__CODEX_SERVER) vttSub("vttlive", "vttLive", () => { if (route().v === "vttc" && typeof vLiveSnap === "function") vLiveSnap(); });
+  // The arcade: the game (everyone) and what each phone sent (the GM's laptop runs the game from those).
+  if (window.__CODEX_SERVER) vttSub("arcade", "arcade", () => { if (typeof arcSnap === "function") arcSnap(); if (READONLY && route().v !== "arcadegame" && typeof arcBanner === "function") { const had = !!document.querySelector(".arcban"), want = !!arcBanner(); if (had !== want) render(); } });
   db.collection("characters").onSnapshot(snap => {
     const next = new Map(snap.docs.filter(d => d.exists).map(d => [d.id, d.data()]));
     // Keep the local copy of any sheet that has a save still waiting, so typing never jumps back.
@@ -22545,6 +22931,9 @@ function route() {
   if (h.startsWith("char-")) return { v: "char", id: h.slice(5) };
   if (h.startsWith("spell-")) return { v: "spellpage", id: h.slice(6) };
   if (h.startsWith("vtt-")) return { v: "vttc", id: h.slice(4) };
+  if (h === "arcade") return { v: "arcade" };
+  if (h === "arcade-new") return { v: "arcadenew" };
+  if (h.startsWith("arcade-")) return { v: "arcadegame", g: h.slice(7) };
   if (h.startsWith("camp-")) return { v: "camp", id: h.slice(5) };
   if (h.startsWith("mapedit-")) return { v: "mapedit", id: h.slice(8) };
   if (h === "gen" || h.startsWith("gen/")) { const [, kind, type] = h.split("/"); return { v: "gen", camp: "", kind: kind || "", type: type || "" }; }
@@ -22568,6 +22957,7 @@ function render() {
   { const nav = document.querySelector(".nav"), on = nav && nav.querySelector("a.on"); if (on && nav.scrollWidth > nav.clientWidth) { const l = on.offsetLeft - nav.offsetLeft, r = l + on.offsetWidth; if (l < nav.scrollLeft || r > nav.scrollLeft + nav.clientWidth - 28) nav.scrollLeft = Math.max(0, l - 24); } }
   { const q = document.getElementById("q"); if (q && document.activeElement !== q && !q.value) document.body.classList.remove("showsearch"); }
   document.body.classList.toggle("vttmode", r.v === "vttc");
+  document.body.classList.toggle("arcmode", r.v === "arcade" || r.v === "arcadenew" || r.v === "arcadegame");
   if (r.v === "vttc" && r.id) { try { localStorage.setItem("codexLastCamp", r.id); } catch (e) {} }
   document.body.classList.toggle("at-home", r.v === "home");
   beLeave(r);
@@ -22590,6 +22980,9 @@ function render() {
   else if (r.v === "mapedit") html = viewMapEdit(r.id);
   else if (r.v === "backup") html = READONLY ? viewLibrary(false) : viewBackup();
   else if (r.v === "items") html = viewItems();
+  else if (r.v === "arcade") html = viewArcade();
+  else if (r.v === "arcadenew") html = viewArcadeNew();
+  else if (r.v === "arcadegame") html = viewArcadeGame();
   else if (r.v === "books") html = viewBooks();
   else if (r.v === "book") html = viewBook(r.id);
   else if (r.v === "bookedit") html = viewBookEdit(r.id);
@@ -22609,7 +23002,7 @@ function render() {
   const focusId = document.activeElement && document.activeElement.id;
   const selStart = document.activeElement && document.activeElement.selectionStart;
   benchBefore(); wsBefore();
-  main.innerHTML = banner + dupBanner(r.v) + html;
+  main.innerHTML = banner + (typeof arcBanner === "function" ? arcBanner() : "") + dupBanner(r.v) + html;
   if (focusId && focusId !== "q") { const el = document.getElementById(focusId); if (el && el.matches("input[type=search],input[type=text]")) { el.focus(); try { el.setSelectionRange(selStart, selStart); } catch (e) {} } }
   benchAfter(); caseAfter(); wsAfter(); if (r.v === "book") rdMount(r.id);
   if (r.v === "backup" && document.getElementById("updbox")) updRefresh();
