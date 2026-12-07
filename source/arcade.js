@@ -8,15 +8,15 @@
 //   1. Move: everyone secretly picks any Area (hex); the picks are shown together.
 //   2. Cards: in initiative order, each player may play cards.
 //   3. Collect and forage: every occupied Area's tokens are collected (once, however many share it) and change the
-//      party's trail score; then every Area rolls a d6 for a new token (1-2 herbivorous, 3-4 carnivorous, 5-6 omnivorous).
+//      party's trail score; then every Area rolls a d6 for a new token (1-2 herbivorous, 3-4 carnivorous, 5-6 piscivorous).
 //   4. Draw: everyone draws a card, holding at most their Survival modifier (at least 1).
 // The behemoth's diet decides the tokens: its own kind +1, its recession kind -1 (herbivore → carnivorous, carnivore →
-// omnivorous, omnivore → herbivorous), the third (untouched ground) nothing. Found at the tracking score, lost at the
+// piscivorous, piscivore → herbivorous), the third (untouched ground) nothing. Found at the tracking score, lost at the
 // recession score (a negative number).
 
 const ARC = { local: null, seen: {}, timer: 0, sel: null, pick: null, card: null, cardHex: null, cardKind: "", cardWho: "", gmFor: "" };
 const ARC_ME_KEY = "codex.arcme";
-const ARC_FOOD = { h: ["Herbivorous", "🌿", "#4f9a4a"], c: ["Carnivorous", "🥩", "#c8463c"], o: ["Omnivorous", "🍎", "#d9a52b"] };
+const ARC_FOOD = { h: ["Herbivorous", "🌿", "#4f9a4a"], c: ["Carnivorous", "🥩", "#c8463c"], o: ["Piscivorous", "🐟", "#3a8fc8"] };
 const ARC_REC = { h: "c", c: "o", o: "h" };
 const ARC_CARDS = {
   lure: ["Lure", "Every {f} token on the board moves one Area closer to yours.", true],
@@ -144,7 +144,7 @@ function viewArcade() {
   const cab = (cls, title, sub, art, href, live) => `<${href ? `a href="${href}"` : "div"} class="acab ${cls}${live ? " live" : ""}">
       <span class="amarq"><b>${title}</b></span><span class="ascreen">${art}<i class="ascan"></i>${live ? `<span class="alive">Game on · join</span>` : ""}</span>
       <span class="apanel"><i class="astick"></i><i class="abtn a"></i><i class="abtn b"></i><i class="abtn c"></i></span><span class="abase"><small>${sub}</small></span></${href ? "a" : "div"}>`;
-  const bountyArt = `<span class="abart"><span class="abtitle">Behemoth<br>Bounty</span><span class="abfoot">🐾 🥩 🌿 🍎</span></span>`;
+  const bountyArt = `<span class="abart"><span class="abtitle">Behemoth<br>Bounty</span><span class="abfoot">🐾 🥩 🌿 🐟</span></span>`;
   return `<section class="arcade">
     <div class="arcneon">The Arcade</div>
     <p class="arcsub">Party games on the TV. Everyone plays on their phone.</p>

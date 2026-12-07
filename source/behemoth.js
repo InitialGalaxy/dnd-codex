@@ -3,7 +3,7 @@
 // to it, a tracking score (positive: reach it and the hunters find it) and a recession score (negative: reach it and it
 // escapes). They show as a small trail card on the creature's pages, fill in Behemoth Bounty's setup when it's picked,
 // and drive the bestiary's "with tracking score" filter. Stored as e.behemoth = { diet: "h"|"c"|"o", track, rec }.
-const BH_FOOD = { h: ["Herbivorous", "🌿"], c: ["Carnivorous", "🥩"], o: ["Omnivorous", "🍎"] };
+const BH_FOOD = { h: ["Herbivorous", "🌿"], c: ["Carnivorous", "🥩"], o: ["Piscivorous", "🐟"] };
 const BH_REC = { h: "c", c: "o", o: "h" };
 const isBhTag = s => /behemoth/i.test(s) || /behemoth/i.test(tagName(s)) || ancestors(s).some(a => /behemoth/i.test(a));
 const isBehemothTags = tags => (tags || []).some(isBhTag);
