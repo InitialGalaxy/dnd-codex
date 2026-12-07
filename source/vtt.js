@@ -1785,7 +1785,7 @@ function vTokSideHtml(id, t) {
     body = (atks ? vFold("atk", "⚔ Attacks", `${eq.rows.length + (c.attacks || []).length}`, atks, true) : "")
       + (spells ? vFold("spells", "✨ Spells", "", spells, true) : "")
       + vFold("stats", "🎲 Stats and checks", `AC ${esc(cAC(c))} · Init ${esc(cInit(c))}`, stats, false)
-      + vFold("res", "🎒 Resources", restBars.length ? restBars.map(b => `${esc(b.label)} ${b.cur}/${b.max}`).join(" · ") : resN ? String(resN) : "", barRow(restBars) + resourcesSectionHtml(c, cid, false, P), !!restBars.length)
+      + vFold("res", "🎒 Resources", restBars.length ? restBars.map(b => `${esc(b.label)} ${b.cur}/${b.max}`).join(" · ") : resN ? String(resN) : "", resourcesSectionHtml(c, cid, false, P), !!restBars.length)
       + (sms.length ? vFold("sums", "🐾 Summons", `${sumsOut} of ${sms.length} out`, sums, false) : "")
       + `<p><a href="#char-${esc(cid)}" target="_blank" rel="noopener">Open the full character sheet ↗</a></p>`;
   } else if (sm) {

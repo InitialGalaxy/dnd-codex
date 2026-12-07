@@ -650,7 +650,7 @@ VPFX.snap = (() => { try { return localStorage.getItem("codex.fxsnap") !== "0"; 
 document.addEventListener("change", ev => { if (ev.target && ev.target.id === "vcastsnap") { VPFX.snap = ev.target.checked; try { localStorage.setItem("codex.fxsnap", VPFX.snap ? "1" : "0"); } catch (e) {} } });
 const vPfxSnapDir = d => VPFX.snap ? Math.round(d / 45) * 45 : d;
 function vPfxThrowAt(x, y, ar) { if (!VPFX.snap) return { x: Math.round(x * 20) / 20, y: Math.round(y * 20) / 20 }; const odd = ar && ar.shape === "cube" && Math.round(ar.size / 5) % 2 === 1; return fxSnap(x, y, odd ? "centre" : "corner"); }
-function vPfxCastStart(c) { if (!c) return; VPFX.cast = c; vPfxCastBar(); }
+function vPfxCastStart(c) { if (!c) return; VPFX.cast = c; vPfxCastBar(); if (matchMedia("(max-width: 860px)").matches && typeof vSheet === "function" && (VTT.sheet || "open") === "open") vSheet("peek"); }
 function vPfxCastEnd() { VPFX.cast = null; vPfxCastBar(); }
 function vPfxCastBar() { const v = document.getElementById("vview"); if (!v) return; let b = document.getElementById("vcastbar"); const c = VPFX.cast;
   if (!c) { if (b) b.remove(); return; } if (!b) { b = document.createElement("div"); b.id = "vcastbar"; b.className = "vcastbar"; v.appendChild(b); }
