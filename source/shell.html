@@ -521,6 +521,13 @@ button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--bra
 .fxtagsf { flex: 1 1 100% !important; }
 .spfxprev { display: block; width: 100%; max-width: 420px; height: 200px; border-radius: 10px; margin: 6px 0 10px; border: 1px solid var(--line); } .spfxmark { font-size: .8em; }
 .updbar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 200; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--brass); box-shadow: 0 8px 30px rgba(0,0,0,.5); max-width: calc(100% - 24px); }
+/* item abilities' effects */
+.abfx { margin-top: 24px; } .abfx [hidden] { display: none !important; }
+.abfxrow { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 10px 0; background: var(--panel); }
+.abfxrow h3 { margin: 0 0 8px; font-family: var(--display); }
+.abfxarea { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 10px; }
+.abfxarea .abfxsize input { width: 90px; } .abfxself { display: flex; gap: 6px; align-items: center; padding-bottom: 8px; }
+.vpfxcast .btn small.muted { font-size: .75em; margin-left: 2px; }
 /* ===== Items: the blacksmith's workshop ===== */
 .ws .benchtop.wstop { padding: 12px 12px 16px; background: #17110b; display: flex; justify-content: center; align-items: flex-start; }
 .wstools .seg { flex: none; }

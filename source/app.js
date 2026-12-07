@@ -1154,7 +1154,7 @@ function itemPageHtml(id, e) {
     ${isVehicle(e) ? vehStatHtml(e) : ""}${itemStatsHtml(it, isVehicle(e))}${itemResPreviewHtml(it)}
     <div class="iprops">${md(paras.join("\n\n"), { entryId: id })}</div>
     ${(it.props || []).length ? `<div class="wprops"><h3>Properties</h3>${it.props.map(p => { const d = PROP[p.id]; return d ? `<p><strong><em>${esc(d.name)}${p.param ? ` (${esc(propLabel(p).replace(/^[^(]*\(|\)$/g, ""))})` : ""}.</em></strong> ${esc(d.desc)}</p>` : ""; }).join("")}</div>` : ""}
-  </div>`;
+  </div>${typeof abFxHtml === "function" ? abFxHtml(id, e) : ""}`;
 }
 function townCard(town) {
   const st = stateOf(town.s), pv = town.p ? provOf(town.p) : null;

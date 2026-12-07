@@ -596,16 +596,16 @@ document.addEventListener("change", ev => { const t = ev.target; if (t.dataset &
 // A little picture on the spell's card, playing the whole thing over and over: the instant effect, then the lingering
 // one for a moment, then the final one. Sized to the spell's area (a one-target spell plays on a token).
 const SPFXP = new Map(); // canvas -> its player
-function spellFxMount(again) { document.querySelectorAll("canvas[data-spfxprev]").forEach(cv => { const id = cv.dataset.spfxprev, m = spellFx(id) || {};
+function spellFxMount(again) { document.querySelectorAll("canvas[data-spfxprev], canvas[data-abfxprev]").forEach(cv => { const id = cv.dataset.spfxprev, AB = cv.dataset.abfxprev && typeof abFxPrev === "function" ? abFxPrev(cv.dataset.abfxprev) : null, m = AB ? AB.m : spellFx(id) || {};
   cv.hidden = !(m.i || m.l || m.f); let P = SPFXP.get(cv); if (P && !again) return; if (P) { clearTimeout(P.timer); FXV.delete(P.view); } if (cv.hidden) { SPFXP.delete(cv); return; }
-  const sp = (FX_SPIDX && FX_SPIDX.get(id)) || allSpells().find(x => x.id === id), ar = sp && sp.aoe && sp.aoe.shape ? sp.aoe : null;
+  const sp = AB ? null : (FX_SPIDX && FX_SPIDX.get(id)) || allSpells().find(x => x.id === id), ar = AB ? AB.ar : sp && sp.aoe && sp.aoe.shape ? sp.aoe : null;
   const shape = ar ? (ar.shape === "cylinder" ? "sphere" : ar.shape) : null, len = ar ? (shape === "cube" ? ar.size / 2 : ar.size) / 5 : 0, w = cv.clientWidth || 320, h = cv.clientHeight || 180;
   // Where it comes from and lands: a cone or line starts at the left, facing right; anything else in the middle.
   const reach = shape === "cone" || shape === "line", T = { x: -0.5, y: -0.5, n: 1 };
   const ppu = !ar ? Math.min(w, h) / 3.2 : reach ? Math.min((w - 24) / (len + 1.2), h / (shape === "line" ? 4 : len * 1.1 + 1)) : Math.min(w, h) / (len * 2 + 1.4);
   const view = fxView(cv, { ppu, cx: reach ? len / 2 : 0, cy: 0, always: true, bg: (ctx, vw) => { fxBg(ctx, vw, "grass");
       if (ar) fxAreaDraw(ctx, vw, reach ? 0 : 0, 0, 0, shape, ar.size, ar.w || 5, { stroke: "rgba(255,220,140,.5)", fill: "rgba(255,200,110,.05)" });
-      if (!ar || reach) fxTokDraw(ctx, vw, reach ? { x: -1, y: -0.5, n: 1 } : T); } });
+      if (!ar || reach || ar.self) fxTokDraw(ctx, vw, reach ? { x: -1, y: -0.5, n: 1 } : T); } });
   P = { view, timer: 0 }; SPFXP.set(cv, P);
   const at = { x: 0, y: 0 }, sc = d => ar ? vPfxScaleFor(d, { shape: ar.shape === "cylinder" ? "sphere" : ar.shape, size: ar.size }) : (fxPlaceOf(d).fit ? 1 : 1);
   const play = (d, o) => { const fx = fxPlay(d, Object.assign({ x: at.x, y: at.y, dir: 0, spread: sc(d) }, o || {})); view.fx.push(fx); fxKick(); return fx; };
@@ -700,14 +700,16 @@ document.addEventListener("click", ev => { const b = ev.target.closest && ev.tar
 function vPfxCastables(t) { const out = [];
   const ch = t.owner && S.chars && S.chars.get(t.owner); if (ch && Array.isArray(ch.spells)) ch.spells.forEach(s => { const sp = findSpell(s.ref, s.name); if (sp && spellFx(sp.id) && !out.some(o => o.key === sp.id)) out.push({ key: sp.id, name: sp.name, sp }); });
   const e = t.ref && t.ref.startsWith("e:") && S.entries.get(t.ref.slice(2)); if (e && Array.isArray(e.fx) && S.effects) e.fx.forEach(f => { if (f.on === "action" && S.effects.has(f.id)) out.push({ key: "a:" + f.id + ":" + (f.act || ""), name: f.act || (S.effects.get(f.id).name || "Effect"), fx: f.id }); });
+  if (typeof abCastables === "function") abCastables(t).forEach(x => { if (!out.some(o => o.key === x.key)) out.push(x); });
   return out; }
 function vPfxTokCastHtml(id, t) { const list = vPfxCastables(t), mine = vCanEdit() || vPlayerTok(t), on = (t.pfx || []).filter(e => e.d && (e.d.loop || e.linger));
   if (!mine || (!list.length && !on.length)) return "";
-  return `<div class="vpfxtok"><span class="vlab">Spells and effects</span>${list.length ? `<div class="vpfxcast">${list.map(x => `<button class="btn small ghost" data-act="vpfxcast" data-id="${esc(id)}" data-k="${esc(x.key)}">✨ ${esc(x.name)}</button>`).join("")}</div>` : ""}
+  return `<div class="vpfxtok"><span class="vlab">Spells, abilities and effects</span>${list.length ? `<div class="vpfxcast">${list.map(x => `<button class="btn small ghost" data-act="vpfxcast" data-id="${esc(id)}" data-k="${esc(x.key)}"${x.from ? ` title="${esc(x.name)}, from ${esc(x.from)}"` : ""}>${x.ab ? "⚔" : "✨"} ${esc(x.name)}${x.from ? ` <small class="muted">${esc(x.from)}</small>` : ""}</button>`).join("")}</div>` : ""}
     ${on.length && vCanEdit() ? on.map(e => `<div class="vpfxon"><span>${esc(e.cast || e.n || "Effect")}${e.cast && e.n !== e.cast ? ` <small class="muted">${esc(e.n)}</small>` : ""}</span>${e.fin ? `<button class="btn small" data-act="vpfxend" data-id="${esc(id)}" data-k="${esc(e.k)}" title="Stop it, and play its final effect">End</button>` : `<button class="iconbtn" data-act="vpfxstop" data-id="${esc(id)}" data-k="${esc(e.k)}" title="Stop it">■</button>`}</div>`).join("") : ""}</div>`; }
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=vpfxcast]"); if (!b) return; const t = S.vttTokens.get(b.dataset.id); if (!t) return;
   const x = vPfxCastables(t).find(c => c.key === b.dataset.k); if (!x) return;
-  if (x.sp) vPfxCastStart(vPfxSpellCast(x.sp, b.dataset.id));
+  if (x.ab) abUse(x, b.dataset.id);
+  else if (x.sp) vPfxCastStart(vPfxSpellCast(x.sp, b.dataset.id));
   else { const d = S.effects.get(x.fx); vPfxCastStart({ name: x.name, phases: { i: { src: "m:" + x.fx, d: vPfxClean(d) } }, aoe: null, from: b.dataset.id }); } });
 // A character's spell list: ✨ casts it on the tabletop, from their token (opening the tabletop if it isn't).
 function vPfxSheetBtn(cid, sp) { if (!sp || !spellFx(sp.id)) return ""; return `<button class="iconbtn spfxbtn" data-act="spfxcast" data-c="${esc(cid)}" data-sp="${esc(sp.id)}" title="Cast it on the tabletop" aria-label="Cast ${esc(sp.name)} on the tabletop">✨</button>`; }

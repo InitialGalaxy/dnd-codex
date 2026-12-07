@@ -522,6 +522,13 @@ button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--bra
 .fxtagsf { flex: 1 1 100% !important; }
 .spfxprev { display: block; width: 100%; max-width: 420px; height: 200px; border-radius: 10px; margin: 6px 0 10px; border: 1px solid var(--line); } .spfxmark { font-size: .8em; }
 .updbar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 200; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--brass); box-shadow: 0 8px 30px rgba(0,0,0,.5); max-width: calc(100% - 24px); }
+/* item abilities' effects */
+.abfx { margin-top: 24px; } .abfx [hidden] { display: none !important; }
+.abfxrow { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 10px 0; background: var(--panel); }
+.abfxrow h3 { margin: 0 0 8px; font-family: var(--display); }
+.abfxarea { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 10px; }
+.abfxarea .abfxsize input { width: 90px; } .abfxself { display: flex; gap: 6px; align-items: center; padding-bottom: 8px; }
+.vpfxcast .btn small.muted { font-size: .75em; margin-left: 2px; }
 /* ===== Items: the blacksmith's workshop ===== */
 .ws .benchtop.wstop { padding: 12px 12px 16px; background: #17110b; display: flex; justify-content: center; align-items: flex-start; }
 .wstools .seg { flex: none; }
@@ -19140,16 +19147,16 @@ document.addEventListener("change", ev => { const t = ev.target; if (t.dataset &
 // A little picture on the spell's card, playing the whole thing over and over: the instant effect, then the lingering
 // one for a moment, then the final one. Sized to the spell's area (a one-target spell plays on a token).
 const SPFXP = new Map(); // canvas -> its player
-function spellFxMount(again) { document.querySelectorAll("canvas[data-spfxprev]").forEach(cv => { const id = cv.dataset.spfxprev, m = spellFx(id) || {};
+function spellFxMount(again) { document.querySelectorAll("canvas[data-spfxprev], canvas[data-abfxprev]").forEach(cv => { const id = cv.dataset.spfxprev, AB = cv.dataset.abfxprev && typeof abFxPrev === "function" ? abFxPrev(cv.dataset.abfxprev) : null, m = AB ? AB.m : spellFx(id) || {};
   cv.hidden = !(m.i || m.l || m.f); let P = SPFXP.get(cv); if (P && !again) return; if (P) { clearTimeout(P.timer); FXV.delete(P.view); } if (cv.hidden) { SPFXP.delete(cv); return; }
-  const sp = (FX_SPIDX && FX_SPIDX.get(id)) || allSpells().find(x => x.id === id), ar = sp && sp.aoe && sp.aoe.shape ? sp.aoe : null;
+  const sp = AB ? null : (FX_SPIDX && FX_SPIDX.get(id)) || allSpells().find(x => x.id === id), ar = AB ? AB.ar : sp && sp.aoe && sp.aoe.shape ? sp.aoe : null;
   const shape = ar ? (ar.shape === "cylinder" ? "sphere" : ar.shape) : null, len = ar ? (shape === "cube" ? ar.size / 2 : ar.size) / 5 : 0, w = cv.clientWidth || 320, h = cv.clientHeight || 180;
   // Where it comes from and lands: a cone or line starts at the left, facing right; anything else in the middle.
   const reach = shape === "cone" || shape === "line", T = { x: -0.5, y: -0.5, n: 1 };
   const ppu = !ar ? Math.min(w, h) / 3.2 : reach ? Math.min((w - 24) / (len + 1.2), h / (shape === "line" ? 4 : len * 1.1 + 1)) : Math.min(w, h) / (len * 2 + 1.4);
   const view = fxView(cv, { ppu, cx: reach ? len / 2 : 0, cy: 0, always: true, bg: (ctx, vw) => { fxBg(ctx, vw, "grass");
       if (ar) fxAreaDraw(ctx, vw, reach ? 0 : 0, 0, 0, shape, ar.size, ar.w || 5, { stroke: "rgba(255,220,140,.5)", fill: "rgba(255,200,110,.05)" });
-      if (!ar || reach) fxTokDraw(ctx, vw, reach ? { x: -1, y: -0.5, n: 1 } : T); } });
+      if (!ar || reach || ar.self) fxTokDraw(ctx, vw, reach ? { x: -1, y: -0.5, n: 1 } : T); } });
   P = { view, timer: 0 }; SPFXP.set(cv, P);
   const at = { x: 0, y: 0 }, sc = d => ar ? vPfxScaleFor(d, { shape: ar.shape === "cylinder" ? "sphere" : ar.shape, size: ar.size }) : (fxPlaceOf(d).fit ? 1 : 1);
   const play = (d, o) => { const fx = fxPlay(d, Object.assign({ x: at.x, y: at.y, dir: 0, spread: sc(d) }, o || {})); view.fx.push(fx); fxKick(); return fx; };
@@ -19244,14 +19251,16 @@ document.addEventListener("click", ev => { const b = ev.target.closest && ev.tar
 function vPfxCastables(t) { const out = [];
   const ch = t.owner && S.chars && S.chars.get(t.owner); if (ch && Array.isArray(ch.spells)) ch.spells.forEach(s => { const sp = findSpell(s.ref, s.name); if (sp && spellFx(sp.id) && !out.some(o => o.key === sp.id)) out.push({ key: sp.id, name: sp.name, sp }); });
   const e = t.ref && t.ref.startsWith("e:") && S.entries.get(t.ref.slice(2)); if (e && Array.isArray(e.fx) && S.effects) e.fx.forEach(f => { if (f.on === "action" && S.effects.has(f.id)) out.push({ key: "a:" + f.id + ":" + (f.act || ""), name: f.act || (S.effects.get(f.id).name || "Effect"), fx: f.id }); });
+  if (typeof abCastables === "function") abCastables(t).forEach(x => { if (!out.some(o => o.key === x.key)) out.push(x); });
   return out; }
 function vPfxTokCastHtml(id, t) { const list = vPfxCastables(t), mine = vCanEdit() || vPlayerTok(t), on = (t.pfx || []).filter(e => e.d && (e.d.loop || e.linger));
   if (!mine || (!list.length && !on.length)) return "";
-  return `<div class="vpfxtok"><span class="vlab">Spells and effects</span>${list.length ? `<div class="vpfxcast">${list.map(x => `<button class="btn small ghost" data-act="vpfxcast" data-id="${esc(id)}" data-k="${esc(x.key)}">✨ ${esc(x.name)}</button>`).join("")}</div>` : ""}
+  return `<div class="vpfxtok"><span class="vlab">Spells, abilities and effects</span>${list.length ? `<div class="vpfxcast">${list.map(x => `<button class="btn small ghost" data-act="vpfxcast" data-id="${esc(id)}" data-k="${esc(x.key)}"${x.from ? ` title="${esc(x.name)}, from ${esc(x.from)}"` : ""}>${x.ab ? "⚔" : "✨"} ${esc(x.name)}${x.from ? ` <small class="muted">${esc(x.from)}</small>` : ""}</button>`).join("")}</div>` : ""}
     ${on.length && vCanEdit() ? on.map(e => `<div class="vpfxon"><span>${esc(e.cast || e.n || "Effect")}${e.cast && e.n !== e.cast ? ` <small class="muted">${esc(e.n)}</small>` : ""}</span>${e.fin ? `<button class="btn small" data-act="vpfxend" data-id="${esc(id)}" data-k="${esc(e.k)}" title="Stop it, and play its final effect">End</button>` : `<button class="iconbtn" data-act="vpfxstop" data-id="${esc(id)}" data-k="${esc(e.k)}" title="Stop it">■</button>`}</div>`).join("") : ""}</div>`; }
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=vpfxcast]"); if (!b) return; const t = S.vttTokens.get(b.dataset.id); if (!t) return;
   const x = vPfxCastables(t).find(c => c.key === b.dataset.k); if (!x) return;
-  if (x.sp) vPfxCastStart(vPfxSpellCast(x.sp, b.dataset.id));
+  if (x.ab) abUse(x, b.dataset.id);
+  else if (x.sp) vPfxCastStart(vPfxSpellCast(x.sp, b.dataset.id));
   else { const d = S.effects.get(x.fx); vPfxCastStart({ name: x.name, phases: { i: { src: "m:" + x.fx, d: vPfxClean(d) } }, aoe: null, from: b.dataset.id }); } });
 // A character's spell list: ✨ casts it on the tabletop, from their token (opening the tabletop if it isn't).
 function vPfxSheetBtn(cid, sp) { if (!sp || !spellFx(sp.id)) return ""; return `<button class="iconbtn spfxbtn" data-act="spfxcast" data-c="${esc(cid)}" data-sp="${esc(sp.id)}" title="Cast it on the tabletop" aria-label="Cast ${esc(sp.name)} on the tabletop">✨</button>`; }
@@ -19265,6 +19274,99 @@ function vPfxCondWant(cur, want, now) { (S.vttTokens || new Map()).forEach((t, i
   const key = "c:" + id + ":" + x.c; want.add(key); if (VPFX.inst.has(key) || VPFX.condDone.has(key)) return; const P = fxPlaceOf(c.fx.d);
   const fx = fxPlay(c.fx.d, { seed: (id + x.c).split("").reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7), scale: P.fit !== false ? vTokSz(t) : 1 }); fx.tok = id; fx.key = key; fx.cond = true; VPFX.inst.set(key, fx); }); }); }
 VPFX.condDone = new Set();
+
+// ===== Effects for items' abilities =====
+// An item's abilities are the ***Name.*** paragraphs in its description (Gravitas: Heavy Core, Natural Pull…). On the
+// item's page the GM can give any of them effects, the same three a spell has (instant, lingering, final), and an
+// area: a sphere, cone, line or cube of so many feet, and for a sphere or cube whether it's centred on the user (an
+// emanation, like "each creature within 30 ft of you") or thrown somewhere. Saved on the item as
+// item.abfx = { "<ability>": { i, l, f: { src, d }, aoe: { shape, size, self } } } (copies of the effects, as spells keep).
+// On the tabletop a token's panel lists the abilities with effects of the items its character carries (or that name
+// it as their holder), to use like a spell: aim it, or (centred on the user) it plays at once around them.
+
+const AB_SHAPES = [["none", "No area (one target)"], ["sphere", "Sphere or circle (radius)"], ["cone", "Cone (length)"], ["line", "Line (length)"], ["cube", "Cube or square (side)"]];
+// The abilities in an item's description, each with its paragraph.
+function abList(e) {
+  const txt = String((e && e.body) || "") + "\n" + String((e && e.item && e.item.extra) || ""), out = [], re = /\*\*\*([^*]+?)\*\*\*/g; let m; const hits = [];
+  while ((m = re.exec(txt))) hits.push({ at: m.index, end: re.lastIndex, raw: m[1] });
+  hits.forEach((h, i) => { const name = h.raw.replace(/\s*\([^)]*\)/g, "").replace(/[.:]\s*$/, "").trim(); if (!name || out.some(o => o.name === name)) return;
+    out.push({ name, text: txt.slice(h.end, i + 1 < hits.length ? hits[i + 1].at : txt.length).trim() }); });
+  return out;
+}
+// A first guess at an ability's area from its words: "a 20-foot radius", "a 15-foot cone", "within 30 ft of you"…
+function abGuessArea(text) {
+  const t = String(text || "").toLowerCase(), n = "(\\d+)\\s*-?\\s*(?:ft\\.?|feet|foot)";
+  let m = t.match(new RegExp(n + "[- ]?(?:radius|sphere)")); if (m) return { shape: "sphere", size: +m[1], self: /centred on you|centered on you|around you|from you/.test(t) };
+  if ((m = t.match(new RegExp(n + "[- ]?cone")))) return { shape: "cone", size: +m[1] };
+  if ((m = t.match(new RegExp(n + "[- ]?(?:long )?line")))) return { shape: "line", size: +m[1] };
+  if ((m = t.match(new RegExp(n + "[- ]?(?:cube|square)")))) return { shape: "cube", size: +m[1] };
+  if ((m = t.match(new RegExp("within " + n + " of (?:you|it|the (?:wielder|user|bearer))")))) return { shape: "sphere", size: +m[1], self: true };
+  return null;
+}
+const abSaved = (e, name) => (e && e.item && e.item.abfx && e.item.abfx[name]) || null;
+// An ability's effects as they are now (a preset or one of your effects, kept up to date), and its area.
+function abFx(e, name) { const s = abSaved(e, name); if (!s) return null; const m = {};
+  ["i", "l", "f"].forEach(k => { const v = s[k]; if (!v || !v.src) return; const live = (/^p:/.test(v.src) || (/^m:/.test(v.src) && S.effects && S.effects.has(v.src.slice(2)))) && vPfxDef(v.src); m[k] = live ? { src: v.src, d: vPfxClean(live) } : v; });
+  const a = s.aoe && s.aoe.shape && s.aoe.shape !== "none" && Number(s.aoe.size) > 0 ? { shape: s.aoe.shape, size: Number(s.aoe.size), self: !!s.aoe.self && (s.aoe.shape === "sphere" || s.aoe.shape === "cube") } : null;
+  return Object.keys(m).length ? { m, aoe: a } : null; }
+
+// ----- on the item's page (GM only) -----
+function abFxHtml(id, e) {
+  if (READONLY || !e || e.type !== "item" || !S.db) return ""; const abs = abList(e); if (!abs.length) return "";
+  setTimeout(spellFxMount, 0);
+  return `<section class="abfx"><h2 class="sect">Ability effects</h2>
+    <p class="muted small">Give an ability effects and it can be used from the holder's token on the tabletop, like a spell. Only you see this.</p>
+    ${abs.map(a => { const s = abSaved(e, a.name) || {}, ar = s.aoe || abGuessArea(a.text) || { shape: "none", size: 0 }, has = s.i || s.l || s.f, key = esc(id) + "|" + esc(a.name);
+      return `<div class="abfxrow" data-abid="${esc(id)}" data-ab="${esc(a.name)}"><h3>${esc(a.name)}</h3>
+        <canvas class="spfxprev" data-abfxprev="${key}"${has ? "" : " hidden"} aria-label="${esc(a.name)}'s effects playing"></canvas>
+        <div class="abfxarea"><label class="fxf"><span>Area</span><select data-abfxk="shape">${AB_SHAPES.map(([v, l]) => `<option value="${v}"${(ar.shape || "none") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+          <label class="fxf abfxsize"${ar.shape && ar.shape !== "none" ? "" : " hidden"}><span>Size (ft)</span><input type="number" min="5" step="5" data-abfxk="size" value="${esc(ar.size || 10)}"></label>
+          <label class="abfxself"${ar.shape === "sphere" || ar.shape === "cube" ? "" : " hidden"}><input type="checkbox" data-abfxk="self"${ar.self ? " checked" : ""}> Centred on the user</label>
+          ${!s.aoe && ar.shape !== "none" ? `<span class="muted small">(read from its description)</span>` : ""}</div>
+        <div class="spfxrow">${FX_PHASES.map(([k, l, h]) => `<label class="fxf"><span>${l} <small class="muted">${h}</small></span><select data-abfxk="${k}">${fxOptionsHtml(s[k] && s[k].src)}</select></label>`).join("")}</div></div>`; }).join("")}
+    <p class="muted small">Make effects in <a href="#gen/effects">Generator → Effects</a>.</p></section>`;
+}
+async function abFxSave(row, field, val) {
+  const id = row.dataset.abid, name = row.dataset.ab, e = S.entries.get(id); if (!e || !e.item) return;
+  const all = JSON.parse(JSON.stringify(e.item.abfx || {})), s = all[name] || {}, txt = (abList(e).find(a => a.name === name) || {}).text;
+  if (!s.aoe) s.aoe = abGuessArea(txt) || { shape: "none", size: 0 };
+  if (field === "shape") { s.aoe.shape = val; if (val !== "none" && !(Number(s.aoe.size) > 0)) s.aoe.size = val === "cone" || val === "line" ? 15 : 10; if (val !== "sphere" && val !== "cube") delete s.aoe.self; }
+  else if (field === "size") s.aoe.size = Math.max(0, Number(val) || 0);
+  else if (field === "self") s.aoe.self = !!val;
+  else if (val) { const d = vPfxDef(val); if (!d) return; s[field] = { src: val, d: vPfxClean(d) }; } else delete s[field];
+  if (s.i || s.l || s.f) all[name] = s; else delete all[name];
+  const item = Object.assign({}, e.item); if (Object.keys(all).length) item.abfx = all; else delete item.abfx;
+  await safeWrite(() => S.db.doc("entries/" + id).update({ item }));
+  toast("Saved.");
+}
+document.addEventListener("change", ev => { const t = ev.target, k = t.dataset && t.dataset.abfxk; if (!k) return; const row = t.closest(".abfxrow"); if (!row) return;
+  if (k === "shape") { row.querySelector(".abfxsize").hidden = t.value === "none"; row.querySelector(".abfxself").hidden = !(t.value === "sphere" || t.value === "cube"); }
+  abFxSave(row, k, k === "self" ? t.checked : t.value).then(() => spellFxMount(true)); });
+// For the preview on the item's page.
+function abFxPrev(key) { const [id, name] = String(key).split(/\|(.*)/); const e = S.entries.get(id), F = abFx(e, name);
+  return { m: F ? F.m : {}, ar: F && F.aoe ? F.aoe : null }; }
+
+// ----- on the tabletop -----
+// The items a token's character carries (or that name it, or the creature, as their holder).
+function abItemsOf(t) {
+  const ids = new Set(), names = [];
+  const ch = t.owner && S.chars && S.chars.get(t.owner);
+  if (ch) { names.push(ch.name); const inv = typeof invOf === "function" ? invOf(ch) : ch.inv; Object.values((inv && inv.slots) || {}).forEach(s => { if (s && /^e:/.test(s.ref || "")) ids.add(s.ref.slice(2)); }); }
+  const ce = t.ref && /^e:/.test(t.ref) && S.entries.get(t.ref.slice(2)); if (ce) names.push(ce.title);
+  if (t.name) names.push(t.name);
+  const lower = names.filter(Boolean).map(n => String(n).trim().toLowerCase());
+  S.entries.forEach((e, id) => { if (e && e.type === "item" && e.item && e.item.holder && lower.includes(String(e.item.holder).trim().toLowerCase())) ids.add(id); });
+  return [...ids].map(id => [id, S.entries.get(id)]).filter(([, e]) => e && e.type === "item" && e.item && e.item.abfx && (!READONLY || !e.hidden));
+}
+function abCastables(t) { const out = [];
+  abItemsOf(t).forEach(([id, e]) => abList(e).forEach(a => { const F = abFx(e, a.name); if (F) out.push({ key: "ab:" + id + ":" + a.name, name: a.name, from: e.title, ab: { id, name: a.name } }); }));
+  return out; }
+// Use one: centred on the user, it plays around them at once (and moves with them); otherwise aim it like a spell.
+function abUse(x, tid) { const e = S.entries.get(x.ab.id), F = abFx(e, x.ab.name); if (!F) return;
+  const c = { name: x.ab.name, phases: F.m, aoe: F.aoe ? { shape: F.aoe.shape, size: F.aoe.size } : null, from: tid };
+  const t = S.vttTokens.get(tid), cur = vPageNow();
+  if (F.aoe && F.aoe.self && t && cur) { vPfxCastGo(cur, { name: c.name, phases: c.phases, area: c.aoe, x: t.x + vTokSz(t) / 2, y: t.y + vTokSz(t) / 2, dir: 0, tok: tid }); return; }
+  vPfxCastStart(c); }
 
 // ===== Villages =====
 // After the research on medieval villages: most people lived in nucleated villages — houses along a street (a "row" or street
@@ -22840,7 +22942,7 @@ function itemPageHtml(id, e) {
     ${isVehicle(e) ? vehStatHtml(e) : ""}${itemStatsHtml(it, isVehicle(e))}${itemResPreviewHtml(it)}
     <div class="iprops">${md(paras.join("\n\n"), { entryId: id })}</div>
     ${(it.props || []).length ? `<div class="wprops"><h3>Properties</h3>${it.props.map(p => { const d = PROP[p.id]; return d ? `<p><strong><em>${esc(d.name)}${p.param ? ` (${esc(propLabel(p).replace(/^[^(]*\(|\)$/g, ""))})` : ""}.</em></strong> ${esc(d.desc)}</p>` : ""; }).join("")}</div>` : ""}
-  </div>`;
+  </div>${typeof abFxHtml === "function" ? abFxHtml(id, e) : ""}`;
 }
 function townCard(town) {
   const st = stateOf(town.s), pv = town.p ? provOf(town.p) : null;
