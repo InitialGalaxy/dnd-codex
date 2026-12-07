@@ -19496,9 +19496,18 @@ function abUse(x, tid) { const e = S.entries.get(x.ab.id), F = abFx(e, x.ab.name
 
 const VAOE_LOCAL = new Map(); // token id -> { a, k, r } (a player's own look)
 // The actions with areas: [{ a: name, k: which one (an action can have more than one), d: diagram }].
+// The stat block a token acts with now: a summon's (or the form it has shapeshifted into), a creature's shapeshifted
+// form, else the creature's own.
+function vTokSb(t) {
+  if (!t || !t.ref) return null;
+  if (/^s:/.test(t.ref)) { const sm = typeof vSummonOf === "function" && vSummonOf(t.ref); if (!sm) return null; const v = typeof smView === "function" ? smView(sm) : sm; return v.sb || null; }
+  const f = t.form && S.entries.get(t.form); if (f && f.statblock) return f.statblock;
+  const e = /^e:/.test(t.ref) && S.entries.get(t.ref.slice(2)); return (e && e.statblock) || null;
+}
+// Where a token's recharge locks are kept: on the summon (shared with its sheet), else on the token.
+const vRchCtx = (id, t) => /^s:/.test((t && t.ref) || "") ? "sm:" + t.ref.slice(2) : "e:tok-" + id;
 function vAoeActs(t) {
-  const e = t && t.ref && /^e:/.test(t.ref) && S.entries.get(t.ref.slice(2)), f = t && t.form && S.entries.get(t.form);
-  const sb = (f && f.statblock) || (e && e.statblock); if (!sb || !sb.features) return [];
+  const sb = vTokSb(t); if (!sb || !sb.features) return [];
   const txt = String(sb.features), out = [], re = /\*\*\*([^*]+?)\*\*\*/g, hits = []; let m;
   while ((m = re.exec(txt))) hits.push({ at: m.index, end: re.lastIndex, raw: m[1] });
   hits.forEach((h, i) => { const name = h.raw.replace(/\s*\([^)]*\)/g, "").replace(/[.:]\s*$/, "").trim(), chunk = txt.slice(h.end, i + 1 < hits.length ? hits[i + 1].at : txt.length);
@@ -19558,7 +19567,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest && ev.tar
 // spent (the stat block below shows it locked too); Ready brings it back (the GM rolls for it at the table). Kept on
 // the token (t.rch).
 function vRchActs(t) {
-  const e = t && t.ref && /^e:/.test(t.ref) && S.entries.get(t.ref.slice(2)), f = t && t.form && S.entries.get(t.form), sb = (f && f.statblock) || (e && e.statblock); if (!sb || !sb.features) return [];
+  const sb = vTokSb(t); if (!sb || !sb.features) return [];
   const out = [], re = /\*\*\*([^*]+?)\*\*\*/g; let m;
   while ((m = re.exec(String(sb.features)))) { const raw = m[1]; if (!/recharge/i.test(raw)) continue; const key = rchKey(raw); if (out.some(o => o.key === key)) continue;
     const n = raw.match(/recharge\s*(\d)/i), how = (raw.match(/\(([^)]*recharge[^)]*)\)/i) || [])[1] || "Recharge";
@@ -19566,15 +19575,13 @@ function vRchActs(t) {
   return out;
 }
 function vRchTokHtml(id, t) {
-  const acts = vRchActs(t); if (!acts.length) return ""; const used = new Set(t.rch || []), can = vCanEdit() || (typeof vPlayerTok === "function" && vPlayerTok(t));
+  const acts = vRchActs(t); if (!acts.length) return ""; const ctx = vRchCtx(id, t), used = new Set(acts.filter(x => rchLocked(ctx, x.key)).map(x => x.key)), can = vCanEdit() || (typeof vPlayerTok === "function" && vPlayerTok(t));
   return `<div class="vrchtok"><span class="vlab">Recharge</span>${acts.map(a => { const off = used.has(a.key);
       return `<div class="vrchrow${off ? " used" : ""}"><span><b>${esc(a.name)}</b><small class="muted">${esc(a.how)}</small></span><em>${off ? "Used" : "Ready"}</em>
         ${can ? (off ? `<button class="btn small ghost" data-act="vrchset" data-id="${esc(id)}" data-k="${esc(a.key)}" title="It's back">Ready</button>` : `<button class="btn small ghost" data-act="vrchset" data-id="${esc(id)}" data-k="${esc(a.key)}" title="Mark it used until it recharges">Use</button>`) : ""}</div>`; }).join("")}</div>`;
 }
-function vRchSave(id, list) { const t = S.vttTokens.get(id); if (!t) return; S.vttTokens.set(id, Object.assign({}, t, { rch: list })); vPatch("vtttokens/" + id, { rch: list }); vRefresh(); }
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=vrchset]"); if (!b) return;
-  const id = b.dataset.id, t = S.vttTokens.get(id); if (!t) return; const used = new Set(t.rch || []);
-  used.has(b.dataset.k) ? used.delete(b.dataset.k) : used.add(b.dataset.k); vRchSave(id, [...used]); });
+  const id = b.dataset.id, t = S.vttTokens.get(id); if (!t) return; rchToggle(vRchCtx(id, t), b.dataset.k); setTimeout(vRefresh, 50); });
 
 // ===== Villages =====
 // After the research on medieval villages: most people lived in nucleated villages — houses along a street (a "row" or street
