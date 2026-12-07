@@ -22237,7 +22237,7 @@ const ARC_ME_KEY = "codex.arcme";
 const ARC_FOOD = { h: ["Herbivorous", "🌿", "#4f9a4a"], c: ["Carnivorous", "🥩", "#c8463c"], o: ["Piscivorous", "🐟", "#3a8fc8"] };
 const ARC_REC = { h: "c", c: "o", o: "h" };
 const ARC_CARDS = {
-  lure: ["Lure", "Every {f} token on the board moves one Area closer to yours.", true],
+  lure: ["Lure", "Every {f} token in the Areas next to yours moves into your Area.", true],
   repel: ["Repel", "Every {f} token in your Area moves one Area away, each to a random neighbour.", true],
   trap: ["Trap", "Place one {f} token in any Area.", true],
   alarm: ["Alarm", "Destroy one food token of any type in any Area.", false],
@@ -22269,7 +22269,7 @@ const arcPick = a => a[Math.floor(Math.random() * a.length)];
 // The deck: how many copies of each built-in card, plus the GM's own cards (settings/arcdeck).
 // A custom card is { id, name, text, eff, food: "r" (random) | "h" | "c" | "o", amt, copies }.
 const ARC_EFF = {
-  lure: ["Lure", true, "Every {f} token moves {n} Area{s} closer to the player's Area."],
+  lure: ["Lure", true, "Every {f} token within {n} Area{s} of the player moves into their Area."],
   repel: ["Repel", true, "Every {f} token in the player's Area moves {n} Area{s} away."],
   trap: ["Trap", true, "Place {n} {f} token{s} in any Area."],
   alarm: ["Alarm", "any", "Destroy up to {n} {f} token{s} in one Area."],
@@ -22339,9 +22339,10 @@ function arcAct(g, pi, a) {
   const p = g.players[pi];
   if (a.k === "done") { g.turn++; arcSkipEmpty(g); return; }
   const c = p.hand[a.i]; if (!c) return; const H = g.hexes, me = p.hex, K = arcKind(c), N = Math.max(1, Math.min(6, Math.abs(Number(c.amt) || 1)));
-  if (K === "lure") { for (let step = 0; step < N; step++) { const moves = []; H.forEach((h, i) => { if (i === me) return; h.t.forEach((tok, j) => { if (tok !== c.f) return; const nb = arcNb(g, i), d0 = arcDist(h, H[me]), best = nb.filter(k => arcDist(H[k], H[me]) < d0); moves.push([i, j, arcPick(best.length ? best : [i])]); }); });
-    moves.sort((a, b) => b[1] - a[1]).forEach(([i, j]) => H[i].t.splice(j, 1)); moves.forEach(([, , k]) => H[k].t.push(c.f)); }
-    H.forEach(h => { h.k = arcK(h).filter(x => x !== c.f).concat(h.t.filter(x => x === c.f)); }); }
+  // Lure: every token of its food within reach (the Areas next to yours, or further on a stronger custom card) moves
+  // into your Area, face up.
+  if (K === "lure") { H.forEach((h, i) => { if (i === me || arcDist(h, H[me]) > N) return; const moved = h.t.filter(x => x === c.f).length; if (!moved) return;
+      h.t = h.t.filter(x => x !== c.f); arcKnownFix(h); for (let j = 0; j < moved; j++) { H[me].t.push(c.f); arcK(H[me]).push(c.f); } }); }
   else if (K === "repel") { const keep = []; H[me].t.forEach(tok => { if (tok !== c.f) { keep.push(tok); return; } let at = me;
       for (let step = 0; step < N; step++) { const nb = arcNb(g, at), d0 = arcDist(H[at], H[me]), far = nb.filter(k => arcDist(H[k], H[me]) > d0); if (!nb.length) break; at = arcPick(far.length ? far : nb); }
       if (at === me) keep.push(tok); else { H[at].t.push(tok); arcK(H[at]).push(tok); } }); H[me].t = keep; arcKnownFix(H[me]); }
@@ -22352,7 +22353,7 @@ function arcAct(g, pi, a) {
   else if (K === "trail") g.score = (g.score || 0) + (Number(c.amt) || 0);
   p.hand.splice(a.i, 1); g.last = { who: p.name, card: arcCardName(c), at: Date.now() };
   g.log.unshift(`${p.name} played ${arcCardName(c)}${K === "transmog" ? " on " + ((g.players.find(x => x.cid === a.who) || {}).name || "") : ""}.`);
-  if (!p.hand.length) { g.turn++; arcSkipEmpty(g); }
+  g.turn++; arcSkipEmpty(g); // one card per hunter per turn
 }
 // Which Areas show their tokens: all of them, only where a hunter stands ("signs"), or none ("all" hidden).
 const arcSeen = (g, i) => !g.hide || (g.hide === "signs" && g.players.some(p => p.hex === i));
@@ -22516,7 +22517,7 @@ function arcPhoneHtml(g) {
     body = `<div class="jpphase${myTurn ? " hot" : ""}">${myTurn ? "Your turn to play a card" : `Waiting for ${esc((g.players[ord[g.turn]] || {}).name || "")}`}<small>Your hand · ${me.hand.length} of ${arcLimit(me)}</small></div>
       <div class="jhand">${me.hand.map((x, i) => `<button type="button" class="jcardc ${arcKind(x)}${x.k === "cu" ? " cu" : ""}${ARC.card === i ? " sel" : ""}" data-act="arccard" data-v="${i}"${myTurn ? "" : " disabled"}>${arcFoodIcon(x)}<b>${esc(arcCardName(x))}</b><span>${esc(arcCardText(x))}</span></button>`).join("") || `<p class="jpinfo">No cards.</p>`}</div>
       ${myTurn && c ? arcTargetHtml(g, me, c) : ""}
-      ${myTurn ? `<button class="jbtn big ghost" data-act="arcdone">Done playing cards</button>` : ""}`; }
+      ${myTurn ? `<button class="jbtn big ghost" data-act="arcdone">Pass (keep my cards)</button>` : ""}`; }
   else if (g.phase === "collect") body = `<div class="jpphase">Collecting and foraging…<small>Watch the TV</small></div>`;
   else if (g.phase === "end") body = `<div class="jpphase hot">${g.result === "found" ? `Found! The ${esc(g.beast.name)} is in ${esc((g.players.find(p => p.hex === g.foundAt) || {}).name || "a hunter")}'s Area.` : `The ${esc(g.beast.name)} escaped.`}</div>`;
   return `<section class="jphone jungle"><div class="jptop"><b>Behemoth Bounty</b><small>Round ${g.round} · you are ${esc(me.name)} <button class="linkbtn" data-act="arcme" data-v="">change</button></small></div>${arcTrackHtml(g, true)}${body}</section>`;
@@ -22605,7 +22606,7 @@ function arcEdRead() { const v = id => (document.getElementById(id) || {}).value
 function arcEdPaint() { const f = document.getElementById("acedit"); if (!f) return; const c = arcEdRead(), need = arcFoodNeed(c.eff);
   document.getElementById("ac-foodw").hidden = !need; const o = document.querySelector("#ac-food option[value=r]"); if (o) o.textContent = need === "any" ? "Player picks" : "Random when drawn";
   const amtOk = !["transmog", "none"].includes(c.eff); document.getElementById("ac-amtw").hidden = !amtOk;
-  document.getElementById("ac-amtl").textContent = { lure: "Areas moved", repel: "Areas moved", trap: "Tokens placed", alarm: "Tokens destroyed", trail: "Trail change (+ or −)" }[c.eff] || "How many";
+  document.getElementById("ac-amtl").textContent = { lure: "Reach (Areas)", repel: "Areas moved", trap: "Tokens placed", alarm: "Tokens destroyed", trail: "Trail change (+ or −)" }[c.eff] || "How many";
   document.getElementById("ac-amt").min = c.eff === "trail" ? -5 : 1;
   document.getElementById("ac-text").placeholder = arcEffText(c.eff, need && c.food !== "r" ? c.food : "", c.amt);
   document.getElementById("ac-prev").innerHTML = `<small>How it looks on a phone</small>${arcCardFace(arcPreview(c))}`; }
