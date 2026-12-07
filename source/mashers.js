@@ -316,11 +316,13 @@ function viewMmDeck() {
 function viewMmEdit() {
   if (READONLY) return viewMmHome();
   const list = mmDefs(), ed = MM.edit, starter = mmStarter();
-  const tiles = list.map(m => `<div class="mmcoll">${mmTileHtml(m, "", { tag: "button", attrs: ` type="button" data-act="mmedit" data-v="${esc(m.id)}"`, cls: (ed && ed.id === m.id ? "sel" : "") + (mmCrooked(m) ? " crooked" : "") })}<small>${starter.includes(m.id) ? "Starter · " : ""}${MM_RAR[m.rar][0]} · ${mmFangs(m)}/${MM_RAR[m.rar][1]}</small></div>`).join("");
+  const dupes = mmDupes(list);
+  const tiles = list.map(m => `<div class="mmcoll${dupes.has(m.id) ? " dupe" : ""}">${mmTileHtml(m, "", { tag: "button", attrs: ` type="button" data-act="mmedit" data-v="${esc(m.id)}"`, cls: (ed && ed.id === m.id ? "sel" : "") + (mmCrooked(m) ? " crooked" : "") })}${dupes.has(m.id) ? `<span class="mmdupetag">Same fangs as ${esc(dupes.get(m.id))}</span><button type="button" class="jbtn small mmreroll" data-act="mmreroll" data-v="${esc(m.id)}">🎲 Re-roll fangs</button>` : ""}<small>${starter.includes(m.id) ? "Starter · " : ""}${MM_RAR[m.rar][0]} · ${mmFangs(m)}/${MM_RAR[m.rar][1]}</small></div>`);
   return `<section class="arcset tavernbg mmbench"><a class="arcback" href="#arcade-mmhome">← Monster Mashers</a><h1 class="mmtitle">The carver's bench</h1><p class="jsub">Honest carvers never cut more fangs than the rarity allows.</p>
     ${(() => { const bad = list.filter(mmCrooked); return bad.length ? `<div class="mmcrook"><b>${bad.length} crooked masher${bad.length === 1 ? "" : "s"}</b><span>Carved with more fangs than their rarity allows (Common ${MM_RAR.c[1]}, Uncommon ${MM_RAR.u[1]}, Rare ${MM_RAR.r[1]}, Legendary ${MM_RAR.l[1]}). Crooked tiles can't go in a deck.</span><button type="button" class="jbtn small" data-act="mmrecarve">Re-carve them all</button></div>` : ""; })()}
+    ${mmComboHtml(list)}
     ${ed ? mmEditorHtml(ed) : ""}
-    <div class="mmcolls">${tiles}<button type="button" class="mmt newt" data-act="mmedit" data-v="">＋<small>Carve a masher</small></button></div></section>`; }
+    ${Object.entries(MM_RAR).map(([k, r]) => { const grp = tiles.filter((_, i) => list[i].rar === k); return `<div class="mmrargrp"><h3><i class="rgem r-${k}"></i>${r[0]} <small>${grp.length} masher${grp.length === 1 ? "" : "s"} · up to ${r[1]} fangs</small></h3><div class="mmcolls">${grp.join("")}${k === "c" ? `<button type="button" class="mmt newt" data-act="mmedit" data-v="">＋<small>Carve a masher</small></button>` : ""}</div></div>`; }).join("")}</section>`; }
 function mmEditorHtml(m) {
   const creatures = [...S.entries].filter(([, e]) => e.type === "creature").sort((a, b) => String(a[1].title).localeCompare(b[1].title));
   const starter = mmStarter().includes(m.id), owners = mmPlayable();
@@ -458,14 +460,14 @@ function mmLeafletHtml() {
 
 // Auto-carve: spread the rarity's whole fang budget over the four edges (each 0-5). The creature shapes the spread when
 // it has a stat block: a hard hitter (high STR) carves one fierce edge, a quick one (high DEX) evens out, otherwise random.
-function mmAutoFangs(rar, entryId) {
+function mmAutoFangs(rar, entryId, avoid) {
   const total = Math.min(20, (MM_RAR[rar] || MM_RAR.c)[1]), e = entryId && S.entries.get(entryId), sb = e && e.statblock, n = x => Number(x) || 10;
   const brute = sb ? (n(sb.str) - n(sb.dex)) / 6 : 0; // >0 spiky, <0 even
   for (let tries = 0; tries < 200; tries++) {
     const w = [0, 1, 2, 3].map(() => Math.pow(Math.random() + .15, 1 + Math.max(-.7, Math.min(1.5, brute)) * 1.2));
     const sum = w.reduce((a, b) => a + b, 0); let f = w.map(x => Math.floor(x / sum * total)), left = total - f.reduce((a, b) => a + b, 0);
     while (left > 0) { const i = Math.floor(Math.random() * 4); if (f[i] < 5) { f[i]++; left--; } }
-    if (f.every(x => x <= 5) && (total < 6 || f.filter(x => x === 0).length <= 1)) return f;
+    if (f.every(x => x <= 5) && (total < 6 || f.filter(x => x === 0).length <= 1) && !(avoid && avoid.has(f.join(",")) && tries < 180)) return f;
   }
   const b = Math.floor(total / 4); return [0, 1, 2, 3].map(i => Math.min(5, b + (i < total % 4 ? 1 : 0)));
 }
@@ -473,7 +475,7 @@ function mmAutoFangs(rar, entryId) {
 function mmKinOf(e) { const t = ((e.statblock && e.statblock.subtitle) || "") + " " + (e.tags || []).map(x => typeof tagName === "function" ? tagName(x) : x).join(" ");
   return MM_KIN.find(k => new RegExp("\\b" + k, "i").test(t)) || ""; }
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=mmauto]"); if (!b) return;
-  const f = mmAutoFangs(document.getElementById("me-rar").value, document.getElementById("me-entry").value);
+  const id = (MM.edit || {}).id, f = mmAutoFangs(document.getElementById("me-rar").value, document.getElementById("me-entry").value, new Set(mmDefs().filter(m => m.id !== id).map(m => m.f.join(","))));
   f.forEach((x, k) => document.getElementById("me-f" + k).value = x); mmEdPaint(); });
 document.addEventListener("change", ev => { if (ev.target.id !== "me-entry") return; const e = S.entries.get(ev.target.value), nm = document.getElementById("me-name");
   if (!e) { nm.value = ""; nm.focus(); mmEdPaint(); return; }
@@ -488,3 +490,18 @@ function mmRecarve(m) { const total = MM_RAR[m.rar][1], sum = mmFangs(m); if (su
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=mmrecarve]"); if (!b || READONLY) return;
   const bad = mmDefs().filter(mmCrooked); if (!bad.length || !confirm(`Re-carve ${bad.length} masher${bad.length === 1 ? "" : "s"} to the new fang limits? Each keeps its shape, scaled down.`)) return;
   mmSaveDefs(mmDefs().map(mmRecarve), mmStarter()); toast(`Re-carved ${bad.length}`); render(); });
+
+// Duplicates: mashers with exactly the same fangs on the same edges. Map of id -> the name of one it matches.
+function mmDupes(list) { const by = new Map(), out = new Map();
+  list.forEach(m => { const k = m.f.join(","); if (!by.has(k)) by.set(k, []); by.get(k).push(m); });
+  by.forEach(g => { if (g.length > 1) g.forEach(m => out.set(m.id, g.filter(x => x !== m).map(x => x.name).join(", "))); }); return out; }
+// How many different fang patterns a rarity allows: every way to spend its whole budget over four edges of 0-5.
+function mmCombos(total) { let n = 0; for (let a = 0; a <= 5; a++) for (let b = 0; b <= 5; b++) for (let c = 0; c <= 5; c++) { const d = total - a - b - c; if (d >= 0 && d <= 5) n++; } return n; }
+function mmComboHtml(list) {
+  return `<div class="mmcombos">${Object.entries(MM_RAR).map(([k, r]) => { const used = new Set(list.filter(m => m.rar === k && mmFangs(m) === r[1]).map(m => m.f.join(","))).size, all = mmCombos(r[1]);
+    return `<span class="r-${k}"><i class="rgem r-${k}"></i><b>${r[0]}</b> ${used} of ${all}</span>`; }).join("")}<small>Different fang patterns carved, of every way to spend the rarity's full fangs (each edge 0 to 5).</small></div>`; }
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=mmreroll]"); if (!b || READONLY) return;
+  const list = mmDefs().map(x => Object.assign({}, x)), m = list.find(x => x.id === b.dataset.v); if (!m) return;
+  const used = new Set(list.filter(x => x !== m).map(x => x.f.join(","))), f = mmAutoFangs(m.rar, m.entry, used);
+  if (used.has(f.join(","))) { toast(`Every ${MM_RAR[m.rar][0]} pattern is taken.`); return; }
+  m.f = f; mmSaveDefs(list, mmStarter()); toast(`${m.name} re-carved: ${f.join("-")}`); render(); });

@@ -1020,6 +1020,16 @@ body.arcfull .mmgm { opacity: .4; } body.arcfull .mmgm:hover { opacity: 1; }
 .rexample p { margin: 0; font-size: .92rem; }
 .rhint.rwarn { background: #e8c7a0; transform: rotate(1deg); } .rhint.rwarn > b { color: #5a2a12; }
 .mmleaf .rhint + .rhint { margin-top: 4px; }
+/* carver's bench: duplicates and the pattern count */
+.mmcoll { position: relative; } .mmcoll > .mmt { position: relative; z-index: 1; } .mmcoll.dupe > .mmt { box-shadow: inset 0 0 0 3px rgba(60,35,15,.55), 0 0 0 4px #e0a02a, 0 0 18px rgba(224,160,42,.7); }
+.mmdupetag { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); z-index: 2; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; padding: 1px 7px; border-radius: 4px; background: #e0a02a; color: #2a1808; font: 700 .7rem "Alegreya Sans", sans-serif; }
+.mmreroll { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 5; white-space: nowrap; opacity: 0; transition: opacity .15s; }
+.mmcoll.dupe:hover .mmreroll, .mmcoll.dupe:focus-within .mmreroll { opacity: 1; } .mmreroll:active { transform: translate(-50%, -50%) scale(.96); }
+@media (hover: none) { .mmreroll { opacity: 1; pointer-events: auto; top: auto; bottom: 24px; transform: translateX(-50%); font-size: .75rem !important; padding: 4px 8px !important; } .mmreroll:active { transform: translateX(-50%) scale(.96); } }
+.mmcombos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; max-width: 1000px; margin: 12px 0; padding: 10px 16px; border-radius: 10px; background: rgba(20,12,6,.6); border: 1px solid #6a4a1c; }
+.mmcombos span { font-size: 1.02rem; } .mmcombos span b { font-family: Cinzel, serif; color: #f6d98a; margin-right: 4px; } .mmcombos .rgem { border-color: #f3e6c8; }
+.mmcombos small { flex-basis: 100%; color: #cfc19a; }
+.mmrargrp { margin-top: 14px; } .mmrargrp h3 { margin: 0 0 4px; display: flex; align-items: center; gap: 8px; font: 700 1.1rem Cinzel, serif; color: #f6d98a; } .mmrargrp h3 small { font: italic .9rem Alegreya, serif; color: #cfc19a; } .mmrargrp h3 .rgem { border-color: #f3e6c8; }
 /* ===== Supplement books: the bookcase ===== */
 body.casemode main { max-width: none; padding: 0; }
 .casepage { display: flex; flex-direction: column; min-height: calc(100dvh - var(--toph, 60px)); background: radial-gradient(ellipse 60% 55% at 50% 45%, rgba(255,190,120,.07), transparent 70%), linear-gradient(180deg, var(--bg), #0b0e14); }
