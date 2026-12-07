@@ -1154,7 +1154,7 @@ function itemPageHtml(id, e) {
     ${isVehicle(e) ? vehStatHtml(e) : ""}${itemStatsHtml(it, isVehicle(e))}${itemResPreviewHtml(it)}
     <div class="iprops">${md(paras.join("\n\n"), { entryId: id })}</div>
     ${(it.props || []).length ? `<div class="wprops"><h3>Properties</h3>${it.props.map(p => { const d = PROP[p.id]; return d ? `<p><strong><em>${esc(d.name)}${p.param ? ` (${esc(propLabel(p).replace(/^[^(]*\(|\)$/g, ""))})` : ""}.</em></strong> ${esc(d.desc)}</p>` : ""; }).join("")}</div>` : ""}
-  </div>${typeof abFxHtml === "function" ? abFxHtml(id, e) : ""}`;
+  </div>`;
 }
 function townCard(town) {
   const st = stateOf(town.s), pv = town.p ? provOf(town.p) : null;
@@ -1867,6 +1867,7 @@ function itemFields(e) {
       <label class="check inline"><input id="it-holds-on" type="checkbox"${(it.holds || {}).n ? " checked" : ""}> Holds other items</label>
       <label class="check inline"><input id="it-res-on" type="checkbox"${(it.res || []).length ? " checked" : ""}> Resources <small class="muted">charges, pools</small></label>
       <label class="check inline"><input id="it-light-on" type="checkbox"${it.light && (it.light.bright || it.light.dim) ? " checked" : ""}> Light <small class="muted">shines on the tabletop when equipped</small></label>
+      <label class="check inline"><input id="it-fx-on" type="checkbox"${it.abfx && Object.keys(it.abfx).length ? " checked" : ""}> Particle effects <small class="muted">abilities used on the tabletop</small></label>
     </div>
     <div id="it-stats-wrap" class="hvhide itopt"${hasStats ? "" : " hidden"}>
     <div class="statpanel hvhide" data-kind="weapon"${kind === "weapon" ? "" : " hidden"}>
@@ -1896,6 +1897,7 @@ function itemFields(e) {
         <div class="holdsonly"><span class="flabel">Only holds <small class="muted">leave empty for anything</small></span>${tagPickHtml("it-holds-only", holdOptions(), (it.holds || {}).only || [], { ph: "e.g. Any weapon, Ring, Potion" })}</div></span></div>
     <div id="it-res-wrap" class="hvhide itopt"${(it.res || []).length ? "" : " hidden"}>${itemResFieldsHtml(it)}</div>
     <div id="it-light-wrap" class="hvhide itopt"${it.light && (it.light.bright || it.light.dim) ? "" : " hidden"}>${itemLightFieldsHtml(it)}</div>
+    <div id="it-fx-wrap" class="hvhide itopt abfx"${it.abfx && Object.keys(it.abfx).length ? "" : " hidden"}>${typeof abEdFieldsHtml === "function" ? abEdFieldsHtml(it) : ""}</div>
     <div class="field"><span class="flabel">Lore</span><textarea id="it-lore" rows="4" placeholder="What it looks like, where it came from, how it feels to hold.">${esc(lore)}</textarea></div>
     <div class="field hvhide"><span class="flabel">Abilities</span><div id="itsections" class="sbsections">${sectionsHtml("it")}</div></div>`;
 }
@@ -2114,6 +2116,7 @@ function redrawSections(focusSel, ctx) {
   box.innerHTML = sectionsHtml(ctx);
   richifyAll(box, "textarea.itdesc, textarea.atk-extra", { tools: "small", base: 1 });
   if (focusSel) { const el = box.querySelector(focusSel); if (el) el.focus(); }
+  if (ctx === "it" && typeof abEdRefresh === "function") abEdRefresh();
 }
 function readSbFields() {
   syncSections();
@@ -2178,6 +2181,7 @@ async function saveEntry(form) {
     const hl = readHolds(); if (hl) doc.item.holds = hl; else delete doc.item.holds;
     const rl = readItemRes(); if (rl) doc.item.res = rl; else delete doc.item.res;
     const lt = readItemLight(); if (lt) doc.item.light = lt; else delete doc.item.light;
+    const ax = typeof abEdRead === "function" ? abEdRead() : null; if (ax) doc.item.abfx = ax; else delete doc.item.abfx;
     if (isVehicleCat(doc.item.category)) doc.item.vehicle = vehRead(); else delete doc.item.vehicle;
     if (isSaddleCat(doc.item.category)) doc.item.seats = Math.max(1, Math.min(20, Math.round(Number(($("#it-seats") || {}).value) || 2))); else delete doc.item.seats;
     doc.body = serializeFeatures(DRAFT.it);
