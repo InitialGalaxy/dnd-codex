@@ -3232,3 +3232,6 @@ function vSlideTokens(stage, prev) {
   void stage.offsetWidth;
   moving.forEach(([el, nx, ny, t]) => { el.style.transition = `left ${t}s ease-out, top ${t}s ease-out`; el.style.left = nx + "px"; el.style.top = ny + "px"; });
 }
+// Safari's own pinch-zoom (gesture events) would zoom the whole page instead of the map: on the tabletop, the map's
+// pinch is the only one.
+["gesturestart", "gesturechange", "gestureend"].forEach(n => document.addEventListener(n, ev => { if (document.body.classList.contains("vttmode")) ev.preventDefault(); }, { passive: false }));

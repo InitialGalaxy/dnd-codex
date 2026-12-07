@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>DnD Codex</title>
 <script id="codex-local">window.__CODEX_GH = true;</script><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icon-192.png"><meta name="theme-color" content="#12151b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Codex"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2227,6 +2227,12 @@ body.choosing .navwrap, body.choosing .topsearch, body.choosing .searchtog, body
 .chsect span { font: 600 .8rem var(--ui); color: var(--muted); margin-left: 6px; }
 .pcard.hiddenpc { border-style: dashed; opacity: .85; }
 
+/* Phones (Safari especially): no double-tap zoom anywhere, no zooming in when a box is tapped (it happens for text
+   smaller than 16px), and on the tabletop the page itself never bounces, slides or pinch-zooms: the map does that. */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (pointer: coarse) { input, select, textarea { font-size: max(16px, 1em) !important; } }
+html:has(body.vttmode), body.vttmode { overscroll-behavior: none; }
+body.vttmode { overflow: hidden; position: fixed; inset: 0; width: 100%; }
 /* ---------- Tabletop ---------- */
 .vcamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
 .vcamp { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 14px 16px; display: grid; gap: 8px; }
@@ -13616,6 +13622,9 @@ function vSlideTokens(stage, prev) {
   void stage.offsetWidth;
   moving.forEach(([el, nx, ny, t]) => { el.style.transition = `left ${t}s ease-out, top ${t}s ease-out`; el.style.left = nx + "px"; el.style.top = ny + "px"; });
 }
+// Safari's own pinch-zoom (gesture events) would zoom the whole page instead of the map: on the tabletop, the map's
+// pinch is the only one.
+["gesturestart", "gesturechange", "gestureend"].forEach(n => document.addEventListener(n, ev => { if (document.body.classList.contains("vttmode")) ev.preventDefault(); }, { passive: false }));
 
 // ===== Complex vehicles ("ships"): a vehicle with its own map of decks that travels across the battle map =====
 // Its map is a page in the hidden Vehicle workshop campaign (vttcamps/workshop), one page per vehicle (page.vehicle = the
