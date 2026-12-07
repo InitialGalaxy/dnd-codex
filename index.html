@@ -984,7 +984,7 @@ body.arcfull .mmgm { opacity: .4; } body.arcfull .mmgm:hover { opacity: 1; }
 .mmpphase { padding: 10px 14px; border-radius: 10px; background: rgba(20,12,6,.78); border: 2px solid #5a3a1c; font: 700 1rem Alegreya, serif; text-align: center; } .mmpphase.hot { border-color: #f6d98a; background: rgba(90,62,16,.85); }
 .mmphone .mmpit { --t: min(calc((100vw - 80px) / 3.3), 128px); justify-self: center; width: max-content; margin: 4px auto 0; }
 .mmlab { margin: 6px 0 0; font: 800 .74rem "Alegreya Sans", sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #d9b66a; }
-.mmphone .mmclaw { display: flex; gap: 8px; overflow-x: auto; padding: 12px 4px 10px; } .mmphone .mmclaw .mmt { --t: min(25vw, 104px); }
+.mmphone .mmclaw { display: flex; flex-wrap: wrap; --t: min(calc((100vw - 64px) / 3), 118px); justify-content: center; gap: 10px; padding: 12px 4px 10px; } .mmphone .mmclaw .mmt { --t: inherit; }
 .mmphone .mmclaw.wrap { flex-wrap: wrap; justify-content: center; overflow: visible; }
 .mmhint { margin: 4px 0; text-align: center; font: italic 1rem Alegreya, serif; color: #e8dcc0; }
 .mmphone .jbtn.big { width: 100%; } .mmrow2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .mmrow2 .jbtn small { display: block; font-size: .78rem; font-weight: 400; }
