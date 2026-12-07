@@ -80,7 +80,8 @@ function arcDraw() {
 }
 const arcEffText = (eff, f, n) => { const a = Math.abs(Number(n) || 1);
   return ARC_EFF[eff][2].replace("{f}", f ? ARC_FOOD[f][0].toLowerCase() : "food").replace("{n}", eff === "trail" ? (n > 0 ? "+" : "") + n : a).replace("{s}", a === 1 ? "" : "s").replace(/\s+/g, " "); };
-const arcLimit = p => Math.max(1, Number(p.surv) || 0);
+// Hand size: half the Survival modifier, rounded down, at least 1.
+const arcLimit = p => Math.max(1, Math.floor((Number(p.surv) || 0) / 2));
 const arcVal = (g, tok, trans) => tok === g.beast.diet ? 1 : tok === ARC_REC[g.beast.diet] ? -1 : trans ? 1 : 0;
 const arcOrder = g => g.players.map((p, i) => [p, i]).sort((a, b) => (Number(b[0].init) || 0) - (Number(a[0].init) || 0)).map(x => x[1]);
 const arcCardName = c => c.k === "cu" ? (c.name || "Card") : (ARC_CARDS[c.k][2] && ARC_FOOD[c.f] ? ARC_FOOD[c.f][0] + " " : "") + ARC_CARDS[c.k][0];
@@ -195,7 +196,7 @@ function viewArcadeNew() {
         <label><span>The trail goes cold</span><select id="an-cold">${[["0", "Never"], ["3", "−1 every 3 rounds"], ["2", "−1 every 2 rounds"], ["1", "−1 every round"]].map(([v, t]) => `<option value="${v}"${v === String(pe && bhOf(pe[1]) ? (pb.elusive ? BH_ELUSIVE[pb.elusive][0] : 0) : 3) ? " selected" : ""}>${t}</option>`).join("")}</select></label></div>
       <p class="jhint">Hidden tokens show face down: everyone sees how many tracks an Area holds, but not what they are. With <i>read the signs</i>, the Areas a hunter is standing in show theirs. A trail that goes cold keeps the hunt moving and makes losing possible.</p>
       <p class="jhint" id="an-diethint"></p><p class="jhint" id="an-from">${pe && bhOf(pe[1]) ? `Trail filled in from the ${esc(pre)}'s bestiary entry.` : ""}</p>
-      <h2>Hunters</h2><p class="jhint">Initiative is rolled for you; change it to what was rolled at the table. Hand size is the Survival modifier (at least 1).</p>
+      <h2>Hunters</h2><p class="jhint">Initiative is rolled for you; change it to what was rolled at the table. Hand size is half the Survival modifier, rounded down (at least 1).</p>
       <div class="jhunters">${chars.map(([id, c]) => `<label class="jhunter"><input type="checkbox" value="${esc(id)}"><span class="jn">${esc(c.name)}</span>
         <span class="jf"><small>Initiative</small><input type="number" class="an-init" value="${ini(c) + 1 + Math.floor(Math.random() * 20)}"></span><span class="jf"><small>Survival</small><input type="number" class="an-surv" value="${surv(c)}"></span></label>`).join("")}</div>
       <div class="jacts"><button class="jbtn" type="submit">Start the hunt</button> <a class="jbtn ghost" href="#arcade-cards">View and make cards</a></div></form></section>`;
