@@ -793,7 +793,7 @@ body.arcfull .jgm { opacity: .35; } body.arcfull .jgm:hover { opacity: 1; }
 .bhcard { margin: 14px 0; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(201,162,90,.5); background: linear-gradient(160deg, rgba(60,90,40,.28), rgba(30,24,14,.35)); }
 .bhcard.empty { padding: 8px 12px; background: none; border-style: dashed; }
 .bhhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; } .bhhead b { font: 700 1rem Cinzel, serif; color: var(--brass); }
-.bhdiet { padding: 2px 10px; border-radius: 999px; background: rgba(0,0,0,.3); font-size: .9rem; }
+.bhtags { display: flex; gap: 6px; flex-wrap: wrap; } .bhdiet { padding: 2px 10px; border-radius: 999px; background: rgba(0,0,0,.3); font-size: .9rem; }
 .bhtrack { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; font: 600 .82rem var(--ui); }
 .bhl { color: #e0806e; } .bhr { color: #8fd07a; }
 .bhbar { position: relative; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #8a2a1e, #3a2a1a var(--z), #2a3a1a var(--z), #3f8a3a); box-shadow: inset 0 1px 3px rgba(0,0,0,.6); }
@@ -22171,7 +22171,9 @@ let RD_RT = 0, RD_TWO = null; window.addEventListener("resize", () => { if (rout
 // A creature tagged Behemoth (or with a tag under it) gets a "Behemoth trail" section in its editor: the diet that leads
 // to it, a tracking score (positive: reach it and the hunters find it) and a recession score (negative: reach it and it
 // escapes). They show as a small trail card on the creature's pages, fill in Behemoth Bounty's setup when it's picked,
-// and drive the bestiary's "with tracking score" filter. Stored as e.behemoth = { diet: "h"|"c"|"o", track, rec }.
+// and drive the bestiary's "with tracking score" filter. Stored as e.behemoth = { diet: "h"|"c"|"o", track, rec,
+// stealthy: true (its tracks are hidden in Behemoth Bounty), elusive: 1-3 (how fast its trail goes cold) }.
+const BH_ELUSIVE = { 1: [3, "goes cold every 3 rounds"], 2: [2, "goes cold every 2 rounds"], 3: [1, "goes cold every round"] };
 const BH_FOOD = { h: ["Herbivorous", "🌿"], c: ["Carnivorous", "🥩"], o: ["Piscivorous", "🐟"] };
 const BH_REC = { h: "c", c: "o", o: "h" };
 const isBhTag = s => /behemoth/i.test(s) || /behemoth/i.test(tagName(s)) || ancestors(s).some(a => /behemoth/i.test(a));
@@ -22179,8 +22181,8 @@ const isBehemothTags = tags => (tags || []).some(isBhTag);
 const isBehemoth = e => !!e && e.type === "creature" && isBehemothTags(e.tags);
 // The trail numbers, or null when the creature isn't a behemoth or has none set.
 function bhOf(e) { if (!isBehemoth(e) || !e.behemoth) return null; const b = e.behemoth;
-  const track = Number(b.track), rec = Number(b.rec); if (!(track > 0) && !(rec < 0) && !b.diet) return null;
-  return { diet: BH_FOOD[b.diet] ? b.diet : "", track: track > 0 ? track : null, rec: rec < 0 ? rec : null }; }
+  const track = Number(b.track), rec = Number(b.rec); if (!(track > 0) && !(rec < 0) && !b.diet && !b.stealthy && !b.elusive) return null;
+  return { diet: BH_FOOD[b.diet] ? b.diet : "", track: track > 0 ? track : null, rec: rec < 0 ? rec : null, stealthy: !!b.stealthy, elusive: BH_ELUSIVE[b.elusive] ? Number(b.elusive) : 0 }; }
 const bhHasTrack = e => { const b = bhOf(e); return !!(b && b.track); };
 
 function bhFieldsHtml(e) { const b = e.behemoth || {};
@@ -22190,6 +22192,10 @@ function bhFieldsHtml(e) { const b = e.behemoth || {};
       <label><span>Eats</span><select id="bh-diet"><option value="">Not set</option>${Object.entries(BH_FOOD).map(([k, [n, i]]) => `<option value="${k}"${b.diet === k ? " selected" : ""}>${i} ${n}</option>`).join("")}</select></label>
       <label><span>Tracking score <small class="muted">positive</small></span><input id="bh-track" type="number" min="1" class="mini" value="${b.track > 0 ? esc(b.track) : ""}" placeholder="e.g. 8"></label>
       <label><span>Recession score <small class="muted">negative</small></span><input id="bh-rec" type="number" max="-1" class="mini" value="${b.rec < 0 ? esc(b.rec) : ""}" placeholder="e.g. -5"></label>
+    </div>
+    <div class="frow">
+      <label class="check inline"><input id="bh-stealthy" type="checkbox"${b.stealthy ? " checked" : ""}> Stealthy <small class="muted">its tracks are hidden: hunters only read the signs where they stand</small></label>
+      <label><span>Elusiveness <small class="muted">how fast its trail goes cold</small></span><select id="bh-elusive"><option value="0">0: never goes cold</option>${Object.entries(BH_ELUSIVE).map(([k, [, t]]) => `<option value="${k}"${Number(b.elusive) === Number(k) ? " selected" : ""}>${k}: ${t}</option>`).join("")}</select></label>
     </div><p class="muted small" id="bh-hint">${bhHint(b.diet)}</p></fieldset>`; }
 function bhHint(d) { if (!BH_FOOD[d]) return "Pick what it eats to see which tokens lead to it."; const r = BH_REC[d], n = ["h", "c", "o"].find(k => k !== d && k !== r);
   return `${BH_FOOD[d][1]} ${BH_FOOD[d][0]} food leads to it (+1) · ${BH_FOOD[r][1]} ${BH_FOOD[r][0]} drives it off (−1) · ${BH_FOOD[n][1]} ${BH_FOOD[n][0]} does nothing.`; }
@@ -22198,15 +22204,16 @@ function readBhFields() {
   if (!$("#bh-fields") || !isBehemothTags(draftTags)) return null;
   const d = $("#bh-diet").value, t = Math.round(Number($("#bh-track").value)), r = Math.round(Number($("#bh-rec").value));
   const out = {}; if (BH_FOOD[d]) out.diet = d; if (t > 0) out.track = t; else if (t < 0) out.track = -t; if (r < 0) out.rec = r; else if (r > 0) out.rec = -r;
+  if ($("#bh-stealthy").checked) out.stealthy = true; const el = Number($("#bh-elusive").value); if (BH_ELUSIVE[el]) out.elusive = el;
   return Object.keys(out).length ? out : null; }
 document.addEventListener("change", ev => { if (ev.target.id === "ed-type") bhToggle(); if (ev.target.id === "bh-diet") { const h = $("#bh-hint"); if (h) h.textContent = bhHint(ev.target.value); } });
 
 // The trail card on a creature's pages.
 function bhCardHtml(e) { const b = bhOf(e); if (!b) return isBehemoth(e) && !READONLY ? `<p class="bhcard empty muted small">Behemoth: no trail set yet. Edit it to add its diet and scores.</p>` : "";
   const t = b.track || 0, r = b.rec || 0, span = t - r, z = span > 0 ? (100 * -r / span) : 50;
-  return `<div class="bhcard"><div class="bhhead"><b>Behemoth trail</b>${b.diet ? `<span class="bhdiet">${BH_FOOD[b.diet][1]} ${BH_FOOD[b.diet][0]}</span>` : ""}</div>
+  return `<div class="bhcard"><div class="bhhead"><b>Behemoth trail</b><span class="bhtags">${b.stealthy ? `<span class="bhdiet">Stealthy</span>` : ""}${b.elusive ? `<span class="bhdiet" title="Its trail ${BH_ELUSIVE[b.elusive][1]}">Elusiveness ${b.elusive}</span>` : ""}${b.diet ? `<span class="bhdiet">${BH_FOOD[b.diet][1]} ${BH_FOOD[b.diet][0]}</span>` : ""}</span></div>
     ${t || r ? `<div class="bhtrack" style="--z:${z.toFixed(1)}%"><span class="bhl">Escapes at ${r || "—"}</span><span class="bhbar"><i></i></span><span class="bhr">Found at ${t ? "+" + t : "—"}</span></div>` : ""}
-    ${b.diet ? `<p class="bhnote">${bhHint(b.diet)}</p>` : ""}${!READONLY && t ? `<a class="btn ghost small" href="#arcade-new" data-act="bhhunt" data-v="${esc(e.title)}">Hunt it in Behemoth Bounty</a>` : ""}</div>`; }
+    ${b.diet ? `<p class="bhnote">${bhHint(b.diet)}${b.stealthy ? " Its tracks are hidden until a hunter stands on them." : ""}${b.elusive ? ` Its trail ${BH_ELUSIVE[b.elusive][1]} (−1).` : ""}</p>` : ""}${!READONLY && t ? `<a class="btn ghost small" href="#arcade-new" data-act="bhhunt" data-v="${esc(e.title)}">Hunt it in Behemoth Bounty</a>` : ""}</div>`; }
 document.addEventListener("click", ev => { const el = ev.target.closest && ev.target.closest("[data-act=bhhunt]"); if (el) { try { sessionStorage.setItem("codex.bhhunt", el.dataset.v); } catch (e) {} } });
 
 // ===== The Arcade: party mini-games played Jackbox-style =====
@@ -22250,7 +22257,11 @@ function arcEnd() { ARC.mine = null; if (arcLive()) { if (S.arcade) S.arcade.del
 
 // ----- the board -----
 const ARC_DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
-function arcHexes(R) { const out = []; for (let q = -R; q <= R; q++) for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) out.push({ q, r, t: [] }); return out; }
+function arcHexes(R) { const out = []; for (let q = -R; q <= R; q++) for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) out.push({ q, r, t: [], k: [] }); return out; }
+// Known tokens: h.k lists the food types in an Area that everyone has seen even while tokens are hidden (ones placed by
+// a Trap, or moved by a Lure or Repel). It never holds more of a food than the Area has.
+const arcK = h => h.k || (h.k = []);
+function arcKnownFix(h) { const k = arcK(h); ["h", "c", "o"].forEach(f => { let over = k.filter(x => x === f).length - h.t.filter(x => x === f).length; while (over-- > 0) k.splice(k.indexOf(f), 1); }); }
 const arcDist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
 const arcNb = (g, i) => { const h = g.hexes[i]; return ARC_DIRS.map(([dq, dr]) => g.hexes.findIndex(x => x.q === h.q + dq && x.r === h.r + dr)).filter(j => j >= 0); };
 const arcRoll = () => { const d = 1 + Math.floor(Math.random() * 6); return d <= 2 ? "h" : d <= 4 ? "c" : "o"; };
@@ -22329,12 +22340,13 @@ function arcAct(g, pi, a) {
   if (a.k === "done") { g.turn++; arcSkipEmpty(g); return; }
   const c = p.hand[a.i]; if (!c) return; const H = g.hexes, me = p.hex, K = arcKind(c), N = Math.max(1, Math.min(6, Math.abs(Number(c.amt) || 1)));
   if (K === "lure") { for (let step = 0; step < N; step++) { const moves = []; H.forEach((h, i) => { if (i === me) return; h.t.forEach((tok, j) => { if (tok !== c.f) return; const nb = arcNb(g, i), d0 = arcDist(h, H[me]), best = nb.filter(k => arcDist(H[k], H[me]) < d0); moves.push([i, j, arcPick(best.length ? best : [i])]); }); });
-    moves.sort((a, b) => b[1] - a[1]).forEach(([i, j]) => H[i].t.splice(j, 1)); moves.forEach(([, , k]) => H[k].t.push(c.f)); } }
+    moves.sort((a, b) => b[1] - a[1]).forEach(([i, j]) => H[i].t.splice(j, 1)); moves.forEach(([, , k]) => H[k].t.push(c.f)); }
+    H.forEach(h => { h.k = arcK(h).filter(x => x !== c.f).concat(h.t.filter(x => x === c.f)); }); }
   else if (K === "repel") { const keep = []; H[me].t.forEach(tok => { if (tok !== c.f) { keep.push(tok); return; } let at = me;
       for (let step = 0; step < N; step++) { const nb = arcNb(g, at), d0 = arcDist(H[at], H[me]), far = nb.filter(k => arcDist(H[k], H[me]) > d0); if (!nb.length) break; at = arcPick(far.length ? far : nb); }
-      if (at === me) keep.push(tok); else H[at].t.push(tok); }); H[me].t = keep; }
-  else if (K === "trap") { if (!H[a.hex]) return; for (let i = 0; i < N; i++) H[a.hex].t.push(c.f); }
-  else if (K === "alarm") { const h = H[a.hex], f = c.f || a.f; if (!h || !ARC_FOOD[f]) return; let k = 0; for (let i = 0; i < N; i++) { const j = h.t.indexOf(f); if (j < 0) break; h.t.splice(j, 1); k++; }
+      if (at === me) keep.push(tok); else { H[at].t.push(tok); arcK(H[at]).push(tok); } }); H[me].t = keep; arcKnownFix(H[me]); }
+  else if (K === "trap") { if (!H[a.hex]) return; for (let i = 0; i < N; i++) { H[a.hex].t.push(c.f); arcK(H[a.hex]).push(c.f); } }
+  else if (K === "alarm") { const h = H[a.hex], f = c.f || a.f; if (!h || !ARC_FOOD[f]) return; let k = 0; for (let i = 0; i < N; i++) { const j = h.t.indexOf(f); if (j < 0) break; h.t.splice(j, 1); k++; } arcKnownFix(h);
     if (!k && arcSeen(g, a.hex)) return; if (!arcSeen(g, a.hex)) g.log.unshift(k ? `The alarm scattered ${k} hidden ${ARC_FOOD[f][0].toLowerCase()} track${k === 1 ? "" : "s"}.` : `The alarm went off over empty ground.`); }
   else if (K === "transmog") { if (!g.players.some(x => x.cid === a.who)) return; g.trans.push(a.who); }
   else if (K === "trail") g.score = (g.score || 0) + (Number(c.amt) || 0);
@@ -22347,7 +22359,7 @@ const arcSeen = (g, i) => !g.hide || (g.hide === "signs" && g.players.some(p => 
 function arcCollect(g) {
   const got = []; let delta = 0;
   [...new Set(g.players.map(p => p.hex))].forEach(i => { const h = g.hexes[i]; if (!h) return; const trans = g.players.some(p => p.hex === i && g.trans.includes(p.cid));
-    const d = h.t.reduce((s, tok) => s + arcVal(g, tok, trans), 0); if (h.t.length) got.push({ i, d, n: h.t.length }); delta += d; h.t = []; });
+    const d = h.t.reduce((s, tok) => s + arcVal(g, tok, trans), 0); if (h.t.length) got.push({ i, d, n: h.t.length }); delta += d; h.t = []; h.k = []; });
   g.score += delta; g.collected = got; g.phase = "collect"; g.trans = [];
   g.log.unshift(`Collected ${got.reduce((s, x) => s + x.n, 0)} tokens: trail ${delta >= 0 ? "+" : ""}${delta} (now ${g.score > 0 ? "+" : ""}${g.score}).`);
   if (g.cold && g.round % g.cold === 0) { g.score -= 1; g.cooled = g.round; g.log.unshift(`The trail is going cold: −1 (now ${g.score > 0 ? "+" : ""}${g.score}).`); }
@@ -22396,8 +22408,8 @@ function viewArcadeNew() {
         <label><span>Diet</span><select id="an-diet">${Object.entries(ARC_FOOD).map(([k, [n]]) => `<option value="${k}"${k === (pb.diet || "c") ? " selected" : ""}>${n}</option>`).join("")}</select></label></div>
       <div class="jrow"><label><span>Tracking score</span><input id="an-track" type="number" min="1" value="${pb.track || 8}"></label><label><span>Recession score</span><input id="an-rec" type="number" max="-1" value="${pb.rec || -5}"></label>
         <label><span>Environment</span><input id="an-env" value="Jungle"></label><label><span>Board</span><select id="an-size"><option value="2">19 Areas</option><option value="3">37 Areas</option></select></label></div>
-      <div class="jrow"><label><span>Tokens</span><select id="an-hide"><option value="signs" selected>Hidden: hunters read the signs where they stand</option><option value="all">Hidden: completely</option><option value="">Visible to everyone</option></select></label>
-        <label><span>The trail goes cold</span><select id="an-cold"><option value="0">Never</option><option value="3" selected>−1 every 3 rounds</option><option value="2">−1 every 2 rounds</option><option value="1">−1 every round</option></select></label></div>
+      <div class="jrow"><label><span>Tokens</span><select id="an-hide"><option value="signs"${!pe || pb.stealthy ? " selected" : ""}>Hidden: hunters read the signs where they stand</option><option value="all">Hidden: completely</option><option value=""${pe && bhOf(pe[1]) && !pb.stealthy ? " selected" : ""}>Visible to everyone</option></select></label>
+        <label><span>The trail goes cold</span><select id="an-cold">${[["0", "Never"], ["3", "−1 every 3 rounds"], ["2", "−1 every 2 rounds"], ["1", "−1 every round"]].map(([v, t]) => `<option value="${v}"${v === String(pe && bhOf(pe[1]) ? (pb.elusive ? BH_ELUSIVE[pb.elusive][0] : 0) : 3) ? " selected" : ""}>${t}</option>`).join("")}</select></label></div>
       <p class="jhint">Hidden tokens show face down: everyone sees how many tracks an Area holds, but not what they are. With <i>read the signs</i>, the Areas a hunter is standing in show theirs. A trail that goes cold keeps the hunt moving and makes losing possible.</p>
       <p class="jhint" id="an-diethint"></p><p class="jhint" id="an-from">${pe && bhOf(pe[1]) ? `Trail filled in from the ${esc(pre)}'s bestiary entry.` : ""}</p>
       <h2>Hunters</h2><p class="jhint">Initiative is rolled for you; change it to what was rolled at the table. Hand size is the Survival modifier (at least 1).</p>
@@ -22411,6 +22423,7 @@ document.addEventListener("input", ev => { if (ev.target && ev.target.id === "an
 function arcBeastFill() { const v = (document.getElementById("an-beast") || {}).value || "", e = [...S.entries.values()].find(x => x.type === "creature" && x.title.toLowerCase() === v.trim().toLowerCase()), b = e && bhOf(e), note = document.getElementById("an-from");
   if (!b) { if (note) note.textContent = ""; return; }
   if (b.diet) document.getElementById("an-diet").value = b.diet; if (b.track) document.getElementById("an-track").value = b.track; if (b.rec) document.getElementById("an-rec").value = b.rec;
+  document.getElementById("an-hide").value = b.stealthy ? "signs" : ""; document.getElementById("an-cold").value = String(b.elusive ? BH_ELUSIVE[b.elusive][0] : 0);
   if (note) note.textContent = `Trail filled in from the ${e.title}'s bestiary entry.`; arcDietHint(); }
 function arcDietHint() { const d = (document.getElementById("an-diet") || {}).value || "c", el = document.getElementById("an-diethint"); if (!el) return;
   const n = ["h", "c", "o"].find(k => k !== d && k !== ARC_REC[d]);
@@ -22439,8 +22452,9 @@ function arcBoardSvg(g, o) {
     out += `<g class="jhex${o.tap ? " tap" : ""}" data-hex="${i}"><path d="${hex(cx, cy, s * .97)}" fill="url(#jhx)" stroke="${sel ? "#ffe39a" : found ? "#ff7a5a" : "#2a1d0e"}" stroke-width="${sel || found ? 9 : 4}"/>`;
     // foliage around the rim
     out += `<g opacity=".55">${[0, 1, 2, 3, 4, 5].map(k => { const a = Math.PI / 3 * k + (i % 3) * .4, r = s * .7; return `<path d="M${cx + Math.cos(a) * r} ${cy + Math.sin(a) * r} q ${Math.cos(a + 1) * 22} ${Math.sin(a + 1) * 22} ${Math.cos(a) * 18} ${Math.sin(a) * 18}" stroke="#1d3a12" stroke-width="10" stroke-linecap="round" fill="none"/>`; }).join("")}</g>`;
-    const T = h.t, n = T.length, shown = arcSeen(g, i) || o.all; T.forEach((tok, j) => { const ang = (j / Math.max(1, n)) * Math.PI * 2 - Math.PI / 2, rr = n > 1 ? s * (n > 6 ? .45 : .34) : 0, x = cx + Math.cos(ang) * rr, y = cy + Math.sin(ang) * rr, R = n > 6 ? s * .15 : s * .19, F = ARC_FOOD[tok];
-      out += shown ? `<g filter="url(#jsh)"><circle cx="${x}" cy="${y}" r="${R}" fill="${F[2]}" stroke="#f3e6c2" stroke-width="4"/><text x="${x}" y="${y + R * .38}" text-anchor="middle" font-size="${R * 1.05}">${F[1]}</text></g>`
+    const T = h.t, n = T.length, shown = arcSeen(g, i) || o.all, kn = arcK(h).slice(); T.forEach((tok, j) => {
+      const up = shown || (kn.includes(tok) && kn.splice(kn.indexOf(tok), 1)); const ang = (j / Math.max(1, n)) * Math.PI * 2 - Math.PI / 2, rr = n > 1 ? s * (n > 6 ? .45 : .34) : 0, x = cx + Math.cos(ang) * rr, y = cy + Math.sin(ang) * rr, R = n > 6 ? s * .15 : s * .19, F = ARC_FOOD[tok];
+      out += up ? `<g filter="url(#jsh)"><circle cx="${x}" cy="${y}" r="${R}" fill="${F[2]}" stroke="#f3e6c2" stroke-width="4"/><text x="${x}" y="${y + R * .38}" text-anchor="middle" font-size="${R * 1.05}">${F[1]}</text></g>`
         : `<g filter="url(#jsh)"><circle cx="${x}" cy="${y}" r="${R}" fill="#6a4a24" stroke="#c9a25a" stroke-width="4"/><text x="${x}" y="${y + R * .42}" text-anchor="middle" font-size="${R * 1.1}" fill="#f0dcae" font-family="Georgia,serif" font-weight="700">?</text></g>`; });
     if (got) out += `<text class="jgot" x="${cx}" y="${cy - s * .55}" text-anchor="middle" font-size="${s * .42}" fill="${got.d > 0 ? "#9ff08a" : got.d < 0 ? "#ff8f7a" : "#f3e6c2"}">${got.d > 0 ? "+" : ""}${got.d}</text>`;
     if (found) out += `<text x="${cx}" y="${cy + s * .2}" text-anchor="middle" font-size="${s * .7}">🐉</text>`;
@@ -22495,7 +22509,7 @@ function arcPhoneHtml(g) {
   if (g.phase === "move") { const sent = (S.arcade && S.arcade.get("p-" + VLIVE_ID)) || {}, locked = me.pick != null || (sent.gid === g.gid && sent.round === g.round && Number.isInteger(sent.pick)), sel = ARC.pick != null ? ARC.pick : locked ? (me.pick != null ? me.pick : sent.pick) : null;
     body = `<div class="jpphase">${locked ? "Locked in. Waiting for the others…" : "Pick your Area"}<small>Any Area. Everyone's picks show at once.</small></div>
       <div class="jpboard">${arcBoardSvg(g, { tap: true, sel })}</div>
-      ${sel != null ? `<p class="jpinfo">This Area holds: ${!g.hexes[sel].t.length ? "nothing yet" : arcSeen(g, sel) ? g.hexes[sel].t.map(t => ARC_FOOD[t][1]).join(" ") : `${g.hexes[sel].t.length} hidden track${g.hexes[sel].t.length === 1 ? "" : "s"}`}</p>` : ""}
+      ${sel != null ? `<p class="jpinfo">This Area holds: ${!g.hexes[sel].t.length ? "nothing yet" : arcSeen(g, sel) ? g.hexes[sel].t.map(t => ARC_FOOD[t][1]).join(" ") : (() => { const h = g.hexes[sel], kn = arcK(h), hid = h.t.length - kn.length; return `${kn.map(t => ARC_FOOD[t][1]).join(" ")}${kn.length && hid ? " + " : ""}${hid ? `${hid} hidden track${hid === 1 ? "" : "s"}` : ""}`; })()}</p>` : ""}
       <button class="jbtn big" data-act="arclock"${sel == null ? " disabled" : ""}>${locked ? "Change to this Area" : "Lock in this Area"}</button>`; }
   else if (g.phase === "cards") {
     const c = ARC.card != null ? me.hand[ARC.card] : null;
