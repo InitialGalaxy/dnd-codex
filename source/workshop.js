@@ -181,10 +181,15 @@ function wsBefore() {
 }
 function wsFit() {
   const fit = document.getElementById("wsfit"), sc = document.getElementById("wsscene"); if (!fit || !sc) return;
-  if (fit.closest(".narrow")) { sc.style.transform = ""; fit.style.height = ""; return; }
-  const top = fit.parentElement, w = top.clientWidth - 24, h = Math.max(420, window.innerHeight - fit.getBoundingClientRect().top - 16);
-  const k = Math.max(.45, Math.min(1.25, w / 1300, h / 820));
+  const top = fit.parentElement;
+  if (fit.closest(".narrow")) { sc.style.transform = ""; fit.style.height = ""; top.style.minHeight = ""; return; }
+  // The scene fills the screen's height, and the room (wall, beam, floor) carries on out to both edges around it.
+  const w = top.clientWidth, h = Math.max(420, window.innerHeight - top.getBoundingClientRect().top);
+  const k = Math.max(.45, Math.min(2, w / 1300, h / 820));
   sc.style.transform = `scale(${k})`; fit.style.width = 1300 * k + "px"; fit.style.height = 820 * k + "px";
+  top.style.minHeight = Math.max(h, 820 * k) + "px";
+  const sx = (w - 1300 * k) / 2, px = v => (v * k).toFixed(2) + "px";
+  [["--k", k], ["--sx", sx.toFixed(2) + "px"], ["--wall", px(540)], ["--beam", px(34)], ["--b64", px(64)], ["--b128", px(128)], ["--b160", px(160)], ["--b80", px(80)]].forEach(([n, v]) => top.style.setProperty(n, v));
 }
 function wsAfter() {
   if (route().v !== "items") return;
