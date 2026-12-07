@@ -523,6 +523,7 @@ button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--bra
 .spfxprev { display: block; width: 100%; max-width: 420px; height: 200px; border-radius: 10px; margin: 6px 0 10px; border: 1px solid var(--line); } .spfxmark { font-size: .8em; }
 .updbar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 200; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--brass); box-shadow: 0 8px 30px rgba(0,0,0,.5); max-width: calc(100% - 24px); }
 /* item abilities' effects */
+.vcastsnap { display: inline-flex; gap: 6px; align-items: center; margin: 0 10px; white-space: nowrap; }
 .abfx { margin-top: 24px; } .abfx [hidden] { display: none !important; }
 .abfxrow { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 10px 0; background: var(--panel); }
 .abfxhead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 8px; } .abfxrow h3 { margin: 0; font-family: var(--display); }
@@ -19184,11 +19185,18 @@ document.addEventListener("change", ev => { const f = ev.target.closest && ev.ta
 // target (no area: the token or square you press on). The instant plays; the lingering one starts where it landed
 // as the instant ends.
 function vPfxSpellCast(sp, from) { const m = spellFx(sp.id); if (!m) return null; return { name: sp.name, phases: m, aoe: sp.aoe ? { shape: sp.aoe.shape === "cylinder" ? "sphere" : sp.aoe.shape, size: Number(sp.aoe.size) || 0 } : null, from: from || null }; }
+// Snap to the grid (on unless turned off; remembered on this device): a thrown area lands square on the squares (a
+// cube with an odd number of squares on a square's centre, otherwise on a corner) and isn't turned; a cone or line
+// points in one of the eight grid directions.
+VPFX.snap = (() => { try { return localStorage.getItem("codex.fxsnap") !== "0"; } catch (e) { return true; } })();
+document.addEventListener("change", ev => { if (ev.target && ev.target.id === "vcastsnap") { VPFX.snap = ev.target.checked; try { localStorage.setItem("codex.fxsnap", VPFX.snap ? "1" : "0"); } catch (e) {} } });
+const vPfxSnapDir = d => VPFX.snap ? Math.round(d / 45) * 45 : d;
+function vPfxThrowAt(x, y, ar) { if (!VPFX.snap) return { x: Math.round(x * 20) / 20, y: Math.round(y * 20) / 20 }; const odd = ar && ar.shape === "cube" && Math.round(ar.size / 5) % 2 === 1; return fxSnap(x, y, odd ? "centre" : "corner"); }
 function vPfxCastStart(c) { if (!c) return; VPFX.cast = c; vPfxCastBar(); }
 function vPfxCastEnd() { VPFX.cast = null; vPfxCastBar(); }
 function vPfxCastBar() { const v = document.getElementById("vview"); if (!v) return; let b = document.getElementById("vcastbar"); const c = VPFX.cast;
   if (!c) { if (b) b.remove(); return; } if (!b) { b = document.createElement("div"); b.id = "vcastbar"; b.className = "vcastbar"; v.appendChild(b); }
-  const ar = vPfxCastArea(c); b.innerHTML = `<span>✨ <b>${esc(c.name)}</b>: ${ar && (ar.shape === "cone" || ar.shape === "line") ? "drag to aim it" : ar ? "press where it comes from and drag to where it lands" : "click the target"}${c.from ? "" : " (press on the caster first)"}.</span><button class="btn small ghost" data-act="vpfxcancel">Cancel</button>`; }
+  const ar = vPfxCastArea(c); b.innerHTML = `<span>✨ <b>${esc(c.name)}</b>: ${ar && (ar.shape === "cone" || ar.shape === "line") ? "drag to aim it" : ar ? "press where it comes from and drag to where it lands" : "click the target"}${c.from ? "" : " (press on the caster first)"}.</span>${ar ? `<label class="vcastsnap"><input type="checkbox" id="vcastsnap"${VPFX.snap ? " checked" : ""}> Snap to grid</label>` : ""}<button class="btn small ghost" data-act="vpfxcancel">Cancel</button>`; }
 // The area to aim with: the spell's (the rules), else the instant (or lingering) effect's own.
 function vPfxCastArea(c) { if (c.aoe && c.aoe.size) return c.aoe; const d = (c.phases.i || c.phases.l || {}).d; const a = d && fxAreaOf(d); return a ? { shape: a.shape, size: Number(a.size) || 0, w: a.w } : null; }
 // The scale for an effect to fill an area: its own area as made, against the one wanted.
@@ -19206,15 +19214,18 @@ function vPfxCastDown(ev, cur, x, y) {
   let from = c.from && S.vttTokens.get(c.from) && S.vttTokens.get(c.from).page === cur.id ? c.from : null; if (!from && kind !== "target" && ptid) from = ptid;
   const ft = from && S.vttTokens.get(from), o = ft ? { x: ft.x + vTokSz(ft) / 2, y: ft.y + vTokSz(ft) / 2 } : fxSnap(x, y, "corner");
   VPFX.aim = { x: o.x, y: o.y, tx: x, ty: y, dir: Math.round(Math.atan2(y - o.y, x - o.x) * 180 / Math.PI) || 0, len: 0, kind: kind === "target" ? "aim" : kind, area: ar ? Object.assign({ w: 5 }, ar) : null, ft: ar ? ar.size : 0, moved: true, tok: null, target: ptid || null };
-  if (kind === "throw") { const sn = fxSnap(x, y, "corner"); VPFX.aim.tx = sn.x; VPFX.aim.ty = sn.y; }
+  if (kind === "throw") { const sn = vPfxThrowAt(x, y, ar); VPFX.aim.tx = sn.x; VPFX.aim.ty = sn.y; }
+  if (kind === "reach") VPFX.aim.dir = vPfxSnapDir(VPFX.aim.dir);
   if (VPFX.view) { VPFX.view.onFrame = (ctx, view) => vPfxAimDraw(ctx, view); fxKick(); }
   const move = e => { const A = VPFX.aim, [mx, my] = vPt(e); A.dir = Math.round(Math.atan2(my - A.y, mx - A.x) * 180 / Math.PI); A.len = Math.hypot(mx - A.x, my - A.y);
-    if (kind === "throw") { const sn = fxSnap(mx, my, "corner"); A.tx = sn.x; A.ty = sn.y; }
+    if (kind === "throw") { const sn = vPfxThrowAt(mx, my, ar); A.tx = sn.x; A.ty = sn.y; }
+    if (kind === "reach") A.dir = vPfxSnapDir(A.dir);
     if (kind === "target") { const el = document.elementFromPoint(e.clientX, e.clientY), tk = el && el.closest && el.closest(".vtok"); A.target = tk ? tk.dataset.tid : null; } };
   const up = e => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); const A = VPFX.aim; VPFX.aim = null; if (VPFX.view) VPFX.view.onFrame = null;
     let [mx, my] = vPt(e); let tgt = null, tx, ty; if (kind === "throw") { tx = A.tx; ty = A.ty; } else if (kind === "reach") { tx = A.x; ty = A.y; }
     else { tgt = A.target && S.vttTokens.get(A.target) ? A.target : null; const sn = fxSnap(mx, my, "centre"); tx = sn.x; ty = sn.y; }
-    vPfxCastGo(cur, { name: c.name, phases: c.phases, area: ar, x: tx, y: ty, dir: A.dir, tok: tgt }); vPfxCastEnd(); };
+    const dir = kind === "throw" && VPFX.snap ? 0 : kind === "reach" ? vPfxSnapDir(A.dir) : A.dir;
+    vPfxCastGo(cur, { name: c.name, phases: c.phases, area: ar, x: tx, y: ty, dir, tok: tgt }); vPfxCastEnd(); };
   window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
 }
 // What a cast leaves: the instant (once) and the lingering one (carrying its final effect), on the target token or the map.
