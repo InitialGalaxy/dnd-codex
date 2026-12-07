@@ -12,20 +12,20 @@
 // Practice games against an NPC run on the device alone and are never saved.
 const MM_KIN = ["Beast", "Dragon", "Undead", "Fiend", "Aberration", "Construct", "Elemental", "Fey", "Giant", "Monstrosity"];
 // [name, most fangs in total, most per deck]
-const MM_RAR = { c: ["Common", 8, 99], u: ["Uncommon", 10, 4], r: ["Rare", 12, 2], l: ["Legendary", 14, 1] };
+const MM_RAR = { c: ["Common", 4, 99], u: ["Uncommon", 6, 4], r: ["Rare", 8, 2], l: ["Legendary", 10, 1] };
 const MM_RANK = { c: 0, u: 1, r: 2, l: 3 };
 const MM_SKILL = { novice: "Novice", experienced: "Experienced", veteran: "Veteran" };
 const MM_STARTER = [
-  { id: "worg", name: "Worg", entry: "cworg", kin: "Monstrosity", rar: "c", f: [2, 3, 1, 2] },
-  { id: "harpy", name: "Harpy", entry: "emwj44onxb3jah", kin: "Monstrosity", rar: "c", f: [3, 1, 2, 2] },
-  { id: "axebeak", name: "Axe Beak", entry: "caxe-beak", kin: "Beast", rar: "c", f: [1, 3, 2, 2] },
-  { id: "firehound", name: "Fire Hound", entry: "cfirehound", kin: "Elemental", rar: "c", f: [2, 2, 3, 1] },
-  { id: "tadpole", name: "Slaad Tadpole", entry: "cslaad-tadpole", kin: "Aberration", rar: "c", f: [1, 2, 2, 3] },
-  { id: "ogre", name: "Ogre", entry: "cogre", kin: "Giant", rar: "c", f: [3, 2, 1, 2] },
-  { id: "owlbear", name: "Owlbear", entry: "cowlbear", kin: "Monstrosity", rar: "u", f: [4, 2, 1, 3] },
-  { id: "griffon", name: "Griffon", entry: "cgriffon", kin: "Monstrosity", rar: "u", f: [3, 1, 2, 4] },
-  { id: "troll", name: "Troll", entry: "ctroll", kin: "Giant", rar: "u", f: [2, 4, 3, 1] },
-  { id: "manticore", name: "Manticore", entry: "cmanticore", kin: "Monstrosity", rar: "r", f: [3, 3, 2, 4] }
+  { id: "worg", name: "Worg", entry: "cworg", kin: "Monstrosity", rar: "c", f: [1, 2, 0, 1] },
+  { id: "harpy", name: "Harpy", entry: "emwj44onxb3jah", kin: "Monstrosity", rar: "c", f: [2, 0, 1, 1] },
+  { id: "axebeak", name: "Axe Beak", entry: "caxe-beak", kin: "Beast", rar: "c", f: [0, 2, 1, 1] },
+  { id: "firehound", name: "Fire Hound", entry: "cfirehound", kin: "Elemental", rar: "c", f: [1, 1, 2, 0] },
+  { id: "tadpole", name: "Slaad Tadpole", entry: "cslaad-tadpole", kin: "Aberration", rar: "c", f: [0, 1, 1, 2] },
+  { id: "ogre", name: "Ogre", entry: "cogre", kin: "Giant", rar: "c", f: [2, 1, 0, 1] },
+  { id: "owlbear", name: "Owlbear", entry: "cowlbear", kin: "Monstrosity", rar: "u", f: [3, 1, 0, 2] },
+  { id: "griffon", name: "Griffon", entry: "cgriffon", kin: "Monstrosity", rar: "u", f: [2, 0, 1, 3] },
+  { id: "troll", name: "Troll", entry: "ctroll", kin: "Giant", rar: "u", f: [1, 3, 2, 0] },
+  { id: "manticore", name: "Manticore", entry: "cmanticore", kin: "Monstrosity", rar: "r", f: [2, 2, 1, 3] }
 ];
 const MM = { local: null, mine: null, sel: null, gmFor: null, prac: null, edit: null, deckFor: "", deckSel: null, timer: 0 };
 const MM_ME_KEY = "codex.mmme";
@@ -318,6 +318,7 @@ function viewMmEdit() {
   const list = mmDefs(), ed = MM.edit, starter = mmStarter();
   const tiles = list.map(m => `<div class="mmcoll">${mmTileHtml(m, "", { tag: "button", attrs: ` type="button" data-act="mmedit" data-v="${esc(m.id)}"`, cls: (ed && ed.id === m.id ? "sel" : "") + (mmCrooked(m) ? " crooked" : "") })}<small>${starter.includes(m.id) ? "Starter · " : ""}${MM_RAR[m.rar][0]} · ${mmFangs(m)}/${MM_RAR[m.rar][1]}</small></div>`).join("");
   return `<section class="arcset tavernbg mmbench"><a class="arcback" href="#arcade-mmhome">← Monster Mashers</a><h1 class="mmtitle">The carver's bench</h1><p class="jsub">Honest carvers never cut more fangs than the rarity allows.</p>
+    ${(() => { const bad = list.filter(mmCrooked); return bad.length ? `<div class="mmcrook"><b>${bad.length} crooked masher${bad.length === 1 ? "" : "s"}</b><span>Carved with more fangs than their rarity allows (Common ${MM_RAR.c[1]}, Uncommon ${MM_RAR.u[1]}, Rare ${MM_RAR.r[1]}, Legendary ${MM_RAR.l[1]}). Crooked tiles can't go in a deck.</span><button type="button" class="jbtn small" data-act="mmrecarve">Re-carve them all</button></div>` : ""; })()}
     ${ed ? mmEditorHtml(ed) : ""}
     <div class="mmcolls">${tiles}<button type="button" class="mmt newt" data-act="mmedit" data-v="">＋<small>Carve a masher</small></button></div></section>`; }
 function mmEditorHtml(m) {
@@ -412,7 +413,7 @@ document.addEventListener("change", ev => { if (ev.target.closest && ev.target.c
 // ----- the rules leaflet (same retro board-game style as Behemoth Bounty's) -----
 function mmLeafletHtml() {
   const n = k => `<b class="rnum">${k}</b>`;
-  const owl = { name: "Owlbear", kin: "Monstrosity", rar: "u", f: [4, 2, 1, 4] }, wolf = { name: "Dire Wolf", kin: "Beast", rar: "c", f: [2, 2, 3, 1] };
+  const owl = { name: "Owlbear", kin: "Monstrosity", rar: "u", f: [3, 1, 0, 2] }, wolf = { name: "Dire Wolf", kin: "Beast", rar: "c", f: [1, 1, 2, 0] };
   return `<div class="jrulesw"><button type="button" class="jbtn ghost jrulesbtn" data-act="arcrulestog">📜 How to play</button>
   <article class="jrules mmleaf" aria-label="Rules of play">
     <div class="rstripe" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -440,8 +441,8 @@ function mmLeafletHtml() {
         <ol class="rsteps"><li>${n(1)}<b>LAY.</b> Place one masher from your claw on any empty square.</li>
           <li>${n(2)}<b>MASH.</b> Compare each edge with the touching edge of any <b>enemy</b> masher beside it (never diagonal). Where your fangs are <b>higher</b>, the enemy is mashed and becomes yours. Equal fangs do nothing.</li>
           <li>${n(3)}<b>DRAW.</b> Draw one masher into your claw, if any remain.</li></ol>
-        <div class="rexample"><b>Example</b><div class="rexrow">${mmTileHtml(wolf, "b", { cls: "mini" })}<span class="rvs">2 vs 4</span>${mmTileHtml(owl, "a", { cls: "mini" })}</div>
-          <p>You lay your <b>Owlbear</b> beside your rival's <b>Dire Wolf</b>. Its left edge shows <b>4</b> fangs against the Wolf's <b>2</b>: the Wolf is mashed and becomes yours!</p></div>
+        <div class="rexample"><b>Example</b><div class="rexrow">${mmTileHtml(wolf, "b", { cls: "mini" })}<span class="rvs">1 vs 2</span>${mmTileHtml(owl, "a", { cls: "mini" })}</div>
+          <p>You lay your <b>Owlbear</b> beside your rival's <b>Dire Wolf</b>. Its left edge shows <b>2</b> fangs against the Wolf's <b>1</b>: the Wolf is mashed and becomes yours!</p></div>
         <p>Only the masher just laid can mash. Tiles already in the Pit can change hands many times!</p></section>
       <section class="rwin"><h3>Winning the Game</h3>
         <p>The game ends the moment the <b>ninth square</b> is filled. Count the mashers that are yours.</p>
@@ -477,3 +478,13 @@ document.addEventListener("click", ev => { const b = ev.target.closest && ev.tar
 document.addEventListener("change", ev => { if (ev.target.id !== "me-entry") return; const e = S.entries.get(ev.target.value), nm = document.getElementById("me-name");
   if (!e) { nm.value = ""; nm.focus(); mmEdPaint(); return; }
   nm.value = e.title.slice(0, 30); const k = mmKinOf(e); if (k) document.getElementById("me-kin").value = k; mmEdPaint(); });
+
+// Re-carve a crooked masher to fit its rarity: scale every edge down in proportion (largest remainders get the spare
+// fangs), so its strongest edge stays its strongest.
+function mmRecarve(m) { const total = MM_RAR[m.rar][1], sum = mmFangs(m); if (sum <= total && !m.f.some(n => n > 5)) return m;
+  const raw = m.f.map(n => Math.min(5, n) * total / Math.max(1, sum)), f = raw.map(Math.floor);
+  let left = total - f.reduce((a, b) => a + b, 0); raw.map((x, i) => [x - f[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0 && f[i] < 5) { f[i]++; left--; } });
+  return Object.assign({}, m, { f }); }
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=mmrecarve]"); if (!b || READONLY) return;
+  const bad = mmDefs().filter(mmCrooked); if (!bad.length || !confirm(`Re-carve ${bad.length} masher${bad.length === 1 ? "" : "s"} to the new fang limits? Each keeps its shape, scaled down.`)) return;
+  mmSaveDefs(mmDefs().map(mmRecarve), mmStarter()); toast(`Re-carved ${bad.length}`); render(); });
