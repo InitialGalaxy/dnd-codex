@@ -95,6 +95,8 @@ const arcFoodIcon = c => ARC_FOOD[c.f] ? `<i class="jfi f-${c.f}" aria-hidden="t
 function arcStart(o) {
   const g = { gid: "g" + Date.now().toString(36), kind: "bounty", round: 1, phase: "move", turn: 0, score: 0, beast: o.beast, env: o.env || "Jungle", hide: o.hide || "", cold: Number(o.cold) || 0,
     hexes: arcHexes(o.size || 2), players: o.players.map(p => Object.assign({ hex: null, pick: null, hand: [arcDraw()], n: 0, done: false }, p)), log: [], trans: [], last: null };
+  // Round 1's movement phase draws too (the starting card, then a card each movement phase), if the hand has room.
+  g.players.forEach(p => { if (p.hand.length < arcLimit(p)) p.hand.push(arcDraw()); });
   g.hexes.forEach(h => h.t.push(arcRoll()));
   g.log.unshift(`The hunt begins in the ${g.env}. Every Area rolled its first token.`);
   arcSave(g); location.hash = "#arcade-bounty";
@@ -254,9 +256,9 @@ function arcTrackHtml(g, small) {
     ${small ? "" : Array.from({ length: max - min + 1 }, (_, i) => `<i class="jtick" style="left:${pos(min + i)}%"></i>`).join("")}<div class="jmark" style="left:${pos(g.score)}%">${g.score > 0 ? "+" : ""}${g.score}</div></div>`;
 }
 function arcPhaseText(g) {
-  if (g.phase === "move") { const w = g.players.filter(p => !Number.isInteger(p.pick)); return w.length ? `Pick your Area · waiting on ${w.map(p => esc(p.name)).join(", ")}` : "Everyone has picked"; }
-  if (g.phase === "cards") { const p = g.players[arcOrder(g)[g.turn]]; return p ? `Cards · ${esc(p.name)}'s turn (initiative ${p.init})` : "Cards"; }
-  if (g.phase === "collect") return "Collecting and foraging…";
+  if (g.phase === "move") { const w = g.players.filter(p => !Number.isInteger(p.pick)); return w.length ? `Movement phase · pick your Area · waiting on ${w.map(p => esc(p.name)).join(", ")}` : "Everyone has picked"; }
+  if (g.phase === "cards") { const p = g.players[arcOrder(g)[g.turn]]; return p ? `Play phase · ${esc(p.name)}'s turn (initiative ${p.init})` : "Play phase"; }
+  if (g.phase === "collect") return "Collection phase · collecting and new tracks…";
   if (g.phase === "end") return g.result === "found" ? `The ${esc(g.beast.name)} has been found!` : `The ${esc(g.beast.name)} escaped`;
   return "";
 }
@@ -431,19 +433,18 @@ function arcRulesHtml() {
           <tbody>${["h", "c", "o"].map(d => { const r = ARC_REC[d], x = ["h", "c", "o"].find(k => k !== d && k !== r); return `<tr><td>${tok(d)} ${ARC_FOOD[d][0]}</td><td>${tok(d)}</td><td>${tok(r)}</td><td>${tok(x)}</td></tr>`; }).join("")}</tbody></table>
         <p><b>Stealthy</b> behemoths hide their tracks: Food Tokens lie <b>face down</b>, and only the Areas where a Hunter stands are turned face up. Tokens a Hunter places or lures in with a card are always face up.</p>
         <p><b>Elusive</b> behemoths' trails go cold: at the end of the round the Trail moves <b>1 toward Lost</b>.</p>
-        <table class="rtable small"><thead><tr><th>Elusiveness</th><th>0</th><th>1</th><th>2</th><th>3</th></tr></thead><tbody><tr><td>Goes cold</td><td>Never</td><td>Every 3rd round</td><td>Every 2nd round</td><td>Every round</td></tr></tbody></table></section>
-      <section><h3>Setting Up</h3>
+        <table class="rtable small"><thead><tr><th>Elusiveness</th><th>0</th><th>1</th><th>2</th><th>3</th></tr></thead><tbody><tr><td>Cold Trail</td><td>Never</td><td>Every third round</td><td>Every other round</td><td>Every round</td></tr></tbody></table></section>
+      <section><h3>Starting the Hunt</h3>
         <ol class="rsteps"><li>${n(1)}Each Hunter rolls <b>initiative</b>. This is the order cards are played in.</li>
           <li>${n(2)}Each Hunter draws <b>1 Hunting Card</b>. A Hunter may hold cards up to <b>half their Survival modifier</b>, rounded down (at least 1).</li>
           <li>${n(3)}Roll a d6 for <b>every Area</b> and place a Food Token there:</li></ol>
         <table class="rtable small"><thead><tr><th>d6</th><th>1–2</th><th>3–4</th><th>5–6</th></tr></thead><tbody><tr><td>Token</td><td>${tok("h")}</td><td>${tok("c")}</td><td>${tok("o")}</td></tr></tbody></table>
         <p>The Trail starts at <b>0</b>.</p></section>
-      <section><h3>How to Play</h3><p>Each round has five steps:</p>
-        <ol class="rsteps"><li>${n(1)}<b>MOVE.</b> Every Hunter secretly picks <b>any</b> Area. All moves are revealed at once.</li>
-          <li>${n(2)}<b>CARDS.</b> In initiative order, each Hunter may play <b>one</b> card, or pass and save their cards.</li>
-          <li>${n(3)}<b>COLLECT.</b> Every Area with a Hunter in it is cleared. Each token moves the Trail +1, −1 or not at all. An Area is collected only once, however many Hunters share it.</li>
-          <li>${n(4)}<b>FORAGE.</b> Roll a d6 for every Area and add a new token. Uncollected tokens stay, so tracks pile up!</li>
-          <li>${n(5)}<b>DRAW.</b> Each Hunter draws 1 card, if their hand isn't full.</li></ol></section>
+      <section><h3>How to Play</h3><p>Every round has the same three phases:</p>
+        <ol class="rsteps"><li>${n(1)}<b>MOVEMENT PHASE.</b> Each Hunter draws a card (if their hand isn't full), then secretly chooses <b>any</b> Area to move to. All moves are revealed at once.</li>
+          <li>${n(2)}<b>PLAY PHASE.</b> In initiative order, each Hunter may play <b>one</b> card from their hand, or pass and save their cards. Some cards reveal Food Tokens in a stealthy hunt.</li>
+          <li>${n(3)}<b>COLLECTION PHASE.</b> Every Area with a Hunter in it is collected: its tokens are removed and the Trail moves +1, −1 or not at all for each one. An Area is collected only once, however many Hunters share it.
+            <span class="rthen">Then every Area rolls a d6 and gains a new token. Uncollected tokens stay, so tracks pile up! If the behemoth is elusive, its trail goes cold at the end of the round.</span></li></ol></section>
       <section><h3>Hunting Cards</h3>
         <dl class="rcards"><div><dt>${tok("c")} Lure</dt><dd>Tokens of its food in the Areas next to yours move into your Area.</dd></div>
           <div><dt>${tok("h")} Repel</dt><dd>Tokens of its food in your Area scatter to the Areas around it.</dd></div>

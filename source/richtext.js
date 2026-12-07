@@ -3,7 +3,7 @@
 // formatted, with toolbar buttons, and turns it back into markdown as you type. Anything the toolbar can't
 // make (tables, images) shows as a locked block that keeps its original text.
 const RT_TOOLS = {
-  full: [["b", "<b>B</b>", "Bold (Ctrl+B)"], ["i", "<i>I</i>", "Italic (Ctrl+I)"], ["s", "<s>S</s>", "Strikethrough"], ["h", "H", "Heading"], ["ul", "• List", "Bulleted list"], ["ol", "1. List", "Numbered list"], ["q", "❝", "Quote"], ["table", "▦ Table", "Insert a table"], ["link", "🔗 Entry", "Link to another entry or town"], ["aoe", "◎ AoE", "Insert an area-of-effect diagram"], ["md", "Markdown", "Edit the raw text"]],
+  full: [["b", "<b>B</b>", "Bold (Ctrl+B)"], ["i", "<i>I</i>", "Italic (Ctrl+I)"], ["s", "<s>S</s>", "Strikethrough"], ["h1", "H1", "Heading 1 (#)"], ["h2", "H2", "Heading 2 (##)"], ["h3", "H3", "Heading 3 (###)"], ["ul", "• List", "Bulleted list"], ["ol", "1. List", "Numbered list"], ["q", "❝", "Quote"], ["table", "▦ Table", "Insert a table"], ["link", "🔗 Entry", "Link to another entry or town"], ["aoe", "◎ AoE", "Insert an area-of-effect diagram"], ["md", "Markdown", "Edit the raw text"]],
   small: [["b", "<b>B</b>", "Bold (Ctrl+B)"], ["i", "<i>I</i>", "Italic (Ctrl+I)"], ["s", "<s>S</s>", "Strikethrough"], ["ul", "• List", "Bulleted list"], ["link", "🔗 Entry", "Link to another entry or town"], ["aoe", "◎ AoE", "Insert an area-of-effect diagram"], ["md", "Markdown", "Edit the raw text"]]
 };
 
@@ -187,11 +187,11 @@ function richify(ta, opts) {
       return;
     }
     ed.focus();
-    const h = "H" + Math.min(6, base + 1);
+    const hl = /^h[1-3]$/.test(k) ? Number(k[1]) : 1, h = "H" + Math.min(6, base + hl);
     if (k === "b") document.execCommand("bold");
     else if (k === "i") document.execCommand("italic");
     else if (k === "s") document.execCommand("strikeThrough");
-    else if (k === "h") document.execCommand("formatBlock", false, blockIs(h) ? "P" : h);
+    else if (/^h[1-3]$/.test(k)) document.execCommand("formatBlock", false, blockIs(h) ? "P" : h);
     else if (k === "ul") document.execCommand("insertUnorderedList");
     else if (k === "ol") document.execCommand("insertOrderedList");
     else if (k === "q") document.execCommand("formatBlock", false, blockIs("BLOCKQUOTE") ? "P" : "BLOCKQUOTE");
