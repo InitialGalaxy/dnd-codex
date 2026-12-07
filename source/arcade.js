@@ -171,7 +171,7 @@ function viewArcade() {
     <p class="arcsub">Party games on the TV. Everyone plays on their phone.</p>
     <div class="arcrow">
       ${cab("bounty", "Behemoth Bounty", "Track a fleeing behemoth through the jungle", bountyArt, g ? "#arcade-bounty" : PLAYER || READONLY ? "" : "#arcade-new", !!g)}
-      ${cab("soon", "Coming soon", "Another game", `<span class="asoon">?</span>`, "", false)}
+      ${cab("mashers", "Monster Mashers", "Lay your mashers. Crush your rival. Win the Stake.", mmCabArt(), typeof mmGame === "function" && mmGame() ? "#arcade-mm" : "#arcade-mmhome", typeof mmGame === "function" && !!mmGame())}
       ${cab("soon", "Coming soon", "Another game", `<span class="asoon">?</span>`, "", false)}
     </div>
     <div class="arcfloor" aria-hidden="true"><i class="arcgrid"></i><i class="arcglow"></i></div>

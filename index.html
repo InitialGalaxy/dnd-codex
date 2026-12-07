@@ -897,6 +897,115 @@ body.arcfull .jgm { opacity: .35; } body.arcfull .jgm:hover { opacity: 1; }
   .jdeck .jeditprev .jcardc.big .jfi { width: 90px; height: 90px; font-size: 3rem; }
   div.jdeck { gap: 20px; } .jdeckc { width: 200px; }
 }
+/* ===== Monster Mashers: a candlelit tavern table ===== */
+.tavernbg, .mmtv, .mmphone { color: #f3e6c8; font-family: Alegreya, var(--body), serif;
+  background: radial-gradient(ellipse at 50% 22%, rgba(255,190,100,.2), transparent 55%), repeating-linear-gradient(90deg, #3b2515 0 90px, #331f11 90px 92px, #3f2817 92px 180px), #3a2414; box-shadow: inset 0 0 140px rgba(0,0,0,.75); }
+.tavernbg { min-height: calc(100dvh - 64px); padding: 26px 22px 60px; }
+.tavernbg .arcback, .mmphone a { color: #f6d98a; }
+.mmtitle { margin: 8px 0 2px; font: 700 clamp(1.9rem, 4.6vw, 3rem) Cinzel, serif; color: #f6d98a; text-shadow: 0 3px 0 #2a0806, 0 0 18px rgba(224,160,42,.35); }
+.mmhub { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; max-width: 1000px; margin-top: 16px; }
+.mmcard { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border-radius: 10px; text-decoration: none; color: #f3e6c8 !important; background: linear-gradient(180deg, #6e1f1a, #4a1210); border: 3px solid #c9a24a; box-shadow: 0 10px 20px rgba(0,0,0,.5), inset 0 0 0 2px rgba(255,220,150,.15); transition: transform .15s; }
+.mmcard b { font: 700 1.25rem Cinzel, serif; color: #f6d98a; } .mmcard span { font-size: .95rem; color: #f0d6a8; } .mmcard:hover { transform: translateY(-3px); }
+.mmcard.live { background: linear-gradient(180deg, #2f6a2a, #1e4a1a); border-color: #9fe08a; }
+.mmrules { max-width: 1000px; margin-top: 22px; padding: 12px 16px; border-radius: 10px; background: rgba(20,12,6,.6); border: 1px solid #6a4a1c; } .mmrules summary { cursor: pointer; font: 700 1.05rem Cinzel, serif; color: #f6d98a; } .mmrules li { margin: 6px 0; }
+/* forms */
+.mmform { max-width: 900px; margin-top: 14px; padding: 20px 22px; border-radius: 12px; background: linear-gradient(180deg, rgba(60,40,16,.94), rgba(40,26,10,.94)); border: 3px solid #7a5a24; box-shadow: 0 20px 40px rgba(0,0,0,.5); }
+.mmform.small { max-width: 440px; display: grid; gap: 12px; } .mmform.wide { max-width: none; margin-bottom: 20px; }
+.mmform .fl { display: flex; flex-direction: column; gap: 4px; flex: 1 1 150px; } .mmform .fl > span { font: 700 .82rem "Alegreya Sans", sans-serif; color: #cfc19a; } .mmform .fl[hidden] { display: none; }
+.mmform input:not([type=checkbox]), .mmform select { padding: 9px 10px; border-radius: 8px; border: 1px solid #7a5a24; background: #1a1208; color: #f3e6c8; font: 1rem Alegreya, serif; }
+.mmvs { display: flex; flex-wrap: wrap; gap: 12px; padding: 12px; border-radius: 10px; background: rgba(0,0,0,.2); }
+.mmvsword { text-align: center; font: 700 1.6rem Cinzel, serif; color: #f6d98a; margin: 8px 0; }
+.mmcheck { display: flex; gap: 10px; align-items: center; margin: 14px 0 6px; cursor: pointer; } .mmcheck input { width: 20px; height: 20px; accent-color: #c9a24a; }
+.mmoath { text-align: center; font: italic 1.05rem Alegreya, serif; color: #d8c49c; margin: 10px 0 0; }
+.mmform .jbtn.big { width: 100%; margin-top: 10px; }
+/* a masher: a carved wooden tile, fangs notched into each edge */
+.mmt { --t: 124px; position: relative; width: var(--t); height: var(--t); flex: none; border-radius: calc(var(--t) * .07); padding: 0; border: 0; color: #2a1808; font: inherit; cursor: default; text-align: center;
+  background: radial-gradient(circle at 30% 25%, #ddb680, #b88a52 55%, #94683a); box-shadow: inset 0 0 0 3px rgba(60,35,15,.55), inset 0 -6px 10px rgba(60,30,10,.35), 0 6px 10px rgba(0,0,0,.55); transition: transform .2s, box-shadow .2s; }
+button.mmt { cursor: pointer; } button.mmt:hover:not([disabled]) { transform: translateY(-3px); } button.mmt[disabled] { cursor: default; }
+.mmt.mini { --t: 76px; } .mmt.big { --t: 230px; }
+.mmt.own-a { box-shadow: inset 0 0 0 3px rgba(60,35,15,.55), 0 0 0 4px #3a7fd0, 0 6px 12px rgba(0,0,0,.6); background: radial-gradient(circle at 30% 25%, #dcc4a0, #b49470 55%, #8a6e50); }
+.mmt.own-b { box-shadow: inset 0 0 0 3px rgba(60,35,15,.55), 0 0 0 4px #c8463c, 0 6px 12px rgba(0,0,0,.6); background: radial-gradient(circle at 30% 25%, #e2b48a, #c08458 55%, #965c36); }
+.mmt.sel { transform: translateY(-8px); box-shadow: inset 0 0 0 3px rgba(60,35,15,.55), 0 0 0 4px #f6d98a, 0 0 20px rgba(246,217,138,.8) !important; }
+.mmt.laid { outline: 3px dashed #f6d98a; outline-offset: 5px; }
+.mmt.mashed { animation: mmflip .7s ease-out; } @keyframes mmflip { 0% { transform: rotateY(90deg) scale(1.1); } 60% { transform: rotateY(-10deg) scale(1.06); } 100% { transform: none; } }
+.mmburst { position: absolute; left: 50%; top: 36%; z-index: 3; transform: translateX(-50%) rotate(-6deg); padding: 2px 9px; border-radius: 4px; background: #f6d98a; color: #4a1210; font: 800 calc(var(--t) * .11) "Alegreya Sans", sans-serif; letter-spacing: .1em; white-space: nowrap; box-shadow: 0 4px 8px rgba(0,0,0,.5); animation: mmpop .5s ease-out; }
+@keyframes mmpop { from { transform: translateX(-50%) scale(.3) rotate(-20deg); opacity: 0; } }
+.mmgem { position: absolute; right: 7%; top: 7%; width: 9%; height: 9%; transform: rotate(45deg); border: 1px solid rgba(0,0,0,.45); background: #d8d1c0; }
+.r-u .mmgem { background: #4fb26a; } .r-r .mmgem { background: #3a8fd8; } .r-l .mmgem { background: #e0a02a; box-shadow: 0 0 6px #e0a02a; }
+.mmf { position: absolute; display: flex; gap: calc(var(--t) * .018); align-items: center; justify-content: center; pointer-events: none; }
+.mmf.t { top: 0; left: 0; right: 0; } .mmf.b { bottom: 0; left: 0; right: 0; transform: rotate(180deg); }
+.mmf.l { left: 0; top: 0; bottom: 0; flex-direction: column; } .mmf.r { right: 0; top: 0; bottom: 0; flex-direction: column; transform: rotate(180deg); }
+.mmf i { display: block; width: 0; height: 0; }
+.mmf.t i, .mmf.b i { border-left: calc(var(--t) * .04) solid transparent; border-right: calc(var(--t) * .04) solid transparent; border-top: calc(var(--t) * .075) solid #2a1808; }
+.mmf.l i, .mmf.r i { border-top: calc(var(--t) * .04) solid transparent; border-bottom: calc(var(--t) * .04) solid transparent; border-left: calc(var(--t) * .075) solid #2a1808; }
+.mmf u { font: 800 calc(var(--t) * .1) "Alegreya Sans", sans-serif; text-decoration: none; color: #2a1808; margin: 0 calc(var(--t) * .025); }
+.mmf.b u, .mmf.r u { transform: rotate(180deg); }
+.mmface { position: absolute; left: 50%; top: 18%; width: 40%; height: 40%; margin-left: -20%; border-radius: 50%; overflow: hidden; background: #7a5230; box-shadow: inset 0 3px 6px rgba(0,0,0,.5), 0 0 0 2px rgba(60,35,15,.6); display: grid; place-items: center; }
+.mmface img { width: 100%; height: 100%; object-fit: cover; } .mmface b { font: 700 calc(var(--t) * .18) Cinzel, serif; color: #f3dcae; }
+.mmnm { position: absolute; left: 6%; right: 6%; bottom: 19%; font: 700 calc(var(--t) * .098) Cinzel, serif; line-height: 1.05; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mmkin { position: absolute; left: 0; right: 0; bottom: 8%; font: italic calc(var(--t) * .088) Alegreya, serif; color: #5a3a1a; }
+.mmt.back { background: repeating-linear-gradient(45deg, #6b4423 0 8px, #5d3a1e 8px 16px); box-shadow: inset 0 0 0 3px #3a2410, 0 4px 8px rgba(0,0,0,.5); }
+.mmt.slot { background: rgba(0,0,0,.25); box-shadow: inset 0 0 0 2px rgba(246,217,138,.25); border: 2px dashed rgba(246,217,138,.3); }
+.mmt.crooked { filter: sepia(1) hue-rotate(-40deg) saturate(2); }
+.mmt.newt { display: grid; place-items: center; align-content: center; background: rgba(0,0,0,.25); box-shadow: inset 0 0 0 3px rgba(246,217,138,.3); border: 2px dashed #8a6a2c; color: #f6d98a; font: 700 2.2rem Cinzel, serif; cursor: pointer; } .mmt.newt small { font: .85rem Alegreya, serif; }
+/* the Pit */
+.mmpit { --t: 124px; display: grid; grid-template-columns: repeat(3, var(--t)); gap: calc(var(--t) * .09); padding: calc(var(--t) * .13); border-radius: 12px; background: #1f3b2a; border: 10px solid #5a371c; box-shadow: inset 0 0 40px rgba(0,0,0,.7), 0 14px 30px rgba(0,0,0,.6), 0 0 0 3px #2a180b; perspective: 600px; }
+.mmpit .mmt { --t: inherit; }
+.mmsq { width: var(--t); height: var(--t); border-radius: 6px; border: 2px dashed rgba(220,240,210,.16); }
+.mmsq.tap { cursor: pointer; border-color: rgba(246,217,138,.55); background: rgba(246,217,138,.06); } .mmsq.tap:hover { background: rgba(246,217,138,.18); }
+.mmsq.sel { border: 3px solid #f6d98a; background: rgba(246,217,138,.25); }
+/* the TV */
+.mmtv { height: calc(100dvh - 64px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 16px 24px 12px; overflow: hidden; }
+body.arcfull .mmtv { height: 100dvh; }
+.mmhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.mmsign { padding: 8px 22px 10px; background: linear-gradient(180deg, #6e1f1a, #4a1210); border: 3px solid #c9a24a; border-radius: 6px; box-shadow: 0 8px 18px rgba(0,0,0,.6), inset 0 0 0 2px rgba(255,220,150,.2); }
+.mmsign b { display: block; font: 700 clamp(1.5rem, 2.6vw, 2.4rem) Cinzel, serif; color: #f6d98a; letter-spacing: .05em; text-shadow: 0 2px 0 #2a0806; } .mmsign small { font: italic 1rem Alegreya, serif; color: #f0d6a8; }
+.mmturn { max-width: 46%; padding: 9px 20px; border-radius: 22px; background: #f6d98a; color: #2a1808; font: 700 clamp(1rem, 1.5vw, 1.3rem) Alegreya, serif; text-align: center; box-shadow: 0 6px 14px rgba(0,0,0,.45); }
+.mmmain { display: grid; grid-template-columns: minmax(200px, 1fr) auto minmax(200px, 1fr); gap: 26px; align-items: center; min-height: 0; }
+.mmcenter { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.mmtv .mmpit { --t: clamp(84px, min(13vw, calc((100dvh - 300px) / 3.4)), 170px); }
+.mmlast { min-height: 1.5em; margin: 0; text-align: center; font: italic 1.1rem Alegreya, serif; color: #e8dcc0; max-width: 640px; } .mmlast b { color: #f6d98a; } .mmlast.small { font-size: .9rem; padding: 0 10px; }
+.mmseat { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 12px; background: rgba(20,12,6,.78); border: 3px solid #5a3a1c; align-self: center; }
+.mmseat.s-a { border-color: #3a7fd0; } .mmseat.s-b { border-color: #c8463c; } .mmseat.now { box-shadow: 0 0 0 3px #f6d98a, 0 0 30px rgba(246,217,138,.35); }
+.mmav { width: 58px; height: 58px; border-radius: 50%; overflow: hidden; background: #3a2a16; border: 3px solid #c9a24a; display: grid; place-items: center; } .mmav img { width: 100%; height: 100%; object-fit: cover; } .mmav b { font: 700 1.5rem Cinzel, serif; }
+.mmwho h3 { margin: 0; font: 700 1.4rem Cinzel, serif; } .mmwho small { font: italic .95rem Alegreya, serif; color: #d8c49c; }
+.mmscore { font: 800 3.4rem/1 "Alegreya Sans", sans-serif; } .mmscore small { font-size: 1.2rem; color: #d8c49c; margin-left: 4px; }
+.mmbacks { display: flex; gap: 5px; } .mmbacks i { width: 26px; height: 26px; border-radius: 4px; background: repeating-linear-gradient(45deg, #6b4423 0 5px, #5d3a1e 5px 10px); box-shadow: inset 0 0 0 2px #3a2410; }
+.mmseat .mmclaw { display: flex; flex-wrap: wrap; gap: 8px; }
+.mmstake { padding: 8px 10px; border-radius: 8px; background: rgba(246,234,208,.1); border: 1px dashed #c9a24a; font-size: .95rem; } .mmstake b { display: block; font: 700 .8rem Cinzel, serif; color: #f6d98a; }
+.mmgm { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; } .mmgmnote { color: #d8c49c; font-style: italic; }
+body.arcfull .mmgm { opacity: .4; } body.arcfull .mmgm:hover { opacity: 1; }
+@media (max-width: 1000px) { .mmtv { height: auto; overflow: visible; } .mmmain { grid-template-columns: 1fr; } .mmtv .mmpit { --t: min(26vw, 130px); } }
+/* a phone (and practice) */
+.mmphone { min-height: calc(100dvh - 64px); padding: 14px 12px 40px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.mmphone > * { width: 100%; max-width: 480px; }
+.mmptop { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: center; } .mmptop b { font: 700 1.3rem Cinzel, serif; color: #f6d98a; } .mmptop small { grid-column: 1; font: italic .9rem Alegreya, serif; color: #d8c49c; }
+.mmpsc { grid-row: 1 / span 2; grid-column: 2; font: 800 1.6rem "Alegreya Sans", sans-serif; } .mmpsc .s-a { color: #7fb4f0; font-style: normal; } .mmpsc .s-b { color: #f08a7a; font-style: normal; }
+.mmpphase { padding: 10px 14px; border-radius: 10px; background: rgba(20,12,6,.78); border: 2px solid #5a3a1c; font: 700 1rem Alegreya, serif; text-align: center; } .mmpphase.hot { border-color: #f6d98a; background: rgba(90,62,16,.85); }
+.mmphone .mmpit { --t: min(calc((100vw - 80px) / 3.3), 128px); justify-self: center; width: max-content; margin: 4px auto 0; }
+.mmlab { margin: 6px 0 0; font: 800 .74rem "Alegreya Sans", sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #d9b66a; }
+.mmphone .mmclaw { display: flex; gap: 8px; overflow-x: auto; padding: 12px 4px 10px; } .mmphone .mmclaw .mmt { --t: min(25vw, 104px); }
+.mmphone .mmclaw.wrap { flex-wrap: wrap; justify-content: center; overflow: visible; }
+.mmhint { margin: 4px 0; text-align: center; font: italic 1rem Alegreya, serif; color: #e8dcc0; }
+.mmphone .jbtn.big { width: 100%; } .mmrow2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .mmrow2 .jbtn small { display: block; font-size: .78rem; font-weight: 400; }
+.mmwho2 { display: grid; gap: 10px; }
+/* decks and the bench */
+.mmdhead { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin: 14px 0; } .mmdhead .fl { display: flex; flex-direction: column; gap: 4px; } .mmdhead .fl span { font: 700 .82rem "Alegreya Sans", sans-serif; color: #cfc19a; }
+.mmdhead select { padding: 9px 10px; border-radius: 8px; border: 1px solid #7a5a24; background: #1a1208; color: #f3e6c8; font: 1rem Alegreya, serif; }
+.mmdstat { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px; font-size: .95rem; } .mmdstat.ok { background: rgba(80,160,80,.2); border: 1px solid #6fbf6f; } .mmdstat.bad { background: rgba(200,70,60,.18); border: 1px solid #c8463c; }
+.mmslots { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px; border-radius: 12px; background: rgba(0,0,0,.25); border: 1px solid #5a3a1c; }
+.mmcolls { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; } .mmcoll { display: flex; flex-direction: column; align-items: center; gap: 6px; } .mmcoll small { font-size: .82rem; color: #d8c49c; } .mmcoll.used .mmt { opacity: .45; }
+.mmedgrid { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 28px; align-items: start; } .mmedgrid .jrow { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.mmfang { flex: 0 1 110px !important; } .mmfangsum { margin: 0 0 10px; font-weight: 600; color: #9fe08a; } .mmfangsum.bad { color: #ff9a8a; }
+.mmedprev { display: flex; flex-direction: column; align-items: center; gap: 6px; } .mmedprev small { color: #cfc19a; }
+.mmgive { margin: 12px 0; } .mmgive summary { cursor: pointer; color: #f6d98a; font-weight: 600; } .mmgivel { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; margin-top: 8px; } .mmgivel input { width: 56px; padding: 4px 6px !important; }
+@media (max-width: 700px) { .mmedgrid { grid-template-columns: 1fr; } .mmcolls .mmt { --t: 96px; } .mmslots .mmt.mini { --t: 58px; } }
+/* the arcade cabinet */
+.acab.mashers .amarq { background: linear-gradient(180deg, #6e1f1a, #3e0f0c); border-color: #1f0806; box-shadow: inset 0 0 18px rgba(246,217,138,.45); } .acab.mashers .amarq b { color: #f6d98a; text-shadow: 0 0 8px #e0a02a; }
+.mmcab { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #4a2c16, #1e1208 75%); }
+.mmminip { display: grid; grid-template-columns: repeat(3, 34px); gap: 5px; padding: 7px; background: #1f3b2a; border: 5px solid #5a371c; border-radius: 6px; }
+.mmminip i { width: 34px; height: 34px; border-radius: 4px; background: #c59a62; } .mmminip i.oa { box-shadow: 0 0 0 2px #3a7fd0; } .mmminip i.ob { box-shadow: 0 0 0 2px #c8463c; } .mmminip i.e { background: none; border: 1px dashed rgba(220,240,210,.25); }
+.mmban { background: linear-gradient(90deg, #6e1f1a, #8a2a1e) !important; }
 /* ===== Supplement books: the bookcase ===== */
 body.casemode main { max-width: none; padding: 0; }
 .casepage { display: flex; flex-direction: column; min-height: calc(100dvh - var(--toph, 60px)); background: radial-gradient(ellipse 60% 55% at 50% 45%, rgba(255,190,120,.07), transparent 70%), linear-gradient(180deg, var(--bg), #0b0e14); }
@@ -22489,7 +22598,7 @@ function viewArcade() {
     <p class="arcsub">Party games on the TV. Everyone plays on their phone.</p>
     <div class="arcrow">
       ${cab("bounty", "Behemoth Bounty", "Track a fleeing behemoth through the jungle", bountyArt, g ? "#arcade-bounty" : PLAYER || READONLY ? "" : "#arcade-new", !!g)}
-      ${cab("soon", "Coming soon", "Another game", `<span class="asoon">?</span>`, "", false)}
+      ${cab("mashers", "Monster Mashers", "Lay your mashers. Crush your rival. Win the Stake.", mmCabArt(), typeof mmGame === "function" && mmGame() ? "#arcade-mm" : "#arcade-mmhome", typeof mmGame === "function" && !!mmGame())}
       ${cab("soon", "Coming soon", "Another game", `<span class="asoon">?</span>`, "", false)}
     </div>
     <div class="arcfloor" aria-hidden="true"><i class="arcgrid"></i><i class="arcglow"></i></div>
@@ -22778,6 +22887,417 @@ function arcRulesHtml() {
   </article></div>`;
 }
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=arcrulestog]"); if (b) b.parentNode.classList.toggle("open"); });
+
+// ===== Monster Mashers (the Arcade) =====
+// A two-player tile game from "A Merchant's Guide to Deadly Monsters". Each side lays carved monster tiles ("mashers")
+// into a 3x3 Pit; a laid masher flips ("mashes") any touching enemy tile whose facing edge has fewer fangs. When the
+// ninth square fills, whoever controls more tiles wins (the second player adds one: "the last bite").
+//
+// Data:
+//   settings/mashers   { list: [masher], starter: [id] }   the GM's mashers (players can read it). Until the GM saves,
+//                      the starter ten below are used.
+//   masher             { id, name, entry (bestiary id, for the portrait), kin, rar: "c"|"u"|"r"|"l", f: [top, right, bottom, left], trait }
+//   characters/<id>.mm { own: { mashId: count }, deck: [mashId x10] }   a character's collection and deck. Missing: the starter ten.
+//   arcade/mm          a match on the TV (the GM's laptop runs it). Phones send their moves as arcade/q-<device>.
+// Practice games against an NPC run on the device alone and are never saved.
+const MM_KIN = ["Beast", "Dragon", "Undead", "Fiend", "Aberration", "Construct", "Elemental", "Fey", "Giant", "Monstrosity"];
+// [name, most fangs in total, most per deck]
+const MM_RAR = { c: ["Common", 8, 99], u: ["Uncommon", 10, 4], r: ["Rare", 12, 2], l: ["Legendary", 14, 1] };
+const MM_RANK = { c: 0, u: 1, r: 2, l: 3 };
+const MM_SKILL = { novice: "Novice", experienced: "Experienced", veteran: "Veteran" };
+const MM_STARTER = [
+  { id: "worg", name: "Worg", entry: "cworg", kin: "Monstrosity", rar: "c", f: [2, 3, 1, 2] },
+  { id: "harpy", name: "Harpy", entry: "emwj44onxb3jah", kin: "Monstrosity", rar: "c", f: [3, 1, 2, 2] },
+  { id: "axebeak", name: "Axe Beak", entry: "caxe-beak", kin: "Beast", rar: "c", f: [1, 3, 2, 2] },
+  { id: "firehound", name: "Fire Hound", entry: "cfirehound", kin: "Elemental", rar: "c", f: [2, 2, 3, 1] },
+  { id: "tadpole", name: "Slaad Tadpole", entry: "cslaad-tadpole", kin: "Aberration", rar: "c", f: [1, 2, 2, 3] },
+  { id: "ogre", name: "Ogre", entry: "cogre", kin: "Giant", rar: "c", f: [3, 2, 1, 2] },
+  { id: "owlbear", name: "Owlbear", entry: "cowlbear", kin: "Monstrosity", rar: "u", f: [4, 2, 1, 3] },
+  { id: "griffon", name: "Griffon", entry: "cgriffon", kin: "Monstrosity", rar: "u", f: [3, 1, 2, 4] },
+  { id: "troll", name: "Troll", entry: "ctroll", kin: "Giant", rar: "u", f: [2, 4, 3, 1] },
+  { id: "manticore", name: "Manticore", entry: "cmanticore", kin: "Monstrosity", rar: "r", f: [3, 3, 2, 4] }
+];
+const MM = { local: null, mine: null, sel: null, gmFor: null, prac: null, edit: null, deckFor: "", deckSel: null, timer: 0 };
+const MM_ME_KEY = "codex.mmme";
+
+const mmDefs = () => { const s = S.mashers; return s && Array.isArray(s.list) && s.list.length ? s.list : MM_STARTER; };
+const mmStarter = () => { const s = S.mashers, ids = s && Array.isArray(s.starter) && s.starter.length ? s.starter : MM_STARTER.map(m => m.id); return ids.filter(id => mmDef(id)); };
+const mmDef = id => mmDefs().find(m => m.id === id) || null;
+const mmFangs = m => (m.f || []).reduce((a, n) => a + (Number(n) || 0), 0);
+const mmCrooked = m => mmFangs(m) > (MM_RAR[m.rar] || MM_RAR.c)[1] || (m.f || []).some(n => n < 0 || n > 5);
+// A character's collection and deck (the starter ten until the GM or the player changes it).
+function mmColl(cid) { const c = S.chars && S.chars.get(cid), mm = c && c.mm;
+  const own = mm && mm.own && typeof mm.own === "object" ? Object.assign({}, mm.own) : Object.fromEntries(mmStarter().map(id => [id, 1]));
+  Object.keys(own).forEach(id => { if (!mmDef(id) || !(own[id] > 0)) delete own[id]; });
+  const deck = (mm && Array.isArray(mm.deck) ? mm.deck : Object.keys(own).flatMap(id => Array(own[id]).fill(id)).slice(0, 10)).filter(id => mmDef(id));
+  return { own, deck }; }
+// Why a deck isn't legal yet (empty when it is).
+function mmDeckProblems(deck, own) {
+  const out = [], n = {}; deck.forEach(id => n[id] = (n[id] || 0) + 1);
+  if (deck.length !== 10) out.push(`A deck is exactly ten mashers (this one has ${deck.length}).`);
+  Object.entries(n).forEach(([id, k]) => { const m = mmDef(id); if (!m) return;
+    if (own && k > (own[id] || 0)) out.push(`Only ${own[id] || 0} ${m.name} in the collection.`);
+    if (m.rar !== "c" && k > 1) out.push(`Only one ${m.name}: two alike is for Commons.`);
+    if (m.rar === "c" && k > 2) out.push(`At most two ${m.name}.`); });
+  ["u", "r", "l"].forEach(r => { const k = deck.filter(id => (mmDef(id) || {}).rar === r).length; if (k > MM_RAR[r][2]) out.push(`At most ${MM_RAR[r][2]} ${MM_RAR[r][0]} in a deck (this has ${k}).`); });
+  deck.forEach(id => { const m = mmDef(id); if (m && mmCrooked(m)) out.push(`${m.name} is crooked (too many fangs for its rarity).`); });
+  return [...new Set(out)]; }
+// An NPC's ten, drawn from every masher: novices lean on Commons, veterans on the rarest tiles (all within the deck rules).
+function mmNpcDeck(skill) {
+  const w = { novice: { c: 6, u: 2, r: 1, l: .4 }, experienced: { c: 3, u: 4, r: 3, l: 1.5 }, veteran: { c: 1, u: 4, r: 6, l: 6 } }[skill] || { c: 3, u: 3, r: 2, l: 1 };
+  const pool = mmDefs().filter(m => !mmCrooked(m)).flatMap(m => m.rar === "c" ? [m, m] : [m]), deck = [];
+  while (deck.length < 10 && pool.length) {
+    const ok = pool.filter(m => { const k = deck.filter(x => x.rar === m.rar).length; return m.rar === "c" || k < MM_RAR[m.rar][2]; });
+    if (!ok.length) break;
+    let t = ok.reduce((a, m) => a + w[m.rar], 0) * Math.random(), pick = ok[0];
+    for (const m of ok) { t -= w[m.rar]; if (t <= 0) { pick = m; break; } }
+    deck.push(pick); pool.splice(pool.indexOf(pick), 1);
+  }
+  while (deck.length < 10) deck.push(mmDefs()[deck.length % mmDefs().length]); // (fewer than ten mashers made so far)
+  return deck.map(m => m.id); }
+const mmShuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// ----- the rules -----
+// Squares 0-8, left to right, top to bottom. Edges: 0 top, 1 right, 2 bottom, 3 left.
+const MM_NB = sq => [[sq - 3, 0, 2], [sq % 3 < 2 ? sq + 1 : -1, 1, 3], [sq + 3, 2, 0], [sq % 3 > 0 ? sq - 1 : -1, 3, 1]].filter(([n]) => n >= 0 && n < 9);
+// seats: [{ kind: "char"|"npc", cid, name, img, skill, deck: [ids], claw: [ids], stake }]
+function mmNew(o) {
+  const g = { gid: "m" + Date.now().toString(36), kind: "mm", board: Array(9).fill(null), turn: 0, first: null, phase: "roll", log: [], last: null, high: !!o.high, prac: !!o.prac,
+    seats: o.seats.map(s => { const pile = mmShuffle(s.deck); return Object.assign({}, s, { pile: pile.slice(5), claw: pile.slice(0, 5), n: 0 }); }), grudge: o.grudge || 0, grudgeChooser: o.grudgeChooser || 0 };
+  if (o.rolls) g.rolls = o.rolls;
+  mmRoll(g); return g; }
+function mmRoll(g) {
+  let a, b; do { a = 1 + Math.floor(Math.random() * 6); b = 1 + Math.floor(Math.random() * 6); } while (a === b);
+  if (g.grudge && g.rolls) [a, b] = g.rolls; g.rolls = [a, b]; g.chooser = g.grudge ? g.grudgeChooser : a > b ? 0 : 1; g.phase = "choose";
+  g.log.unshift(g.grudge ? `Grudge Match: ${g.seats[g.chooser].name} lost the opening roll last time, and chooses who lays first.` : `Opening roll: ${g.seats[0].name} ${a}, ${g.seats[1].name} ${b}. ${g.seats[g.chooser].name} chooses who lays first.`);
+  if (g.seats[g.chooser].kind === "npc") mmChoose(g, g.chooser === 0 ? 1 : 0); // old hands go second (the last bite)
+}
+function mmChoose(g, firstSeat) { g.first = firstSeat; g.turn = firstSeat; g.phase = "play"; g.log.unshift(`${g.seats[firstSeat].name} lays first. ${g.seats[1 - firstSeat].name} gets the last bite.`); }
+// Lay masher i of the claw on square sq. Returns the squares it mashed.
+function mmLay(g, seat, i, sq) {
+  const s = g.seats[seat], id = s.claw[i], m = mmDef(id); if (!m || g.board[sq] || g.phase !== "play" || g.turn !== seat) return null;
+  g.board[sq] = { id, o: seat }; s.claw.splice(i, 1); if (s.pile.length) s.claw.push(s.pile.shift());
+  const mashed = [];
+  MM_NB(sq).forEach(([n, e, opp]) => { const t = g.board[n]; if (!t || t.o === seat) return; const tm = mmDef(t.id); if (!tm) return;
+    if ((m.f[e] || 0) > (tm.f[opp] || 0)) { t.o = seat; mashed.push(n); } });
+  g.last = { sq, seat, mashed, at: Date.now() };
+  g.log.unshift(`${s.name} laid the ${m.name}${mashed.length ? ` and mashed ${mashed.map(n => "the " + (mmDef(g.board[n].id) || {}).name).join(", ")}` : ""}.`);
+  if (g.board.every(Boolean)) mmEnd(g); else g.turn = 1 - seat;
+  return mashed; }
+const mmCount = (g, seat) => g.board.filter(t => t && t.o === seat).length + (g.first != null && seat !== g.first ? 1 : 0);
+function mmEnd(g) {
+  const a = mmCount(g, 0), b = mmCount(g, 1); g.score = [a, b];
+  if (a === b) { g.phase = "draw"; g.result = null; g.log.unshift(`Stalemate, ${a} apiece.`); return; }
+  g.result = a > b ? 0 : 1; g.phase = g.high && !g.prac ? "take" : "end";
+  g.log.unshift(`${g.seats[g.result].name} wins ${Math.max(a, b)} to ${Math.min(a, b)}${g.prac ? "" : " and claims the Stake"}.`);
+  if (g.phase === "take" && g.seats[g.result].kind === "npc") { const L = g.seats[1 - g.result], best = mmBestTile(L.deck); mmTake(g, L.deck.indexOf(best)); }
+}
+const mmBestTile = ids => ids.slice().sort((x, y) => (MM_RANK[(mmDef(y) || {}).rar] - MM_RANK[(mmDef(x) || {}).rar]) || (mmFangs(mmDef(y) || {}) - mmFangs(mmDef(x) || {})))[0];
+// High Stakes: the winner takes one masher from the loser's deck. For characters it moves between their collections.
+function mmTake(g, i) {
+  const W = g.seats[g.result], L = g.seats[1 - g.result], id = L.deck[i], m = mmDef(id); if (!m || g.phase !== "take") return;
+  g.taken = id; g.phase = "end"; g.log.unshift(`High Stakes: ${W.name} takes ${L.name}'s ${m.name}.`);
+  const move = (cid, d) => { const c = S.chars && S.chars.get(cid); if (!c) return; const col = mmColl(cid); col.own[id] = Math.max(0, (col.own[id] || 0) + d);
+    if (!col.own[id]) delete col.own[id]; if (d < 0) { const k = col.deck.indexOf(id); if (k >= 0) col.deck.splice(k, 1); }
+    const mm = { own: col.own, deck: col.deck }; c.mm = mm; safeWrite(() => S.db.doc("characters/" + cid).set(Object.assign({}, c, { mm }))); };
+  if (W.kind === "char") move(W.cid, 1); if (L.kind === "char") move(L.cid, -1);
+}
+// ----- the NPC -----
+// Every legal play: which tile, where, how many it mashes, and how exposed it leaves things.
+function mmMoves(g, seat) {
+  const s = g.seats[seat], out = [];
+  s.claw.forEach((id, i) => { const m = mmDef(id); if (!m) return;
+    g.board.forEach((t, sq) => { if (t) return; let mash = 0, zero = 0, weak = 0;
+      MM_NB(sq).forEach(([n, e, opp]) => { const u = g.board[n];
+        if (!u) { if (!(m.f[e] > 0)) zero++; weak += Math.max(0, 4 - (m.f[e] || 0)); return; }
+        if (u.o !== seat) { const um = mmDef(u.id); if (um && (m.f[e] || 0) > (um.f[opp] || 0)) mash++; } });
+      out.push({ i, sq, mash, zero, weak, fangs: mmFangs(m), rank: MM_RANK[m.rar] || 0 }); }); });
+  return out; }
+// Novice: the play that mashes the most; ties go to the tile with the most fangs.
+// Experienced: the same, but never leaves a 0-fang edge facing an empty square if it can help it.
+// Veteran: also keeps its weak edges away from empty squares and saves its rarest tiles for when they mash.
+function mmNpcMove(g, seat) {
+  const sk = g.seats[seat].skill || "novice", mv = mmShuffle(mmMoves(g, seat)); if (!mv.length) return null;
+  const key = {
+    novice: m => [m.mash, m.fangs],
+    experienced: m => [m.mash, -m.zero, m.fangs],
+    veteran: m => [m.mash * 3 - m.zero * 2 - m.weak * .35 - (m.mash ? 0 : m.rank * .6), m.mash, -m.zero, m.fangs]
+  }[sk] || (m => [m.mash, m.fangs]);
+  return mv.sort((a, b) => { const x = key(a), y = key(b); for (let k = 0; k < x.length; k++) if (x[k] !== y[k]) return y[k] - x[k]; return 0; })[0]; }
+
+// ----- a match on the TV (GM's laptop), with phones as controllers -----
+const mmLive = () => !!window.__CODEX_SERVER;
+const mmGame = () => { const srv = S.arcade && S.arcade.get("mm"); if (READONLY) return srv && srv.gid ? srv : null; if (!mmLive()) return MM.local;
+  const m = MM.mine; if (!m) return srv && srv.gid ? srv : null; if (!srv || !srv.gid) return m.gid ? m : null; return (m.at || 0) >= (srv.at || 0) ? m : srv; };
+function mmSave(g) {
+  g.at = Date.now();
+  if (mmLive()) { MM.mine = JSON.parse(JSON.stringify(g)); if (!S.arcade) S.arcade = new Map(); S.arcade.set("mm", g); safeWrite(() => S.db.doc("arcade/mm").set(g)); }
+  else MM.local = g;
+  mmPaint(); mmNpcSoon(g);
+}
+function mmQuit() { MM.local = null; MM.mine = { at: Date.now() }; if (mmLive()) { if (S.arcade) S.arcade.set("mm", { at: Date.now() }); safeWrite(() => S.db.doc("arcade/mm").set({ at: Date.now() })); } }
+// The NPC moves itself after a short pause (on the device that runs the game).
+function mmNpcSoon(g) {
+  clearTimeout(MM.timer); if (!g || READONLY && !g.prac) return;
+  const s = g.seats[g.turn]; if (g.phase !== "play" || !s || s.kind !== "npc") return;
+  MM.timer = setTimeout(() => { const cur = g.prac ? MM.prac : mmGame(); if (!cur || cur.gid !== g.gid || cur.phase !== "play" || cur.turn !== g.turn) return;
+    const m = mmNpcMove(cur, cur.turn); if (m) mmLay(cur, cur.turn, m.i, m.sq); if (cur.prac) { MM.prac = cur; mmPaint(); mmNpcSoon(cur); } else mmSave(cur); }, 1100);
+}
+// Phones: arcade/q-<device> = { gid, cid, n, act: { k: "lay", i, sq } | { k: "first", seat } | { k: "take", i } }.
+function mmHostTick() {
+  const g = mmGame(); if (!g || READONLY || g.prac) return; let ch = false;
+  (S.arcade || new Map()).forEach((d, id) => { if (!id.startsWith("q-") || !d || d.gid !== g.gid || !d.act) return;
+    const seat = g.seats.findIndex(s => s.kind === "char" && s.cid === d.cid); if (seat < 0) return; const s = g.seats[seat];
+    if (!(d.n > (s.n || 0))) return; s.n = d.n; const a = d.act;
+    if (a.k === "lay" && g.phase === "play" && g.turn === seat) { if (mmLay(g, seat, a.i, a.sq)) ch = true; }
+    else if (a.k === "first" && g.phase === "choose" && g.chooser === seat && (a.seat === 0 || a.seat === 1)) { mmChoose(g, a.seat); ch = true; }
+    else if (a.k === "take" && g.phase === "take" && g.result === seat) { mmTake(g, a.i); ch = true; }
+    else ch = true; });
+  if (ch) mmSave(g); else mmNpcSoon(g);
+}
+const mmMe = g => { let id = ""; try { id = localStorage.getItem(MM_ME_KEY) || ""; } catch (e) {} return g.seats.findIndex(s => s.kind === "char" && s.cid === id); };
+function mmSend(g, act) { const seat = mmMe(g); if (seat < 0) return; const s = g.seats[seat]; MM.n = Math.max(MM.n || 0, s.n || 0) + 1;
+  const d = { gid: g.gid, cid: s.cid, n: MM.n, act, t: Date.now() }; if (!S.arcade) S.arcade = new Map(); S.arcade.set("q-" + VLIVE_ID, d); safeWrite(() => S.db.doc("arcade/q-" + VLIVE_ID).set(d)); }
+
+// ----- drawing -----
+const mmPortrait = m => { const e = m && m.entry && S.entries && S.entries.get(m.entry), src = e && (entryTokens(e)[0] || e.image);
+  return src && /^(https?:\/\/|\/_blob\/|images\/|blob:|data:image\/)/i.test(src) ? `<img src="${esc(src)}" alt="" loading="lazy">` : `<b>${esc((m && m.name || "?").charAt(0))}</b>`; };
+// One tile. own: "" | "a" (blue, seat 0) | "b" (red, seat 1).
+function mmTileHtml(m, own, extra) {
+  if (!m) return `<div class="mmt back${extra && extra.cls ? " " + extra.cls : ""}"></div>`;
+  const fang = (n, side) => `<span class="mmf ${side}">${"<i></i>".repeat(Math.max(0, Math.min(5, n || 0)))}<u>${n || 0}</u></span>`;
+  const x = extra || {};
+  return `<${x.tag || "div"} class="mmt r-${m.rar}${own ? " own-" + own : ""}${x.cls ? " " + x.cls : ""}"${x.attrs || ""}>
+    <span class="mmgem" title="${MM_RAR[m.rar] ? MM_RAR[m.rar][0] : ""}"></span>${fang(m.f[0], "t")}${fang(m.f[1], "r")}${fang(m.f[2], "b")}${fang(m.f[3], "l")}
+    <span class="mmface">${mmPortrait(m)}</span><span class="mmnm">${esc(m.name)}</span><span class="mmkin">${esc(m.kin || "")}</span>${x.badge || ""}</${x.tag || "div"}>`; }
+const mmSeatCls = i => i === 0 ? "a" : "b";
+function mmBoardHtml(g, o) {
+  o = o || {}; const fresh = g.last && Date.now() - g.last.at < 4000 ? g.last : null;
+  return `<div class="mmpit${o.small ? " small" : ""}">${g.board.map((t, sq) => {
+    if (!t) return `<div class="mmsq${o.tap ? " tap" : ""}${o.sel === sq ? " sel" : ""}" data-act="mmsq" data-v="${sq}"></div>`;
+    const m = mmDef(t.id), wasM = fresh && fresh.mashed.includes(sq), laid = fresh && fresh.sq === sq;
+    return mmTileHtml(m, mmSeatCls(t.o), { cls: (wasM ? "mashed" : "") + (laid ? " laid" : ""), badge: wasM ? `<span class="mmburst">Mashed!</span>` : "" }); }).join("")}</div>`; }
+function mmSeatHtml(g, i, o) {
+  const s = g.seats[i], n = g.board.filter(t => t && t.o === i).length, bite = g.first != null && i !== g.first;
+  const now = g.phase === "play" && g.turn === i, img = s.img ? `<img src="${esc(s.img)}" alt="">` : `<b>${esc(s.name.charAt(0))}</b>`;
+  return `<div class="mmseat s-${mmSeatCls(i)}${now ? " now" : ""}"><div class="mmav">${img}</div><div class="mmwho"><h3>${esc(s.name)}</h3>
+    <small>${s.kind === "npc" ? `${MM_SKILL[s.skill] || "NPC"} NPC` : "Player"}${g.first === i ? " · lays first" : bite ? " · the last bite" : ""}</small></div>
+    <div class="mmscore">${n}${bite ? `<small>+1</small>` : ""}</div>
+    ${o && o.claw ? `<div class="mmclaw">${o.claw}</div>` : `<div class="mmbacks">${s.claw.map(() => "<i></i>").join("")}</div>`}
+    ${!g.prac && s.stake ? `<div class="mmstake"><b>Stake</b>${esc(s.stake)}</div>` : ""}</div>`; }
+function mmPhaseText(g, meSeat) {
+  const S0 = g.seats[0], S1 = g.seats[1], who = i => i === meSeat ? "You" : esc(g.seats[i].name);
+  if (g.phase === "choose") return `${who(g.chooser)} won the roll (${g.rolls[0]} to ${g.rolls[1]}) and ${g.chooser === meSeat ? "choose" : "chooses"} who lays first`;
+  if (g.phase === "play") return `${g.turn === meSeat ? "Your" : esc(g.seats[g.turn].name) + "'s"} turn · ${g.board.filter(Boolean).length} of 9 laid`;
+  if (g.phase === "take") return `${who(g.result)} won! High Stakes: ${g.result === meSeat ? "pick" : "picking"} a masher from ${esc(g.seats[1 - g.result].name)}'s deck`;
+  if (g.phase === "end") return `${who(g.result)} ${g.result === meSeat ? "win" : "wins"} ${Math.max(...g.score)} to ${Math.min(...g.score)}${g.prac ? "" : " and claims the Stake"}${g.taken && mmDef(g.taken) ? `, and takes the ${esc(mmDef(g.taken).name)}` : ""}`;
+  if (g.phase === "draw") return `Stalemate, ${g.score[0]} apiece${g.prac ? "" : ". Each takes back their own Stake, or play a Grudge Match"}`;
+  return ""; }
+function mmLastText(g) { const l = g.last; if (!l) return ""; const m = mmDef(g.board[l.sq] && g.board[l.sq].id); if (!m) return "";
+  if (!l.mashed.length) return `${esc(g.seats[l.seat].name)} laid the ${esc(m.name)}. Nothing mashed.`;
+  return `${esc(g.seats[l.seat].name)} laid the ${esc(m.name)}: ${l.mashed.map(n => { const t = mmDef(g.board[n].id), e = MM_NB(l.sq).find(x => x[0] === n); return `${m.f[e[1]]} fangs beat the ${esc(t.name)}'s ${t.f[e[2]]}`; }).join(", ")}. <b>Mashed!</b>`; }
+
+// The TV (the GM's laptop).
+function mmTvHtml(g) {
+  const gmClaw = i => { const s = g.seats[i]; if (s.kind !== "char" || MM.gmFor !== i) return null;
+    return s.claw.map((id, k) => mmTileHtml(mmDef(id), mmSeatCls(i), { tag: "button", attrs: ` type="button" data-act="mmpick" data-v="${k}"`, cls: "mini" + (MM.sel === k ? " sel" : "") })).join(""); };
+  const acts = [];
+  if (g.phase === "choose" && g.seats[g.chooser].kind === "char") acts.push(`<span class="mmgmnote">${esc(g.seats[g.chooser].name)} chooses on their phone, or here:</span><button class="jbtn small" data-act="mmfirst" data-v="${g.chooser}">${esc(g.seats[g.chooser].name)} first</button><button class="jbtn small ghost" data-act="mmfirst" data-v="${1 - g.chooser}">${esc(g.seats[1 - g.chooser].name)} first</button>`);
+  if (g.phase === "play" && g.seats[g.turn].kind === "char") acts.push(`<button class="jbtn small ghost" data-act="mmgmfor" data-v="${g.turn}">${MM.gmFor === g.turn ? "Hide" : "Lay for"} ${esc(g.seats[g.turn].name)} here</button>`);
+  if (g.phase === "take" && g.seats[g.result].kind === "char") acts.push(`<span class="mmgmnote">${esc(g.seats[g.result].name)} picks on their phone, or here:</span>${g.seats[1 - g.result].deck.map((id, k) => mmTileHtml(mmDef(id), "", { tag: "button", attrs: ` type="button" data-act="mmtake" data-v="${k}"`, cls: "mini" })).join("")}`);
+  if (g.phase === "draw") acts.push(`<button class="jbtn" data-act="mmgrudge">Grudge Match</button>`);
+  if (g.phase === "end" || g.phase === "draw") acts.push(`<button class="jbtn ghost" data-act="mmagain">New match</button>`);
+  acts.push(`<button class="jbtn small ghost" data-act="mmquit">${g.phase === "end" || g.phase === "draw" ? "Back to the Arcade" : "End the match"}</button>`, `<button class="jbtn small ghost" data-act="arcfull">⛶ Full screen</button>`);
+  return `<section class="mmtv tavern" id="mmtv">
+    <header class="mmhead"><div class="mmsign"><b>Monster Mashers</b><small>${g.high ? "High Stakes · " : ""}${g.grudge ? "Grudge Match · " : ""}${esc(g.seats[0].name)} versus ${esc(g.seats[1].name)}</small></div><div class="mmturn">${mmPhaseText(g, -1)}</div></header>
+    <div class="mmmain">${mmSeatHtml(g, 0, { claw: gmClaw(0) })}<div class="mmcenter">${mmBoardHtml(g, { tap: MM.gmFor === g.turn && MM.sel != null })}<p class="mmlast">${mmLastText(g)}</p></div>${mmSeatHtml(g, 1, { claw: gmClaw(1) })}</div>
+    <div class="mmgm">${acts.join("")}</div></section>`; }
+// A phone (or the practice table): your claw, the Pit, and what to do.
+function mmPhoneHtml(g, meSeat) {
+  if (meSeat < 0) { const seats = g.seats.map((s, i) => s.kind === "char" ? `<button class="jbtn big" data-act="mmme" data-v="${esc(s.cid)}">${esc(s.name)}</button>` : "").join("");
+    return `<section class="mmphone tavern"><div class="mmptop"><b>Monster Mashers</b><small>${esc(g.seats[0].name)} versus ${esc(g.seats[1].name)}</small></div>
+      <div class="mmpphase">Which seat is yours?</div><div class="mmwho2">${seats || `<p class="jhint">Both seats are NPCs.</p>`}</div><p class="jhint" style="text-align:center">Watching? The TV shows the whole Pit.</p></section>`; }
+  const me = g.seats[meSeat], myTurn = g.phase === "play" && g.turn === meSeat, mine = mmSeatCls(meSeat);
+  const claw = me.claw.map((id, k) => mmTileHtml(mmDef(id), mine, { tag: "button", attrs: ` type="button" data-act="mmpick" data-v="${k}"${myTurn ? "" : " disabled"}`, cls: MM.sel === k ? "sel" : "" })).join("");
+  let act = "";
+  if (myTurn) act = MM.sel != null && MM.sq != null ? `<button class="jbtn big" data-act="mmlay">Lay the ${esc(mmDef(me.claw[MM.sel]).name)} here</button>` : `<p class="mmhint">${MM.sel == null ? "Tap a masher in your claw" : "Now tap an empty square"}</p>`;
+  if (g.phase === "choose" && g.chooser === meSeat) act = `<div class="mmrow2"><button class="jbtn big" data-act="mmfirst" data-v="${meSeat}">I'll lay first</button><button class="jbtn big ghost" data-act="mmfirst" data-v="${1 - meSeat}">You go first<small>(I get the last bite)</small></button></div>`;
+  if (g.phase === "take" && g.result === meSeat) act = `<p class="mmhint">Pick one masher to take from ${esc(g.seats[1 - meSeat].name)}'s deck</p><div class="mmclaw wrap">${g.seats[1 - meSeat].deck.map((id, k) => mmTileHtml(mmDef(id), "", { tag: "button", attrs: ` type="button" data-act="mmtake" data-v="${k}"` })).join("")}</div>`;
+  if (g.prac && (g.phase === "end" || g.phase === "draw")) act = `<div class="mmrow2"><button class="jbtn big" data-act="mmpracagain">Play again</button><button class="jbtn big ghost" data-act="mmpracquit">Leave the table</button></div>`;
+  const opp = g.seats[1 - meSeat];
+  return `<section class="mmphone tavern${g.prac ? " prac" : ""}">
+    <div class="mmptop"><b>${g.prac ? "Practice" : "Monster Mashers"}</b><small>You (${esc(me.name)}) versus ${esc(opp.name)}${opp.kind === "npc" ? ` · ${MM_SKILL[opp.skill]}` : ""}</small>
+      <span class="mmpsc"><i class="s-${mine}">${mmCount(g, meSeat)}</i> – <i class="s-${mmSeatCls(1 - meSeat)}">${mmCount(g, 1 - meSeat)}</i></span></div>
+    <div class="mmpphase${myTurn || (g.phase === "choose" && g.chooser === meSeat) || (g.phase === "take" && g.result === meSeat) ? " hot" : ""}">${mmPhaseText(g, meSeat)}</div>
+    ${mmBoardHtml(g, { small: true, tap: myTurn && MM.sel != null, sel: MM.sq })}
+    <p class="mmlast small">${mmLastText(g)}</p>
+    ${g.phase === "play" || g.phase === "choose" ? `<p class="mmlab">Your claw</p><div class="mmclaw">${claw || `<p class="jhint">Empty</p>`}</div>` : ""}
+    ${act}${g.prac ? "" : `<p class="mmlab" style="margin-top:14px"><a href="#arcade">← The Arcade</a></p>`}</section>`; }
+
+// ----- the pages -----
+function mmCabArt() { return `<span class="mmcab"><span class="mmminip">${["a", "b", "", "b", "a", "a", "", "b", ""].map(o => `<i class="${o ? "o" + o : "e"}"></i>`).join("")}</span></span>`; }
+// The hub: your deck, practice, and (GM) a match and the workshop.
+function viewMmHome() {
+  const g = mmGame(), chars = mmPlayable();
+  return `<section class="arcset tavernbg mmhome"><a class="arcback" href="#arcade">← The Arcade</a><h1 class="mmtitle">Monster Mashers</h1><p class="jsub">Lay your mashers. Crush your rival. Win the Stake.</p>
+    <div class="mmhub">
+      ${g ? `<a class="mmcard live" href="#arcade-mm"><b>A match is on</b><span>${esc(g.seats[0].name)} versus ${esc(g.seats[1].name)}. ${READONLY ? "Take your seat" : "Open the TV"}.</span></a>` : ""}
+      ${!READONLY ? `<a class="mmcard" href="#arcade-mmnew"><b>Set up a match</b><span>Player against player, or against an NPC, on the TV. Stakes and all.</span></a>` : ""}
+      <a class="mmcard" href="#arcade-mmprac"><b>Practise against an NPC</b><span>Just you and the table, on this screen. No Stake.</span></a>
+      <a class="mmcard" href="#arcade-mmdeck"><b>${READONLY ? "Your deck" : "Decks"}</b><span>Pick the ten mashers ${READONLY ? "you bring" : "each character brings"} to the Pit.</span></a>
+      ${!READONLY ? `<a class="mmcard" href="#arcade-mmedit"><b>The carver's bench</b><span>Make and edit mashers, and give them to characters.</span></a>` : ""}
+    </div>
+    <details class="mmrules"><summary>How to play</summary>${mmRulesHtml()}</details></section>`; }
+const mmPlayable = () => [...(S.chars || new Map())].filter(([, c]) => !c.hidden).sort((a, b) => String(a[1].name).localeCompare(b[1].name));
+function mmRulesHtml() { return `<ol><li>Each player draws five mashers into their <b>claw</b>. The opening roll decides who chooses to lay first.</li>
+  <li>On your turn, lay one masher on any empty square. Compare its edges with any touching enemy tile: where your fangs are <b>higher</b>, the enemy tile is <b>mashed</b> and becomes yours. Equal fangs do nothing. Then draw a masher.</li>
+  <li>Only the masher just laid can mash. Tiles in the Pit can change hands many times.</li>
+  <li>When the ninth square fills, count the tiles pointing toward you. The player who did not lay the last masher adds one: <b>the last bite</b>. More wins; five apiece is a stalemate.</li></ol>`; }
+// Versus (the GM, on the PC).
+function viewMmNew() {
+  if (READONLY) return viewMmHome();
+  const chars = mmPlayable(), opt = sel => chars.map(([id, c]) => `<option value="${esc(id)}"${id === sel ? " selected" : ""}>${esc(c.name)}</option>`).join("");
+  const seat = (k, def) => `<div class="mmvs"><label class="fl"><span>${k === 0 ? "Player one" : "Player two"}</span><select class="mm-kind" data-k="${k}"><option value="char"${def === "char" ? " selected" : ""}>A character</option><option value="npc"${def === "npc" ? " selected" : ""}>An NPC (the codex plays)</option></select></label>
+    <label class="fl mm-charw"${def === "npc" ? " hidden" : ""}><span>Character</span><select class="mm-cid">${opt(chars[k] ? chars[k][0] : "")}</select></label>
+    <label class="fl mm-npcw"${def === "npc" ? "" : " hidden"}><span>NPC name</span><input class="mm-npc" value="${k === 0 ? "Old Brannoc" : "Grizelda the merchant"}" maxlength="40"></label>
+    <label class="fl mm-npcw"${def === "npc" ? "" : " hidden"}><span>Skill</span><select class="mm-skill">${Object.entries(MM_SKILL).map(([v, t]) => `<option value="${v}"${v === "experienced" ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+    <label class="fl"><span>Their Stake</span><input class="mm-stake" placeholder="${k === 0 ? "Basilisk eye" : "Wyvern stinger + 20 gp"}" maxlength="80"></label></div>`;
+  return `<section class="arcset tavernbg"><a class="arcback" href="#arcade-mmhome">← Monster Mashers</a><h1 class="mmtitle">Set up a match</h1><p class="jsub">Every proper game is played for a monster part.</p>
+    <form id="mmnew" class="mmform">${seat(0, "char")}<div class="mmvsword">versus</div>${seat(1, "npc")}
+      <label class="mmcheck"><input type="checkbox" id="mm-high"> <span><b>High Stakes</b>: the winner also takes one masher of their choice from the loser's deck</span></label>
+      <p class="jhint">NPCs bring ten random mashers: novices mostly Commons, veterans the rarest tiles they can. They lay the masher that mashes the most (ties: the most fangs); experienced and veteran NPCs also avoid leaving a 0-fang edge facing an empty square.</p>
+      <button class="jbtn big" type="submit">Swear the Stake and roll</button><p class="mmoath">“Mashed fair, paid fair.”</p></form></section>`; }
+function mmNewSeats(f) { return [0, 1].map(k => { const w = f.querySelectorAll(".mmvs")[k], kind = w.querySelector(".mm-kind").value, stake = w.querySelector(".mm-stake").value.trim();
+  if (kind === "npc") { const skill = w.querySelector(".mm-skill").value; return { kind, name: w.querySelector(".mm-npc").value.trim() || "NPC", skill, deck: mmNpcDeck(skill), stake, img: "" }; }
+  const cid = w.querySelector(".mm-cid").value, c = S.chars.get(cid) || {}; return { kind, cid, name: c.name || "Player", img: c.token || c.image || "", deck: mmColl(cid).deck, stake }; }); }
+function mmKindPaint() { document.querySelectorAll("#mmnew .mmvs").forEach(w => { const npc = w.querySelector(".mm-kind").value === "npc"; w.querySelectorAll(".mm-npcw").forEach(x => x.hidden = !npc); w.querySelector(".mm-charw").hidden = npc; }); }
+// The match: the TV for the GM, a controller for a player.
+function viewMmGame() {
+  const g = mmGame();
+  if (!g) return `<section class="arcset tavernbg"><a class="arcback" href="#arcade-mmhome">← Monster Mashers</a><h1 class="mmtitle">Monster Mashers</h1><p class="jsub">No match is on.${READONLY ? " Waiting for the GM to set one up." : ""}</p>${READONLY ? "" : `<a class="jbtn" href="#arcade-mmnew">Set up a match</a>`}</section>`;
+  return READONLY ? mmPhoneHtml(g, mmMe(g)) : mmTvHtml(g); }
+// Practice: on this device, against an NPC.
+function viewMmPrac() {
+  const g = MM.prac; if (g) return mmPhoneHtml(g, 0);
+  const chars = mmPlayable(); let me = ""; try { me = localStorage.getItem(MM_ME_KEY) || ""; } catch (e) {}
+  return `<section class="arcset tavernbg"><a class="arcback" href="#arcade-mmhome">← Monster Mashers</a><h1 class="mmtitle">Practice</h1><p class="jsub">A friendly game at the back table. Nothing is staked.</p>
+    <form id="mmprac" class="mmform small"><label class="fl"><span>Play as</span><select id="mp-cid">${chars.map(([id, c]) => `<option value="${esc(id)}"${id === me ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
+      <label class="fl"><span>Against</span><select id="mp-skill">${Object.entries(MM_SKILL).map(([v, t]) => `<option value="${v}">${t} NPC</option>`).join("")}</select></label>
+      <button class="jbtn big" type="submit">Sit down and roll</button></form></section>`; }
+// Decks: pick ten from a character's collection.
+function viewMmDeck() {
+  const chars = mmPlayable(); let me = MM.deckFor; if (!me) { try { me = localStorage.getItem(MM_ME_KEY) || ""; } catch (e) {} }
+  if (!chars.some(([id]) => id === me)) me = chars[0] ? chars[0][0] : ""; MM.deckFor = me;
+  if (!me) return `<section class="arcset tavernbg"><a class="arcback" href="#arcade-mmhome">← Monster Mashers</a><h1 class="mmtitle">Decks</h1><p class="jsub">No characters yet.</p></section>`;
+  const col = mmColl(me), deck = MM.deckSel && MM.deckSel.cid === me ? MM.deckSel.deck : col.deck, probs = mmDeckProblems(deck, col.own);
+  const inDeck = id => deck.filter(x => x === id).length;
+  const coll = Object.keys(col.own).sort((a, b) => (MM_RANK[(mmDef(b) || {}).rar] - MM_RANK[(mmDef(a) || {}).rar]) || String(mmDef(a).name).localeCompare(mmDef(b).name))
+    .map(id => { const n = col.own[id], k = inDeck(id); return `<div class="mmcoll${k >= n ? " used" : ""}">${mmTileHtml(mmDef(id), "", { tag: "button", attrs: ` type="button" data-act="mmdadd" data-v="${esc(id)}"${k >= n ? " disabled" : ""}` })}<small>${n > 1 ? `×${n} · ` : ""}${k ? `${k} in deck` : "Tap to add"}</small></div>`; }).join("");
+  const slots = Array.from({ length: 10 }, (_, i) => deck[i] ? mmTileHtml(mmDef(deck[i]), "a", { tag: "button", attrs: ` type="button" data-act="mmdrm" data-v="${i}" title="Take out"`, cls: "mini" }) : `<div class="mmt slot mini"></div>`).join("");
+  const dirty = JSON.stringify(deck) !== JSON.stringify(col.deck);
+  return `<section class="arcset tavernbg mmdeckpg"><a class="arcback" href="#arcade-mmhome">← Monster Mashers</a><h1 class="mmtitle">Decks</h1>
+    <div class="mmdhead"><label class="fl"><span>${READONLY ? "Your character" : "Character"}</span><select id="md-cid">${chars.map(([id, c]) => `<option value="${esc(id)}"${id === me ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
+      <div class="mmdstat ${probs.length ? "bad" : "ok"}">${probs.length ? probs.map(p => `<span>${esc(p)}</span>`).join("") : `<span>A legal deck of ten.</span>`}</div>
+      <button class="jbtn" data-act="mmdsave"${dirty && !probs.length ? "" : " disabled"}>Save deck</button></div>
+    <p class="mmlab">The deck · tap a masher to take it out</p><div class="mmslots">${slots}</div>
+    <p class="mmlab">The collection · ${Object.values(col.own).reduce((a, n) => a + n, 0)} mashers</p><div class="mmcolls">${coll || `<p class="jhint">No mashers yet.</p>`}</div>
+    <p class="jhint">Rules: ten mashers; no two alike except Commons (up to two); at most 4 Uncommon, 2 Rare and 1 Legendary.</p></section>`; }
+// The carver's bench (GM): make and edit mashers, and give them out.
+function viewMmEdit() {
+  if (READONLY) return viewMmHome();
+  const list = mmDefs(), ed = MM.edit, starter = mmStarter();
+  const tiles = list.map(m => `<div class="mmcoll">${mmTileHtml(m, "", { tag: "button", attrs: ` type="button" data-act="mmedit" data-v="${esc(m.id)}"`, cls: (ed && ed.id === m.id ? "sel" : "") + (mmCrooked(m) ? " crooked" : "") })}<small>${starter.includes(m.id) ? "Starter · " : ""}${MM_RAR[m.rar][0]} · ${mmFangs(m)}/${MM_RAR[m.rar][1]}</small></div>`).join("");
+  return `<section class="arcset tavernbg mmbench"><a class="arcback" href="#arcade-mmhome">← Monster Mashers</a><h1 class="mmtitle">The carver's bench</h1><p class="jsub">Honest carvers never cut more fangs than the rarity allows.</p>
+    ${ed ? mmEditorHtml(ed) : ""}
+    <div class="mmcolls">${tiles}<button type="button" class="mmt newt" data-act="mmedit" data-v="">＋<small>Carve a masher</small></button></div></section>`; }
+function mmEditorHtml(m) {
+  const creatures = [...S.entries].filter(([, e]) => e.type === "creature").sort((a, b) => String(a[1].title).localeCompare(b[1].title));
+  const starter = mmStarter().includes(m.id), owners = mmPlayable();
+  const fin = (k, lab) => `<label class="fl mmfang"><span>${lab}</span><input type="number" min="0" max="5" id="me-f${k}" value="${Number(m.f[k]) || 0}"></label>`;
+  return `<form id="mmedit" class="mmform wide" data-id="${esc(m.id || "")}"><div class="mmedgrid"><div>
+    <div class="jrow"><label class="fl"><span>Name</span><input id="me-name" value="${esc(m.name || "")}" maxlength="30" placeholder="Basilisk"></label>
+      <label class="fl"><span>Portrait from the bestiary</span><select id="me-entry"><option value="">None</option>${creatures.map(([id, e]) => `<option value="${esc(id)}"${id === m.entry ? " selected" : ""}>${esc(e.title)}</option>`).join("")}</select></label></div>
+    <div class="jrow"><label class="fl"><span>Kin</span><select id="me-kin">${MM_KIN.map(k => `<option${k === m.kin ? " selected" : ""}>${k}</option>`).join("")}</select></label>
+      <label class="fl"><span>Rarity</span><select id="me-rar">${Object.entries(MM_RAR).map(([k, r]) => `<option value="${k}"${k === m.rar ? " selected" : ""}>${r[0]} (up to ${r[1]} fangs)</option>`).join("")}</select></label></div>
+    <div class="jrow">${fin(0, "Top fangs")}${fin(1, "Right")}${fin(2, "Bottom")}${fin(3, "Left")}</div>
+    <p class="mmfangsum" id="me-sum"></p>
+    <label class="fl"><span>Trait <small>(Uncommon and better; rules to come)</small></span><input id="me-trait" value="${esc(m.trait || "")}" maxlength="120"></label>
+    <label class="mmcheck"><input type="checkbox" id="me-starter"${starter ? " checked" : ""}> <span>Part of the starter set (every character without a collection gets these)</span></label>
+    ${m.id ? `<details class="mmgive"><summary>Give to characters</summary><div class="mmgivel">${owners.map(([cid, c]) => `<label><input type="number" min="0" max="9" class="me-own" data-cid="${esc(cid)}" value="${mmColl(cid).own[m.id] || 0}"> ${esc(c.name)}</label>`).join("")}</div></details>` : ""}
+    <div class="jacts"><button class="jbtn" type="submit">${m.id ? "Save masher" : "Carve it"}</button> <button class="jbtn ghost" type="button" data-act="mmedcancel">Cancel</button>${m.id ? ` <button class="jbtn ghost" type="button" data-act="mmeddel">Delete</button>` : ""}</div>
+    </div><div class="mmedprev" id="me-prev"></div></div></form>`; }
+function mmEdRead() { const v = id => (document.getElementById(id) || {}).value || "", ed = MM.edit || {};
+  return { id: ed.id || "", name: v("me-name").trim() || "Masher", entry: v("me-entry"), kin: v("me-kin") || "Monstrosity", rar: v("me-rar") || "c", f: [0, 1, 2, 3].map(k => Math.max(0, Math.min(5, Math.round(Number(v("me-f" + k)) || 0)))), trait: v("me-trait").trim() }; }
+function mmEdPaint() { const f = document.getElementById("mmedit"); if (!f) return; const m = mmEdRead(), r = MM_RAR[m.rar], sum = mmFangs(m), el = document.getElementById("me-sum");
+  if (el) { el.textContent = `${sum} of ${r[1]} fangs for a ${r[0]}${sum > r[1] ? ": crooked! Cut some fangs or raise the rarity." : "."}`; el.classList.toggle("bad", sum > r[1]); }
+  document.getElementById("me-prev").innerHTML = `<small>Preview</small>${mmTileHtml(m, "", { cls: "big" })}`; }
+function mmSaveDefs(list, starter) { const doc = { list, starter }; S.mashers = doc; return safeWrite(() => S.db.doc("settings/mashers").set(doc)); }
+
+function mmPaint() {
+  const r = route(), g = r.v === "mmprac" ? MM.prac : mmGame(), host = document.querySelector(".mmtv, .mmphone");
+  if (!host || (r.v !== "mmgame" && r.v !== "mmprac") || !g) { if (r.v === "mmgame" || r.v === "arcade") render(); return; }
+  host.outerHTML = r.v === "mmprac" ? mmPhoneHtml(g, 0) : READONLY ? mmPhoneHtml(g, mmMe(g)) : mmTvHtml(g);
+}
+function mmSnap() { if (!READONLY) mmHostTick(); const r = route(); if (r.v === "mmgame") mmPaint(); else if (r.v === "arcade") render(); }
+function mmBanner() { const g = mmGame(), r = route(); if (!g || !READONLY || r.v === "mmgame") return ""; return `<a class="banner arcban mmban" href="#arcade-mm">🃏 Monster Mashers is on: ${esc(g.seats[0].name)} versus ${esc(g.seats[1].name)}. Tap to take your seat</a>`; }
+
+// ----- clicks and forms -----
+document.addEventListener("click", ev => {
+  const el = ev.target.closest && ev.target.closest("[data-act^=mm]"); if (!el) return;
+  const a = el.dataset.act, v = el.dataset.v, r = route(), prac = r.v === "mmprac", g = prac ? MM.prac : mmGame();
+  const me = prac ? 0 : READONLY ? (g ? mmMe(g) : -1) : MM.gmFor;
+  const act = o => { if (prac || !READONLY) { // this device runs the game
+      if (o.k === "lay") mmLay(g, me, o.i, o.sq); else if (o.k === "first") mmChoose(g, o.seat); else if (o.k === "take") mmTake(g, o.i);
+      if (prac) { MM.prac = g; mmPaint(); mmNpcSoon(g); } else mmSave(g); }
+    else mmSend(g, o); };
+  if (a === "mmme") { try { localStorage.setItem(MM_ME_KEY, v); } catch (e) {} mmPaint(); return; }
+  if (a === "mmpick" && g) { MM.sel = MM.sel === Number(v) ? null : Number(v); mmPaint(); return; }
+  if (a === "mmsq" && g) { const sq = Number(v); if (g.board[sq]) return;
+    if (!READONLY && !prac && MM.gmFor != null && MM.sel != null) { act({ k: "lay", i: MM.sel, sq }); MM.sel = null; MM.gmFor = null; return; }
+    MM.sq = MM.sq === sq ? null : sq; mmPaint(); return; }
+  if (a === "mmlay" && g && MM.sel != null && MM.sq != null) { act({ k: "lay", i: MM.sel, sq: MM.sq }); MM.sel = null; MM.sq = null; if (READONLY && !prac) mmPaint(); return; }
+  if (a === "mmfirst" && g) { act({ k: "first", seat: Number(v) }); return; }
+  if (a === "mmtake" && g) { act({ k: "take", i: Number(v) }); return; }
+  if (a === "mmgmfor") { MM.gmFor = MM.gmFor === Number(v) ? null : Number(v); MM.sel = null; mmPaint(); return; }
+  if (a === "mmgrudge" && g) { // same seats and Stake; whoever lost the opening roll chooses who lays first
+    mmSave(mmNew({ seats: g.seats.map(s => ({ kind: s.kind, cid: s.cid, name: s.name, img: s.img, skill: s.skill, stake: s.stake, deck: s.deck })), high: g.high, grudge: (g.grudge || 0) + 1, grudgeChooser: g.rolls[0] > g.rolls[1] ? 1 : 0, rolls: g.rolls })); return; }
+  if (a === "mmagain") { location.hash = "#arcade-mmnew"; return; }
+  if (a === "mmquit") { if (g && g.phase !== "end" && g.phase !== "draw" && !confirm("End this match? Nobody wins the Stake.")) return; mmQuit(); location.hash = "#arcade"; return; }
+  if (a === "mmpracagain" && g) { const ng = mmNew({ seats: g.seats.map(s => Object.assign({}, s, { deck: s.kind === "npc" ? mmNpcDeck(s.skill) : s.deck })), prac: true }); MM.prac = ng; mmPaint(); mmNpcSoon(ng); return; }
+  if (a === "mmpracquit") { MM.prac = null; render(); return; }
+  // decks
+  if (a === "mmdadd" || a === "mmdrm") { const col = mmColl(MM.deckFor), cur = MM.deckSel && MM.deckSel.cid === MM.deckFor ? MM.deckSel.deck.slice() : col.deck.slice();
+    if (a === "mmdadd") { if (cur.length >= 10) { toast("The deck is full: take one out first."); return; } cur.push(v); } else cur.splice(Number(v), 1);
+    MM.deckSel = { cid: MM.deckFor, deck: cur }; render(); return; }
+  if (a === "mmdsave") { const cid = MM.deckFor, c = S.chars.get(cid), col = mmColl(cid), deck = MM.deckSel ? MM.deckSel.deck : col.deck; if (!c || mmDeckProblems(deck, col.own).length) return;
+    const mm = { own: col.own, deck }; c.mm = mm; safeWrite(() => S.db.doc("characters/" + cid).set(Object.assign({}, c, { mm }))); MM.deckSel = null; toast("Deck saved"); render(); return; }
+  // the bench
+  if (a === "mmedit") { MM.edit = v ? JSON.parse(JSON.stringify(mmDef(v))) : { id: "", name: "", entry: "", kin: "Monstrosity", rar: "c", f: [2, 2, 2, 2], trait: "" }; render(); setTimeout(() => { mmEdPaint(); const f = document.getElementById("mmedit"); if (f) f.scrollIntoView({ block: "start", behavior: "smooth" }); }, 0); return; }
+  if (a === "mmedcancel") { MM.edit = null; render(); return; }
+  if (a === "mmeddel" && MM.edit && MM.edit.id) { const m = mmDef(MM.edit.id); if (!m || !confirm(`Delete the ${m.name}? Characters who own it lose it.`)) return;
+    mmSaveDefs(mmDefs().filter(x => x.id !== m.id), mmStarter().filter(id => id !== m.id)); MM.edit = null; render(); return; }
+});
+document.addEventListener("submit", ev => {
+  const f = ev.target; if (!f || !/^(mmnew|mmprac|mmedit)$/.test(f.id)) return; ev.preventDefault();
+  if (f.id === "mmnew") { const seats = mmNewSeats(f); if (seats[0].kind === "char" && seats[1].kind === "char" && seats[0].cid === seats[1].cid) { toast("Pick two different characters."); return; }
+    const bad = seats.find(s => s.kind === "char" && mmDeckProblems(s.deck).length); if (bad) { toast(`${bad.name}'s deck isn't legal yet: fix it under Decks.`); return; }
+    MM.gmFor = null; MM.sel = null; mmSave(mmNew({ seats, high: f.querySelector("#mm-high").checked })); location.hash = "#arcade-mm"; return; }
+  if (f.id === "mmprac") { const cid = f.querySelector("#mp-cid").value, c = S.chars.get(cid); if (!c) return; try { localStorage.setItem(MM_ME_KEY, cid); } catch (e) {}
+    const deck = mmColl(cid).deck; if (mmDeckProblems(deck).length) { toast("That deck isn't legal yet: fix it under Decks."); return; }
+    const skill = f.querySelector("#mp-skill").value, names = { novice: "A nervous apprentice", experienced: "A travelling merchant", veteran: "An old card shark" };
+    MM.prac = mmNew({ seats: [{ kind: "char", cid, name: c.name, img: c.token || c.image || "", deck }, { kind: "npc", name: names[skill], skill, deck: mmNpcDeck(skill), img: "" }], prac: true }); MM.sel = null; MM.sq = null;
+    render(); mmNpcSoon(MM.prac); return; }
+  if (f.id === "mmedit") { const m = mmEdRead(); if (mmCrooked(m)) { toast("That masher is crooked: too many fangs for its rarity."); return; }
+    const list = mmDefs().map(x => Object.assign({}, x)); if (!m.id) { m.id = "m" + Date.now().toString(36); list.push(m); } else { const i = list.findIndex(x => x.id === m.id); if (i >= 0) list[i] = m; else list.push(m); }
+    let starter = mmStarter().filter(id => id !== m.id); if (f.querySelector("#me-starter").checked) starter.push(m.id);
+    // characters keep their collections when the starter set changes: write theirs down first
+    f.querySelectorAll(".me-own").forEach(inp => { const cid = inp.dataset.cid, c = S.chars.get(cid), n = Math.max(0, Math.round(Number(inp.value) || 0)), col = mmColl(cid); if (!c || (col.own[m.id] || 0) === n && c.mm) return;
+      if (n) col.own[m.id] = n; else delete col.own[m.id]; const deck = col.deck.filter(id => id !== m.id || n > 0); const mm = { own: col.own, deck }; c.mm = mm; safeWrite(() => S.db.doc("characters/" + cid).set(Object.assign({}, c, { mm }))); });
+    mmSaveDefs(list, starter); MM.edit = null; toast("Masher saved"); render(); }
+});
+document.addEventListener("input", ev => { if (ev.target.closest && ev.target.closest("#mmedit")) mmEdPaint(); });
+document.addEventListener("change", ev => { if (ev.target.closest && ev.target.closest("#mmedit")) mmEdPaint(); if (ev.target.classList && ev.target.classList.contains("mm-kind")) mmKindPaint();
+  if (ev.target.id === "md-cid") { MM.deckFor = ev.target.value; MM.deckSel = null; try { if (READONLY) localStorage.setItem(MM_ME_KEY, ev.target.value); } catch (e) {} render(); } });
 
 // ---------- DnD Codex ----------
 const TYPES = [
@@ -23259,7 +23779,7 @@ function connectDb(db) {
   vttSub("vttdraw", "vttDraw", () => { if (route().v === "vttc" && typeof vDrawingsRefresh === "function") vDrawingsRefresh(); });
   if (window.__CODEX_SERVER) vttSub("vttlive", "vttLive", () => { if (route().v === "vttc" && typeof vLiveSnap === "function") vLiveSnap(); });
   // The arcade: the game (everyone) and what each phone sent (the GM's laptop runs the game from those).
-  if (window.__CODEX_SERVER) vttSub("arcade", "arcade", () => { if (typeof arcSnap === "function") arcSnap(); if (READONLY && route().v !== "arcadegame" && typeof arcBanner === "function") { const had = !!document.querySelector(".arcban"), want = !!arcBanner(); if (had !== want) render(); } });
+  if (window.__CODEX_SERVER) vttSub("arcade", "arcade", () => { if (typeof arcSnap === "function") arcSnap(); if (typeof mmSnap === "function") mmSnap(); if (READONLY && route().v !== "arcadegame" && route().v !== "mmgame" && typeof arcBanner === "function") { const had = document.querySelectorAll(".arcban").length, want = !!arcBanner() + !!(typeof mmBanner === "function" && mmBanner()); if (had !== want) render(); } });
   db.collection("characters").onSnapshot(snap => {
     const next = new Map(snap.docs.filter(d => d.exists).map(d => [d.id, d.data()]));
     // Keep the local copy of any sheet that has a save still waiting, so typing never jumps back.
@@ -23277,6 +23797,7 @@ function connectDb(db) {
   db.doc("settings/vttlights").onSnapshot(snap => { S.vttLightDoc = snap.exists ? snap.data() : null; if (typeof vRefresh === "function" && document.getElementById("vstage")) vRefresh(); }, () => {});
   db.doc("settings/spellfx").onSnapshot(snap => { S.spellFx = snap.exists ? snap.data() : null; }, () => {});
   if (!READONLY) db.doc("settings/arcdeck").onSnapshot(snap => { S.arcDeck = snap.exists ? snap.data() : null; if (route().v === "arcadecards" && !document.querySelector("#acedit")) render(); }, () => {});
+  db.doc("settings/mashers").onSnapshot(snap => { S.mashers = snap.exists ? snap.data() : null; if (/^mm/.test(route().v) && !document.querySelector("#mmedit, #mmnew")) render(); }, () => {});
   db.doc("settings/vttconds").onSnapshot(snap => { S.vttCondDoc = snap.exists ? snap.data() : null; if (typeof vRefresh === "function" && document.getElementById("vstage")) vRefresh(); }, () => {});
   db.doc("settings/dictionary").onSnapshot(snap => { S.dict = snap.exists ? (snap.data().words || []) : []; }, () => {});
   db.doc("settings/imports").onSnapshot(snap => {
@@ -23328,6 +23849,7 @@ function route() {
   if (h.startsWith("vtt-")) return { v: "vttc", id: h.slice(4) };
   if (h === "arcade") return { v: "arcade" };
   if (h === "arcade-new") return { v: "arcadenew" };
+  const mmr = { "arcade-mm": "mmgame", "arcade-mmhome": "mmhome", "arcade-mmnew": "mmnew", "arcade-mmprac": "mmprac", "arcade-mmdeck": "mmdeck", "arcade-mmedit": "mmedit" }[h]; if (mmr) return { v: mmr };
   if (h === "arcade-cards") return { v: "arcadecards" };
   if (h.startsWith("arcade-")) return { v: "arcadegame", g: h.slice(7) };
   if (h.startsWith("camp-")) return { v: "camp", id: h.slice(5) };
@@ -23353,7 +23875,7 @@ function render() {
   { const nav = document.querySelector(".nav"), on = nav && nav.querySelector("a.on"); if (on && nav.scrollWidth > nav.clientWidth) { const l = on.offsetLeft - nav.offsetLeft, r = l + on.offsetWidth; if (l < nav.scrollLeft || r > nav.scrollLeft + nav.clientWidth - 28) nav.scrollLeft = Math.max(0, l - 24); } }
   { const q = document.getElementById("q"); if (q && document.activeElement !== q && !q.value) document.body.classList.remove("showsearch"); }
   document.body.classList.toggle("vttmode", r.v === "vttc");
-  document.body.classList.toggle("arcmode", r.v === "arcade" || r.v === "arcadenew" || r.v === "arcadegame" || r.v === "arcadecards");
+  document.body.classList.toggle("arcmode", r.v === "arcade" || r.v === "arcadenew" || r.v === "arcadegame" || r.v === "arcadecards" || /^mm/.test(r.v));
   if (r.v === "vttc" && r.id) { try { localStorage.setItem("codexLastCamp", r.id); } catch (e) {} }
   document.body.classList.toggle("at-home", r.v === "home");
   beLeave(r);
@@ -23380,6 +23902,12 @@ function render() {
   else if (r.v === "arcadenew") html = viewArcadeNew();
   else if (r.v === "arcadegame") html = viewArcadeGame();
   else if (r.v === "arcadecards") html = viewArcadeCards();
+  else if (r.v === "mmhome") html = viewMmHome();
+  else if (r.v === "mmnew") html = viewMmNew();
+  else if (r.v === "mmgame") html = viewMmGame();
+  else if (r.v === "mmprac") html = viewMmPrac();
+  else if (r.v === "mmdeck") html = viewMmDeck();
+  else if (r.v === "mmedit") html = viewMmEdit();
   else if (r.v === "books") html = viewBooks();
   else if (r.v === "book") html = viewBook(r.id);
   else if (r.v === "bookedit") html = viewBookEdit(r.id);
@@ -23399,7 +23927,7 @@ function render() {
   const focusId = document.activeElement && document.activeElement.id;
   const selStart = document.activeElement && document.activeElement.selectionStart;
   benchBefore(); wsBefore();
-  main.innerHTML = banner + (typeof arcBanner === "function" ? arcBanner() : "") + dupBanner(r.v) + html;
+  main.innerHTML = banner + (typeof arcBanner === "function" ? arcBanner() : "") + (typeof mmBanner === "function" ? mmBanner() : "") + dupBanner(r.v) + html;
   if (focusId && focusId !== "q") { const el = document.getElementById(focusId); if (el && el.matches("input[type=search],input[type=text]")) { el.focus(); try { el.setSelectionRange(selStart, selStart); } catch (e) {} } }
   benchAfter(); caseAfter(); wsAfter(); if (r.v === "book") rdMount(r.id);
   if (r.v === "backup" && document.getElementById("updbox")) updRefresh();

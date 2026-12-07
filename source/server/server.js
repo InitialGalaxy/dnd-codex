@@ -36,14 +36,14 @@ function roleOf(req) {
   const t = cookie(req, "codex_session"), sess = t && conf.sessions[t];
   return sess ? sess.role : "";
 }
-const PLAYER_SETTINGS = new Set(["harvest", "dictionary", "vttconds", "vttlights", "spellfx"]);
+const PLAYER_SETTINGS = new Set(["harvest", "dictionary", "vttconds", "vttlights", "spellfx", "mashers"]);
 function playerSees(p, doc) {
   const [col, id] = p.split("/");
   if (col === "entries" || col === "books") return !!doc && !doc.hidden;
   if (col === "characters") return !!doc && !doc.hidden;
   if (col === "tags" || col === "map" || col === "maptowns") return true;
   if (col === "settings") return PLAYER_SETTINGS.has(id);
-  if (col === "arcade") return id === "game"; // the arcade: everyone sees the game; only the GM sees what each phone sent
+  if (col === "arcade") return id === "game" || id === "mm"; // the arcade: everyone sees the game; only the GM sees what each phone sent
   if (col === "vttcamps") return !!doc;
   // Maps: only the one the party is on, and any the GM has opened to players.
   if (col === "vttpages") return !!doc && vttVisible(id, doc);
@@ -231,7 +231,7 @@ function playerDoorWrite(p, doc) {
   return changed || jn ? Object.assign({}, old, changed ? { walls } : {}, jn ? { journey: jn } : {}) : null;
 }
 // The arcade: each phone sends its own moves (arcade/p-<device>), small; the game itself is the GM's laptop's.
-const playerArcade = (p, doc) => /^arcade\/p-[A-Za-z0-9_-]{1,40}$/.test(p) && (!doc || JSON.stringify(doc).length < 3000);
+const playerArcade = (p, doc) => /^arcade\/[pq]-[A-Za-z0-9_-]{1,40}$/.test(p) && (!doc || JSON.stringify(doc).length < 3000);
 const playerMayWrite = (p, doc) => /^characters\/[A-Za-z0-9_.-]+$/.test(p) || (/^vttfog\/[A-Za-z0-9_.-]+$/.test(p) && !!doc && typeof doc.bits === "string" && doc.bits.length < 400000) || playerTokenMove(p, doc) || playerSummonToken(p, doc) || playerLive(p, doc) || playerDraw(p, doc) || playerArcade(p, doc);
 // Wrong passwords: 5 in 15 minutes locks that address out for 15 minutes; 30 from the internet in total
 // in 15 minutes turns internet sign-ins off for 15 minutes (in case someone keeps changing address).
