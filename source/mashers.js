@@ -325,11 +325,11 @@ function mmEditorHtml(m) {
   const starter = mmStarter().includes(m.id), owners = mmPlayable();
   const fin = (k, lab) => `<label class="fl mmfang"><span>${lab}</span><input type="number" min="0" max="5" id="me-f${k}" value="${Number(m.f[k]) || 0}"></label>`;
   return `<form id="mmedit" class="mmform wide" data-id="${esc(m.id || "")}"><div class="mmedgrid"><div>
-    <div class="jrow"><label class="fl"><span>Name</span><input id="me-name" value="${esc(m.name || "")}" maxlength="30" placeholder="Basilisk"></label>
-      <label class="fl"><span>Portrait from the bestiary</span><select id="me-entry"><option value="">None</option>${creatures.map(([id, e]) => `<option value="${esc(id)}"${id === m.entry ? " selected" : ""}>${esc(e.title)}</option>`).join("")}</select></label></div>
+    <div class="jrow"><label class="fl"><span>From the bestiary</span><select id="me-entry"><option value=""${m.entry ? "" : " selected"}>✎ Custom name</option>${creatures.map(([id, e]) => `<option value="${esc(id)}"${id === m.entry ? " selected" : ""}>${esc(e.title)}</option>`).join("")}</select></label>
+      <label class="fl"><span>Name on the tile</span><input id="me-name" value="${esc(m.name || "")}" maxlength="30" placeholder="Basilisk"></label></div>
     <div class="jrow"><label class="fl"><span>Kin</span><select id="me-kin">${MM_KIN.map(k => `<option${k === m.kin ? " selected" : ""}>${k}</option>`).join("")}</select></label>
       <label class="fl"><span>Rarity</span><select id="me-rar">${Object.entries(MM_RAR).map(([k, r]) => `<option value="${k}"${k === m.rar ? " selected" : ""}>${r[0]} (up to ${r[1]} fangs)</option>`).join("")}</select></label></div>
-    <div class="jrow">${fin(0, "Top fangs")}${fin(1, "Right")}${fin(2, "Bottom")}${fin(3, "Left")}</div>
+    <div class="jrow mmfangrow">${fin(0, "Top fangs")}${fin(1, "Right")}${fin(2, "Bottom")}${fin(3, "Left")}<button type="button" class="jbtn small" data-act="mmauto" title="Spread this rarity's fangs across the edges (again for a new roll)">🎲 Auto-carve fangs</button></div>
     <p class="mmfangsum" id="me-sum"></p>
     <label class="fl"><span>Trait <small>(Uncommon and better; rules to come)</small></span><input id="me-trait" value="${esc(m.trait || "")}" maxlength="120"></label>
     <label class="mmcheck"><input type="checkbox" id="me-starter"${starter ? " checked" : ""}> <span>Part of the starter set (every character without a collection gets these)</span></label>
@@ -454,3 +454,26 @@ function mmLeafletHtml() {
     <footer class="rfoot"><span>Dryrones Game Co.</span><span>Rules of Play · No. 2</span></footer>
   </article></div>`;
 }
+
+// Auto-carve: spread the rarity's whole fang budget over the four edges (each 0-5). The creature shapes the spread when
+// it has a stat block: a hard hitter (high STR) carves one fierce edge, a quick one (high DEX) evens out, otherwise random.
+function mmAutoFangs(rar, entryId) {
+  const total = Math.min(20, (MM_RAR[rar] || MM_RAR.c)[1]), e = entryId && S.entries.get(entryId), sb = e && e.statblock, n = x => Number(x) || 10;
+  const brute = sb ? (n(sb.str) - n(sb.dex)) / 6 : 0; // >0 spiky, <0 even
+  for (let tries = 0; tries < 200; tries++) {
+    const w = [0, 1, 2, 3].map(() => Math.pow(Math.random() + .15, 1 + Math.max(-.7, Math.min(1.5, brute)) * 1.2));
+    const sum = w.reduce((a, b) => a + b, 0); let f = w.map(x => Math.floor(x / sum * total)), left = total - f.reduce((a, b) => a + b, 0);
+    while (left > 0) { const i = Math.floor(Math.random() * 4); if (f[i] < 5) { f[i]++; left--; } }
+    if (f.every(x => x <= 5) && (total < 6 || f.filter(x => x === 0).length <= 1)) return f;
+  }
+  const b = Math.floor(total / 4); return [0, 1, 2, 3].map(i => Math.min(5, b + (i < total % 4 ? 1 : 0)));
+}
+// Kin from a bestiary entry's subtitle ("Large monstrosity, unaligned") or tags.
+function mmKinOf(e) { const t = ((e.statblock && e.statblock.subtitle) || "") + " " + (e.tags || []).map(x => typeof tagName === "function" ? tagName(x) : x).join(" ");
+  return MM_KIN.find(k => new RegExp("\\b" + k, "i").test(t)) || ""; }
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=mmauto]"); if (!b) return;
+  const f = mmAutoFangs(document.getElementById("me-rar").value, document.getElementById("me-entry").value);
+  f.forEach((x, k) => document.getElementById("me-f" + k).value = x); mmEdPaint(); });
+document.addEventListener("change", ev => { if (ev.target.id !== "me-entry") return; const e = S.entries.get(ev.target.value), nm = document.getElementById("me-name");
+  if (!e) { nm.value = ""; nm.focus(); mmEdPaint(); return; }
+  nm.value = e.title.slice(0, 30); const k = mmKinOf(e); if (k) document.getElementById("me-kin").value = k; mmEdPaint(); });
