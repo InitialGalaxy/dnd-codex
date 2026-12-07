@@ -82,7 +82,9 @@ const arcOrder = g => g.players.map((p, i) => [p, i]).sort((a, b) => (Number(b[0
 const arcCardName = c => c.k === "cu" ? (c.name || "Card") : (ARC_CARDS[c.k][2] && ARC_FOOD[c.f] ? ARC_FOOD[c.f][0] + " " : "") + ARC_CARDS[c.k][0];
 const arcCardText = c => c.k === "cu" ? (c.text || arcEffText(c.eff, c.f, c.amt)) : ARC_CARDS[c.k][1].replace("{f}", ARC_FOOD[c.f] ? ARC_FOOD[c.f][0].toLowerCase() : "food");
 const arcKind = c => c.k === "cu" ? c.eff : c.k;
-const arcFoodIcon = c => ARC_FOOD[c.f] ? `<i class="jfi f-${c.f}" aria-hidden="true">${ARC_FOOD[c.f][1]}</i>` : "";
+// The round icon on a card: its food, or for cards with no food type an icon of their own.
+const ARC_KIND_ICON = { alarm: "⏰", transmog: "💨", trail: "👣", none: "📜" };
+const arcFoodIcon = c => ARC_FOOD[c.f] ? `<i class="jfi f-${c.f}" aria-hidden="true">${ARC_FOOD[c.f][1]}</i>` : ARC_KIND_ICON[arcKind(c)] ? `<i class="jfi k-${arcKind(c)}" aria-hidden="true">${ARC_KIND_ICON[arcKind(c)]}</i>` : "";
 
 // ----- running it (the GM's device) -----
 function arcStart(o) {
