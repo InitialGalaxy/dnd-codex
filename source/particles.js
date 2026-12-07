@@ -207,7 +207,7 @@ function fxTinted(name, r, g, b) {
   c.drawImage(src, 0, 0); c.globalCompositeOperation = "source-in"; c.fillStyle = `rgb(${q(r) * 8.226 | 0},${q(g) * 8.226 | 0},${q(b) * 8.226 | 0})`; c.fillRect(0, 0, FX_SPN, FX_SPN); FX_TINT.set(key, cv); return cv;
 }
 // Draw an effect. view: { ox, oy (map position at the canvas's top-left), ppu (pixels per square), lift (how much height shows, default 0.8) }.
-function fxDraw(ctx, fx, view) { if (fx.hidden) return; if (fx.def.ground) fxGroundDraw(ctx, fx, view);
+function fxDraw(ctx, fx, view) { if (fx.hidden) return; if (fx.def.ground && !view.noGround) fxGroundDraw(ctx, fx, view);
   const ppu = view.ppu, ox = view.ox || 0, oy = view.oy || 0, lift = view.lift == null ? 0.8 : view.lift, W = ctx.canvas.width, H = ctx.canvas.height, col = [0, 0, 0, 0];
   fx.ems.forEach(E => { if (E.off || !E.n) return; const d = E.d, Rn = d.render || {}, sp = Rn.sp || "glow", CL = d.col && d.col.on ? d.col.g : null, SZ = d.sizeL && d.sizeL.on ? d.sizeL : null;
     const stretch = Rn.stretch || 0, minPx = Rn.min == null ? 1 : Rn.min, rotates = Rn.rot !== false && (sp === "flake" || sp === "square" || sp === "star" || sp === "smoke" || sp === "wisp" || sp === "droplet" || sp === "streak");
@@ -241,7 +241,7 @@ function fxFrame(now) {
     if (!v.paused) v.fx.forEach(fx => { fx.acc += dt * v.speed; let n = 0; while (fx.acc >= FX_DT && n++ < 30) { fx.acc -= FX_DT; fxStep(fx); } if (n >= 30) fx.acc = 0; });
     v.fx = v.fx.filter(fx => !fx.done || (v.onDone && v.onDone(fx), false));
     const ctx = cv.getContext("2d"); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
-    if (v.pre) v.pre(v); const ppu = v.ppu * dpr, view = { ppu, ox: v.cx - w / 2 / ppu, oy: v.cy - h / 2 / ppu, lift: v.lift };
+    if (v.pre) v.pre(v); const ppu = v.ppu * dpr, view = { ppu, ox: v.cx - w / 2 / ppu, oy: v.cy - h / 2 / ppu, lift: v.lift, noGround: v.noGround };
     if (v.bg) v.bg(ctx, view, v); v.fx.forEach(fx => fxDraw(ctx, fx, view)); if (v.onFrame) v.onFrame(ctx, view, v);
     if (v.fx.length || v.always) busy = true; });
   if (busy) FX_RAF = requestAnimationFrame(fxFrame);

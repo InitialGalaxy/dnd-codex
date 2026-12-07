@@ -409,12 +409,23 @@ function vPfxSync(cur) {
   vPfxCondWant(cur, want, now); [...VPFX.condDone].forEach(k => { if (!want.has(k)) VPFX.condDone.delete(k); });
   VPFX.inst.forEach((fx, key) => { if (!want.has(key)) fx.stopped = true; });
   if (!VPFX.view || VPFX.view.canvas !== cv) { if (VPFX.view) FXV.delete(VPFX.view);
-    VPFX.view = fxView(cv, { lift: 0.8, pre: vPfxPre, onDone: fx => { VPFX.inst.delete(fx.key); if (fx.cond && !fx.stopped) VPFX.condDone.add(fx.key); } }); }
+    VPFX.view = fxView(cv, { lift: 0.8, noGround: true, pre: vPfxPre, onDone: fx => { VPFX.inst.delete(fx.key); if (fx.cond && !fx.stopped) VPFX.condDone.add(fx.key); } }); }
+  // The patches of ground are drawn on their own canvas inside the map, under the tokens (the particles stay over them).
+  const gcv = document.getElementById("vpfxg");
+  if (gcv && (!VPFX.gview || VPFX.gview.canvas !== gcv)) { if (VPFX.gview) FXV.delete(VPFX.gview);
+    VPFX.gview = fxView(gcv, { paused: true, pre: vPfxGroundPre, bg: (ctx, view) => { if (VPFX.view) VPFX.view.fx.forEach(fx => { if (!fx.hidden && fx.def.ground) fxGroundDraw(ctx, fx, view); }); } }); }
   VPFX.view.fx = [...VPFX.inst.values()]; if (VPFX.view.fx.length || VPFX.aim) fxKick();
   if (vCanEdit() && now - VPFX.sweep > 3000) { VPFX.sweep = now; vPfxSweep(cur); }
   vPfxCastBar();
   if (VPFX.pendingCast) { const c = VPFX.pendingCast; VPFX.pendingCast = null; setTimeout(() => vPfxCastStart(c), 300); }
 }
+// The ground canvas sits in the map (so tokens stack over it) but always covers just the visible part of the board, at
+// screen resolution: placed and sized each frame through CSS variables on the map, and scaled back against the zoom.
+function vPfxGroundPre(v) {
+  const st = document.getElementById("vstage"), vw = document.getElementById("vview"); if (!st || !vw) return; const sr = st.getBoundingClientRect(), vr = vw.getBoundingClientRect(), z = VTT.zoom || 1, ppu = z * VCELL;
+  st.style.setProperty("--gx", (vr.left - sr.left) / z + "px"); st.style.setProperty("--gy", (vr.top - sr.top) / z + "px"); st.style.setProperty("--gw", vw.clientWidth + "px"); st.style.setProperty("--gh", vw.clientHeight + "px"); st.style.setProperty("--gs", String(1 / z));
+  v.ppu = ppu; v.cx = (vr.left + vr.width / 2 - sr.left) / ppu; v.cy = (vr.top + vr.height / 2 - sr.top) / ppu;
+  v.always = !!(VPFX.view && VPFX.view.fx.some(fx => fx.def.ground)); }
 // Each frame: the camera follows the map's pan and zoom; effects on tokens follow them (even mid-drag), and hide with them.
 function vPfxPre(v) {
   const st = document.getElementById("vstage"); if (!st) return; const sr = st.getBoundingClientRect(), cr = v.canvas.getBoundingClientRect(), ppu = (VTT.zoom || 1) * VCELL;

@@ -2372,6 +2372,7 @@ body.vttmode footer, body.vttmode .site-foot { display: none; }
 .vfxclouds.still, .vfxmist.still { animation: none; }
 @keyframes vfxdrift { from { transform: translate(0, 0); } to { transform: translate(18%, 6%); } }
 .vfxp { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; display: none; }
+.vstage > .vpfxg { left: var(--gx, 0); top: var(--gy, 0); width: var(--gw, 10px); height: var(--gh, 10px); transform: scale(var(--gs, 1)); transform-origin: 0 0; pointer-events: none; }
 .vstage { z-index: 0; } .vpfx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; transform: translateZ(0); }
 .vfxsel { max-width: 100%; } .vfxamt { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; } .vfxamt input { width: 100%; }
 .vlglow { mix-blend-mode: screen; }
@@ -10928,7 +10929,7 @@ function vDraw() {
   const prevPos = new Map(); stage.querySelectorAll(".vtok").forEach(e => { if (!e.classList.contains("dragging")) { const cs = getComputedStyle(e); prevPos.set(e.dataset.tid, [parseFloat(cs.left), parseFloat(cs.top), parseFloat(e.style.left), parseFloat(e.style.top), e.dataset.slideT]); } });
   const oldCv = vCvTake(stage);
   stage.innerHTML = `<div class="vbg" style="background:${esc(p.bg || "#1b1f27")}"></div>
-    <div class="vlayer vmap">${objs.filter(o => o.layer === "map" && !o.level).map(img).join("")}</div>${grid}${vShipsHtml(cur.id, p, toks, gm)}
+    <div class="vlayer vmap">${objs.filter(o => o.layer === "map" && !o.level).map(img).join("")}</div>${grid}<canvas id="vpfxg" class="vpfxg" aria-hidden="true"></canvas>${vShipsHtml(cur.id, p, toks, gm)}
     <div class="vlayer vgm">${gm ? objs.filter(o => o.layer === "gm" && !o.level).map(img).join("") + visToks.filter(([, t]) => t.layer === "gm").map(tok).join("") : ""}</div>
     <div class="vlayer vtokl">${objs.filter(o => o.layer === "token" && !o.level).map(img).join("")}${visToks.filter(([, t]) => t.layer !== "gm" && !vHeight(t) && !vTokFloor(t)).map(tok).join("")}</div>
     <canvas class="vfog" id="vfog" aria-hidden="true"></canvas>
@@ -18329,7 +18330,7 @@ function fxTinted(name, r, g, b) {
   c.drawImage(src, 0, 0); c.globalCompositeOperation = "source-in"; c.fillStyle = `rgb(${q(r) * 8.226 | 0},${q(g) * 8.226 | 0},${q(b) * 8.226 | 0})`; c.fillRect(0, 0, FX_SPN, FX_SPN); FX_TINT.set(key, cv); return cv;
 }
 // Draw an effect. view: { ox, oy (map position at the canvas's top-left), ppu (pixels per square), lift (how much height shows, default 0.8) }.
-function fxDraw(ctx, fx, view) { if (fx.hidden) return; if (fx.def.ground) fxGroundDraw(ctx, fx, view);
+function fxDraw(ctx, fx, view) { if (fx.hidden) return; if (fx.def.ground && !view.noGround) fxGroundDraw(ctx, fx, view);
   const ppu = view.ppu, ox = view.ox || 0, oy = view.oy || 0, lift = view.lift == null ? 0.8 : view.lift, W = ctx.canvas.width, H = ctx.canvas.height, col = [0, 0, 0, 0];
   fx.ems.forEach(E => { if (E.off || !E.n) return; const d = E.d, Rn = d.render || {}, sp = Rn.sp || "glow", CL = d.col && d.col.on ? d.col.g : null, SZ = d.sizeL && d.sizeL.on ? d.sizeL : null;
     const stretch = Rn.stretch || 0, minPx = Rn.min == null ? 1 : Rn.min, rotates = Rn.rot !== false && (sp === "flake" || sp === "square" || sp === "star" || sp === "smoke" || sp === "wisp" || sp === "droplet" || sp === "streak");
@@ -18363,7 +18364,7 @@ function fxFrame(now) {
     if (!v.paused) v.fx.forEach(fx => { fx.acc += dt * v.speed; let n = 0; while (fx.acc >= FX_DT && n++ < 30) { fx.acc -= FX_DT; fxStep(fx); } if (n >= 30) fx.acc = 0; });
     v.fx = v.fx.filter(fx => !fx.done || (v.onDone && v.onDone(fx), false));
     const ctx = cv.getContext("2d"); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
-    if (v.pre) v.pre(v); const ppu = v.ppu * dpr, view = { ppu, ox: v.cx - w / 2 / ppu, oy: v.cy - h / 2 / ppu, lift: v.lift };
+    if (v.pre) v.pre(v); const ppu = v.ppu * dpr, view = { ppu, ox: v.cx - w / 2 / ppu, oy: v.cy - h / 2 / ppu, lift: v.lift, noGround: v.noGround };
     if (v.bg) v.bg(ctx, view, v); v.fx.forEach(fx => fxDraw(ctx, fx, view)); if (v.onFrame) v.onFrame(ctx, view, v);
     if (v.fx.length || v.always) busy = true; });
   if (busy) FX_RAF = requestAnimationFrame(fxFrame);
@@ -18962,12 +18963,23 @@ function vPfxSync(cur) {
   vPfxCondWant(cur, want, now); [...VPFX.condDone].forEach(k => { if (!want.has(k)) VPFX.condDone.delete(k); });
   VPFX.inst.forEach((fx, key) => { if (!want.has(key)) fx.stopped = true; });
   if (!VPFX.view || VPFX.view.canvas !== cv) { if (VPFX.view) FXV.delete(VPFX.view);
-    VPFX.view = fxView(cv, { lift: 0.8, pre: vPfxPre, onDone: fx => { VPFX.inst.delete(fx.key); if (fx.cond && !fx.stopped) VPFX.condDone.add(fx.key); } }); }
+    VPFX.view = fxView(cv, { lift: 0.8, noGround: true, pre: vPfxPre, onDone: fx => { VPFX.inst.delete(fx.key); if (fx.cond && !fx.stopped) VPFX.condDone.add(fx.key); } }); }
+  // The patches of ground are drawn on their own canvas inside the map, under the tokens (the particles stay over them).
+  const gcv = document.getElementById("vpfxg");
+  if (gcv && (!VPFX.gview || VPFX.gview.canvas !== gcv)) { if (VPFX.gview) FXV.delete(VPFX.gview);
+    VPFX.gview = fxView(gcv, { paused: true, pre: vPfxGroundPre, bg: (ctx, view) => { if (VPFX.view) VPFX.view.fx.forEach(fx => { if (!fx.hidden && fx.def.ground) fxGroundDraw(ctx, fx, view); }); } }); }
   VPFX.view.fx = [...VPFX.inst.values()]; if (VPFX.view.fx.length || VPFX.aim) fxKick();
   if (vCanEdit() && now - VPFX.sweep > 3000) { VPFX.sweep = now; vPfxSweep(cur); }
   vPfxCastBar();
   if (VPFX.pendingCast) { const c = VPFX.pendingCast; VPFX.pendingCast = null; setTimeout(() => vPfxCastStart(c), 300); }
 }
+// The ground canvas sits in the map (so tokens stack over it) but always covers just the visible part of the board, at
+// screen resolution: placed and sized each frame through CSS variables on the map, and scaled back against the zoom.
+function vPfxGroundPre(v) {
+  const st = document.getElementById("vstage"), vw = document.getElementById("vview"); if (!st || !vw) return; const sr = st.getBoundingClientRect(), vr = vw.getBoundingClientRect(), z = VTT.zoom || 1, ppu = z * VCELL;
+  st.style.setProperty("--gx", (vr.left - sr.left) / z + "px"); st.style.setProperty("--gy", (vr.top - sr.top) / z + "px"); st.style.setProperty("--gw", vw.clientWidth + "px"); st.style.setProperty("--gh", vw.clientHeight + "px"); st.style.setProperty("--gs", String(1 / z));
+  v.ppu = ppu; v.cx = (vr.left + vr.width / 2 - sr.left) / ppu; v.cy = (vr.top + vr.height / 2 - sr.top) / ppu;
+  v.always = !!(VPFX.view && VPFX.view.fx.some(fx => fx.def.ground)); }
 // Each frame: the camera follows the map's pan and zoom; effects on tokens follow them (even mid-drag), and hide with them.
 function vPfxPre(v) {
   const st = document.getElementById("vstage"); if (!st) return; const sr = st.getBoundingClientRect(), cr = v.canvas.getBoundingClientRect(), ppu = (VTT.zoom || 1) * VCELL;
