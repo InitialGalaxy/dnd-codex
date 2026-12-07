@@ -21506,6 +21506,9 @@ const tvUp = ev => { if (TVP.ent) { const e = TVP.ent; TVP.ent = null; if (!e.mo
 document.addEventListener("pointerup", tvUp); document.addEventListener("pointercancel", tvUp);
 new MutationObserver(() => { const st = document.getElementById("tv-stage"); if (st && !st.firstChild) { TNV.view = null; tvRender(); } }).observe(document.documentElement, { childList: true, subtree: true });
 
+// The PC layout (desk scenes, two-page books) on any screen 820px or wider, and also on a mouse-driven screen down
+// to 600px (a half-screen window or the side panel on a PC). Touch screens under 820px get the phone layout.
+const benchWide = () => matchMedia("(min-width: 820px)").matches || (!matchMedia("(pointer: coarse)").matches && matchMedia("(min-width: 600px)").matches);
 // ===== The bestiary as a workbench =====
 // A wooden table with a leather book for each creature category (a tag ticked "Creature category" in its editor;
 // a creature with no category goes in "Uncatalogued"). Hover a book and it lifts and glows; click it and it comes up,
@@ -21612,7 +21615,7 @@ function benchTomeHtml(D, t) {
   list.sort(D.sort);
   const sel = list.some(([id]) => id === B.sel) ? B.sel : (list[0] || [])[0];
   B.sel = sel;
-  const e = sel && S.entries.get(sel), wide = matchMedia("(min-width: 820px)").matches, page = B.page === "r" ? "r" : "l";
+  const e = sel && S.entries.get(sel), wide = benchWide(), page = B.page === "r" ? "r" : "l";
   const scraps = list.map(([id, c], i) => { const sb = c.statblock;
     return `<button type="button" class="scrap s${i % 4}${id === sel ? " on" : ""}${isBossCreature(c) ? " boss" : isUniqueCreature(c) ? " uniq" : ""}" data-act="benchsel" data-id="${esc(id)}">
       <span class="scn">${esc(c.title)}${c.hidden && !READONLY ? ` <small class="dmonly">DM only</small>` : ""}</span>
@@ -21703,8 +21706,8 @@ function benchAfter() {
     const a = B.anim, r = tome.getBoundingClientRect(), cover = tome.querySelector(".tcover");
     // Come up from where the book lay on the table (as the closed right-hand half), then swing the cover open.
     const half = tome.querySelector(".tr") ? tome.querySelector(".tspread").getBoundingClientRect() : r;
-    const tx = half.left + half.width * (matchMedia("(min-width: 820px)").matches ? 0.75 : 0.5), ty = half.top + half.height / 2;
-    const sx = a.w / (matchMedia("(min-width: 820px)").matches ? half.width / 2 : half.width), sy = a.h / half.height;
+    const tx = half.left + half.width * (benchWide() ? 0.75 : 0.5), ty = half.top + half.height / 2;
+    const sx = a.w / (benchWide() ? half.width / 2 : half.width), sy = a.h / half.height;
     tome.animate([{ transform: `translate(${a.x + a.w / 2 - tx}px, ${a.y + a.h / 2 - ty}px) scale(${sx}, ${sy})`, opacity: .9 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,.7,.2,1)" });
     if (cover) { cover.style.display = "flex"; const an = cover.animate([{ transform: "perspective(2200px) rotateY(0deg)" }, { transform: "perspective(2200px) rotateY(-178deg)" }], { duration: 650, delay: 380, easing: "cubic-bezier(.45,.05,.3,1)", fill: "both" }); an.onfinish = () => { cover.style.display = "none"; }; }
     tome.querySelectorAll(".tpage").forEach(p => p.animate([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: 900, easing: "ease-out" }));
@@ -21826,7 +21829,7 @@ function viewItems() {
   const D = wsData(), I = S.items;
   if (I.open === "materials" || I.open === "vehicles") return wsListHtml(D);
   if (I.open) { const c = I.open === "found" ? { key: "found", title: "Found", color: "#9a7a3a", all: D.found } : D.cats.find(x => x.key === I.open); if (c) return wsCatalogueHtml(D, c); I.open = null; }
-  const narrow = !matchMedia("(min-width: 820px)").matches;
+  const narrow = !benchWide();
   return `<section class="bench ws${narrow ? " narrow" : ""}${D.filtering ? " filtering" : ""}">
     ${wsTools(D)}
     <div class="benchtop wstop"><div class="wsfit" id="wsfit"><div class="wsscene" id="wsscene">
@@ -21873,7 +21876,7 @@ function wsPageHtml(side, title, list, c) {
     <div class="wslist" id="wsl${side}">${shown.map(([id, e]) => wsCardHtml(id, e)).join("") || `<p class="tpnone">${list.length ? "Nothing here matches." : title === "Magical" ? "No magical " + noun + " yet." : "No mundane " + noun + " yet."}</p>`}</div></div>`;
 }
 function wsCatalogueHtml(D, c) {
-  const I = S.items, wide = matchMedia("(min-width: 820px)").matches, page = I.side === "r" ? "r" : "l";
+  const I = S.items, wide = benchWide(), page = I.side === "r" ? "r" : "l";
   const list = (c.key === "found" ? D.found : c.all.filter(D.pass)).slice().sort((a, b) => byName(a[1].title, b[1].title));
   const mund = list.filter(([, e]) => !isMagical(e)), mag = list.filter(([, e]) => isMagical(e));
   return `<section class="bench open wscat-open${wide ? "" : " narrow"}">
@@ -21927,7 +21930,7 @@ function wsAfter() {
   if (WS_KEEP.key === (I.open || "") && !I.anim) ["wsll", "wslr"].forEach(id => { const el = document.getElementById(id); if (el && WS_KEEP[id]) el.scrollTop = WS_KEEP[id]; });
   const tome = document.getElementById("tome"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (tome && I.anim && !still && tome.animate) {
-    const a = I.anim, wide = matchMedia("(min-width: 820px)").matches, cover = tome.querySelector(".tcover"), half = tome.querySelector(".tspread").getBoundingClientRect();
+    const a = I.anim, wide = benchWide(), cover = tome.querySelector(".tcover"), half = tome.querySelector(".tspread").getBoundingClientRect();
     const tx = half.left + half.width * (wide ? .75 : .5), ty = half.top + half.height / 2, sx = a.w / (wide ? half.width / 2 : half.width), sy = a.h / half.height;
     tome.animate([{ transform: `translate(${a.x + a.w / 2 - tx}px, ${a.y + a.h / 2 - ty}px) scale(${sx}, ${sy})`, opacity: .9 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,.7,.2,1)" });
     if (cover) { cover.style.display = "flex"; const an = cover.animate([{ transform: "perspective(2200px) rotateY(0deg)" }, { transform: "perspective(2200px) rotateY(-178deg)" }], { duration: 650, delay: 380, easing: "cubic-bezier(.45,.05,.3,1)", fill: "both" }); an.onfinish = () => { cover.style.display = ""; }; }

@@ -1,3 +1,6 @@
+// The PC layout (desk scenes, two-page books) on any screen 820px or wider, and also on a mouse-driven screen down
+// to 600px (a half-screen window or the side panel on a PC). Touch screens under 820px get the phone layout.
+const benchWide = () => matchMedia("(min-width: 820px)").matches || (!matchMedia("(pointer: coarse)").matches && matchMedia("(min-width: 600px)").matches);
 // ===== The bestiary as a workbench =====
 // A wooden table with a leather book for each creature category (a tag ticked "Creature category" in its editor;
 // a creature with no category goes in "Uncatalogued"). Hover a book and it lifts and glows; click it and it comes up,
@@ -104,7 +107,7 @@ function benchTomeHtml(D, t) {
   list.sort(D.sort);
   const sel = list.some(([id]) => id === B.sel) ? B.sel : (list[0] || [])[0];
   B.sel = sel;
-  const e = sel && S.entries.get(sel), wide = matchMedia("(min-width: 820px)").matches, page = B.page === "r" ? "r" : "l";
+  const e = sel && S.entries.get(sel), wide = benchWide(), page = B.page === "r" ? "r" : "l";
   const scraps = list.map(([id, c], i) => { const sb = c.statblock;
     return `<button type="button" class="scrap s${i % 4}${id === sel ? " on" : ""}${isBossCreature(c) ? " boss" : isUniqueCreature(c) ? " uniq" : ""}" data-act="benchsel" data-id="${esc(id)}">
       <span class="scn">${esc(c.title)}${c.hidden && !READONLY ? ` <small class="dmonly">DM only</small>` : ""}</span>
@@ -195,8 +198,8 @@ function benchAfter() {
     const a = B.anim, r = tome.getBoundingClientRect(), cover = tome.querySelector(".tcover");
     // Come up from where the book lay on the table (as the closed right-hand half), then swing the cover open.
     const half = tome.querySelector(".tr") ? tome.querySelector(".tspread").getBoundingClientRect() : r;
-    const tx = half.left + half.width * (matchMedia("(min-width: 820px)").matches ? 0.75 : 0.5), ty = half.top + half.height / 2;
-    const sx = a.w / (matchMedia("(min-width: 820px)").matches ? half.width / 2 : half.width), sy = a.h / half.height;
+    const tx = half.left + half.width * (benchWide() ? 0.75 : 0.5), ty = half.top + half.height / 2;
+    const sx = a.w / (benchWide() ? half.width / 2 : half.width), sy = a.h / half.height;
     tome.animate([{ transform: `translate(${a.x + a.w / 2 - tx}px, ${a.y + a.h / 2 - ty}px) scale(${sx}, ${sy})`, opacity: .9 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,.7,.2,1)" });
     if (cover) { cover.style.display = "flex"; const an = cover.animate([{ transform: "perspective(2200px) rotateY(0deg)" }, { transform: "perspective(2200px) rotateY(-178deg)" }], { duration: 650, delay: 380, easing: "cubic-bezier(.45,.05,.3,1)", fill: "both" }); an.onfinish = () => { cover.style.display = "none"; }; }
     tome.querySelectorAll(".tpage").forEach(p => p.animate([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: 900, easing: "ease-out" }));

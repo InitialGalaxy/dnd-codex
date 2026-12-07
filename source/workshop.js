@@ -93,7 +93,7 @@ function viewItems() {
   const D = wsData(), I = S.items;
   if (I.open === "materials" || I.open === "vehicles") return wsListHtml(D);
   if (I.open) { const c = I.open === "found" ? { key: "found", title: "Found", color: "#9a7a3a", all: D.found } : D.cats.find(x => x.key === I.open); if (c) return wsCatalogueHtml(D, c); I.open = null; }
-  const narrow = !matchMedia("(min-width: 820px)").matches;
+  const narrow = !benchWide();
   return `<section class="bench ws${narrow ? " narrow" : ""}${D.filtering ? " filtering" : ""}">
     ${wsTools(D)}
     <div class="benchtop wstop"><div class="wsfit" id="wsfit"><div class="wsscene" id="wsscene">
@@ -140,7 +140,7 @@ function wsPageHtml(side, title, list, c) {
     <div class="wslist" id="wsl${side}">${shown.map(([id, e]) => wsCardHtml(id, e)).join("") || `<p class="tpnone">${list.length ? "Nothing here matches." : title === "Magical" ? "No magical " + noun + " yet." : "No mundane " + noun + " yet."}</p>`}</div></div>`;
 }
 function wsCatalogueHtml(D, c) {
-  const I = S.items, wide = matchMedia("(min-width: 820px)").matches, page = I.side === "r" ? "r" : "l";
+  const I = S.items, wide = benchWide(), page = I.side === "r" ? "r" : "l";
   const list = (c.key === "found" ? D.found : c.all.filter(D.pass)).slice().sort((a, b) => byName(a[1].title, b[1].title));
   const mund = list.filter(([, e]) => !isMagical(e)), mag = list.filter(([, e]) => isMagical(e));
   return `<section class="bench open wscat-open${wide ? "" : " narrow"}">
@@ -194,7 +194,7 @@ function wsAfter() {
   if (WS_KEEP.key === (I.open || "") && !I.anim) ["wsll", "wslr"].forEach(id => { const el = document.getElementById(id); if (el && WS_KEEP[id]) el.scrollTop = WS_KEEP[id]; });
   const tome = document.getElementById("tome"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (tome && I.anim && !still && tome.animate) {
-    const a = I.anim, wide = matchMedia("(min-width: 820px)").matches, cover = tome.querySelector(".tcover"), half = tome.querySelector(".tspread").getBoundingClientRect();
+    const a = I.anim, wide = benchWide(), cover = tome.querySelector(".tcover"), half = tome.querySelector(".tspread").getBoundingClientRect();
     const tx = half.left + half.width * (wide ? .75 : .5), ty = half.top + half.height / 2, sx = a.w / (wide ? half.width / 2 : half.width), sy = a.h / half.height;
     tome.animate([{ transform: `translate(${a.x + a.w / 2 - tx}px, ${a.y + a.h / 2 - ty}px) scale(${sx}, ${sy})`, opacity: .9 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,.7,.2,1)" });
     if (cover) { cover.style.display = "flex"; const an = cover.animate([{ transform: "perspective(2200px) rotateY(0deg)" }, { transform: "perspective(2200px) rotateY(-178deg)" }], { duration: 650, delay: 380, easing: "cubic-bezier(.45,.05,.3,1)", fill: "both" }); an.onfinish = () => { cover.style.display = ""; }; }
