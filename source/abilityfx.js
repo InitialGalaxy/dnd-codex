@@ -41,15 +41,17 @@ function abEdAbilities() { if (typeof syncSections === "function" && document.ge
   const out = []; ((typeof DRAFT !== "undefined" && DRAFT.it) || []).forEach(sec => (sec.items || []).forEach(x => { const name = String(x.name || "").replace(/\s*\([^)]*\)/g, "").replace(/[.:]\s*$/, "").trim(); if (name && !out.some(o => o.name === name)) out.push({ name, text: x.desc || "" }); }));
   return out; }
 function abEdRowsHtml() { const abs = abEdAbilities();
-  if (!abs.length) return `<p class="muted small">Add an ability below (under Abilities) and it'll show here to give it effects.</p>`;
-  return abs.map(a => { const s = ABE.data[a.name] || {}, ar = s.aoe || abGuessArea(a.text) || { shape: "none", size: 0 }, has = s.i || s.l || s.f;
-    return `<div class="abfxrow" data-ab="${esc(a.name)}"><h3>${esc(a.name)}</h3>
+  if (!abs.length) return `<p class="muted small">Add an ability below (under Abilities) and you can choose it here to give it effects.</p>`;
+  const on = abs.filter(a => ABE.data[a.name]), off = abs.filter(a => !ABE.data[a.name]);
+  const pick = off.length ? `<label class="abfxadd"><span class="sr">Give an ability effects</span><select data-abadd="1"><option value="">＋ Give an ability effects…</option>${off.map(a => `<option value="${esc(a.name)}">${esc(a.name)}</option>`).join("")}</select></label>` : "";
+  return on.map(a => { const s = ABE.data[a.name] || {}, ar = s.aoe || abGuessArea(a.text) || { shape: "none", size: 0 }, has = s.i || s.l || s.f;
+    return `<div class="abfxrow" data-ab="${esc(a.name)}"><div class="abfxhead"><h3>${esc(a.name)}</h3><button type="button" class="linkbtn small" data-abrm="${esc(a.name)}">Remove</button></div>
       <canvas class="spfxprev" data-abfxprev="draft|${esc(a.name)}"${has ? "" : " hidden"} aria-label="${esc(a.name)}'s effects playing"></canvas>
       <div class="abfxarea"><label class="fxf"><span>Area</span><select data-abek="shape">${AB_SHAPES.map(([v, l]) => `<option value="${v}"${(ar.shape || "none") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="fxf abfxsize"${ar.shape && ar.shape !== "none" ? "" : " hidden"}><span>Size (ft)</span><input type="number" min="5" step="5" data-abek="size" value="${esc(ar.size || 10)}"></label>
         <label class="abfxself"${ar.shape === "sphere" || ar.shape === "cube" ? "" : " hidden"}><input type="checkbox" data-abek="self"${ar.self ? " checked" : ""}> Centred on the user</label>
         ${!s.aoe && ar.shape !== "none" ? `<span class="muted small">(read from its description)</span>` : ""}</div>
-      <div class="spfxrow">${FX_PHASES.map(([k, l, h]) => `<label class="fxf"><span>${l} <small class="muted">${h}</small></span><select data-abek="${k}">${fxOptionsHtml(s[k] && s[k].src)}</select></label>`).join("")}</div></div>`; }).join(""); }
+      <div class="spfxrow">${FX_PHASES.map(([k, l, h]) => `<label class="fxf"><span>${l} <small class="muted">${h}</small></span><select data-abek="${k}">${fxOptionsHtml(s[k] && s[k].src)}</select></label>`).join("")}</div></div>`; }).join("") + pick; }
 function abEdFieldsHtml(it) { abEdInit(it); setTimeout(abEdRefresh, 0);
   return `<p class="muted small">Give an ability effects and it can be used from its holder's token on the tabletop, like a spell. Make effects in <a href="#gen/effects" target="_blank">Generator → Effects</a>.</p><div id="it-fx-list"></div>`; }
 function abEdRefresh() { const box = document.getElementById("it-fx-list"); if (!box || box.closest("[hidden]")) return; box.innerHTML = abEdRowsHtml(); spellFxMount(true); }
@@ -58,6 +60,7 @@ function abEdRead() { if (!(document.getElementById("it-fx-on") || {}).checked) 
 document.addEventListener("change", ev => { const t = ev.target;
   if (t.id === "it-fx-on") { const w = document.getElementById("it-fx-wrap"); if (w) { w.hidden = !t.checked; abEdRefresh(); } return; }
   if (t.closest && t.closest("#itsections") && t.classList.contains("itname")) { abEdRefresh(); return; }
+  if (t.dataset && t.dataset.abadd) { const n = t.value; if (!n) return; ABE.data[n] = { aoe: abGuessArea((abEdAbilities().find(a => a.name === n) || {}).text) || { shape: "none", size: 0 } }; abEdRefresh(); return; }
   const k = t.dataset && t.dataset.abek; if (!k) return; const row = t.closest(".abfxrow"); if (!row) return; const name = row.dataset.ab;
   const s = ABE.data[name] || (ABE.data[name] = {}); if (!s.aoe) s.aoe = abGuessArea((abEdAbilities().find(a => a.name === name) || {}).text) || { shape: "none", size: 0 };
   if (k === "shape") { s.aoe.shape = t.value; if (t.value !== "none" && !(Number(s.aoe.size) > 0)) s.aoe.size = t.value === "cone" || t.value === "line" ? 15 : 10; if (t.value !== "sphere" && t.value !== "cube") delete s.aoe.self;
@@ -66,6 +69,7 @@ document.addEventListener("change", ev => { const t = ev.target;
   else if (k === "self") s.aoe.self = t.checked;
   else if (t.value) { const d = vPfxDef(t.value); if (d) s[k] = { src: t.value, d: vPfxClean(d) }; } else delete s[k];
   const cv = row.querySelector("canvas[data-abfxprev]"); if (cv) cv.hidden = !(s.i || s.l || s.f); spellFxMount(true); });
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-abrm]"); if (!b) return; ev.preventDefault(); delete ABE.data[b.dataset.abrm]; abEdRefresh(); });
 // For the preview: a saved item ("<id>|<ability>") or the editor's copy ("draft|<ability>").
 function abFxPrev(key) { const [id, name] = String(key).split(/\|(.*)/); const e = id === "draft" ? { item: { abfx: ABE.data } } : S.entries.get(id), F = abFx(e, name);
   return { m: F ? F.m : {}, ar: F && F.aoe ? F.aoe : null }; }

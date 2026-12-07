@@ -524,7 +524,8 @@ button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--bra
 /* item abilities' effects */
 .abfx { margin-top: 24px; } .abfx [hidden] { display: none !important; }
 .abfxrow { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 10px 0; background: var(--panel); }
-.abfxrow h3 { margin: 0 0 8px; font-family: var(--display); }
+.abfxhead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 8px; } .abfxrow h3 { margin: 0; font-family: var(--display); }
+.abfxadd select { max-width: 100%; }
 .abfxarea { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 10px; }
 .abfxarea .abfxsize input { width: 90px; } .abfxself { display: flex; gap: 6px; align-items: center; padding-bottom: 8px; }
 .vpfxcast .btn small.muted { font-size: .75em; margin-left: 2px; }
