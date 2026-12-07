@@ -21477,7 +21477,7 @@ function benchData() {
   const bookOpts = books.map(bk => Object.assign(bk, { n: allC.filter(([id, e]) => inBook(id, e, bk)).length })).filter(bk => bk.n).sort((a, b) => byName(a.title, b.title));
   if (B.book && B.book !== "__none" && !bookOpts.some(bk => bk.bid === B.book)) B.book = "";
   const bookOk = (id, e) => !B.book || (B.book === "__none" ? !books.some(bk => inBook(id, e, bk)) : inBook(id, e, books.find(bk => bk.bid === B.book)));
-  const pass = ([id, e]) => entryMatches(e, f, "creature") && tri(B.sbOnly, !!e.statblock) && tri(B.mat, hasMat(e)) && tri(B.lore, !!String(e.body || "").trim()) && tri(B.track, bhHasTrack(e)) && bookOk(id, e) && (READONLY || rankOk(e, B.rank));
+  const pass = ([id, e]) => entryMatches(e, f, "creature") && tri(B.sbOnly, !!e.statblock) && tri(B.mat, hasMat(e)) && tri(B.lore, !!String(e.body || "").trim()) && (!B.track || (isBehemoth(e) && tri(B.track, bhHasTrack(e)))) && bookOk(id, e) && (READONLY || rankOk(e, B.rank));
   const sorters = {
     name: (a, b) => byName(a[1].title, b[1].title),
     cr: (a, b) => crNum((b[1].statblock || {}).cr) - crNum((a[1].statblock || {}).cr) || byName(a[1].title, b[1].title),
