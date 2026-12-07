@@ -182,13 +182,15 @@ function wsBefore() {
 function wsFit() {
   const fit = document.getElementById("wsfit"), sc = document.getElementById("wsscene"); if (!fit || !sc) return;
   const top = fit.parentElement;
-  if (fit.closest(".narrow")) { sc.style.transform = ""; fit.style.height = ""; top.style.minHeight = ""; return; }
+  if (fit.closest(".narrow")) { sc.style.transform = ""; sc.style.width = ""; fit.style.height = ""; top.style.minHeight = ""; return; }
   // The scene fills the screen's height, and the room (wall, beam, floor) carries on out to both edges around it.
   const w = top.clientWidth, h = Math.max(420, window.innerHeight - top.getBoundingClientRect().top);
-  const k = Math.max(.45, Math.min(2, w / 1300, h / 820));
-  sc.style.transform = `scale(${k})`; fit.style.width = 1300 * k + "px"; fit.style.height = 820 * k + "px";
+  const k = Math.max(.45, Math.min(2, w / 1300, h / 820)), sw = Math.max(1300, w / k), spare = sw - 1300;
+  sc.style.width = sw + "px"; sc.style.transform = `scale(${k})`; fit.style.width = sw * k + "px"; fit.style.height = 820 * k + "px";
+  sc.style.setProperty("--cx", (spare / 2).toFixed(1) + "px"); sc.style.setProperty("--rx", Math.max(0, spare - 30).toFixed(1) + "px");
   top.style.minHeight = Math.max(h, 820 * k) + "px";
-  const sx = (w - 1300 * k) / 2, px = v => (v * k).toFixed(2) + "px";
+  const sl = (w - sw * k) / 2, sx = sl + (spare / 2) * k, px = v => (v * k).toFixed(2) + "px";
+  top.style.setProperty("--sl", sl.toFixed(2) + "px"); top.style.setProperty("--sr", (sl + Math.max(0, spare - 30) * k).toFixed(2) + "px");
   [["--k", k], ["--sx", sx.toFixed(2) + "px"], ["--wall", px(540)], ["--beam", px(34)], ["--b64", px(64)], ["--b128", px(128)], ["--b160", px(160)], ["--b80", px(80)]].forEach(([n, v]) => top.style.setProperty(n, v));
 }
 function wsAfter() {

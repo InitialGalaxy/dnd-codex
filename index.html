@@ -544,13 +544,15 @@ button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--bra
     linear-gradient(180deg, #2b2119, #21190f 45%, #1d160e); }
 .ws:not(.narrow) .wsfit { border-radius: 0; box-shadow: none; overflow: visible; }
 .ws:not(.narrow) .wsscene { overflow: visible; background: none; }
+/* the scene is as wide as the screen: forge and anvil keep to the left wall, the bench and catalogues stay centred, the plans go to the right wall */
+.ws:not(.narrow) :is(.wsbeam, .wslamp, .wsrack, .wstool, .wsbench, .wsleg, .wsstretch, .wscats, .wscrate, .wsfound) { translate: var(--cx, 0px) 0; }
+.ws:not(.narrow) :is(.wsplans, .wsrolls) { translate: var(--rx, 0px) 0; }
 .ws:not(.narrow) .wsscene > .wswall, .ws:not(.narrow) .wsscene > .wsbeamh, .ws:not(.narrow) .wsscene > .wsfloor { display: none; }
 .ws:not(.narrow) .benchtop.wstop::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
-  background: radial-gradient(calc(460px * var(--k)) calc(640px * var(--k)) at calc(var(--sx) - 60px * var(--k)) calc(420px * var(--k)), rgba(255,120,40,.42), rgba(255,90,20,.12) 45%, transparent 70%),
+  background: radial-gradient(calc(460px * var(--k)) calc(640px * var(--k)) at calc(var(--sl) - 60px * var(--k)) calc(420px * var(--k)), rgba(255,120,40,.42), rgba(255,90,20,.12) 45%, transparent 70%),
     radial-gradient(calc(360px * var(--k)) calc(520px * var(--k)) at calc(var(--sx) + 660px * var(--k)) calc(20px * var(--k)), rgba(255,210,150,.22), transparent 70%),
-    radial-gradient(calc(280px * var(--k)) calc(480px * var(--k)) at calc(var(--sx) + 1190px * var(--k)) calc(80px * var(--k)), rgba(255,210,150,.14), transparent 70%); }
+    radial-gradient(calc(280px * var(--k)) calc(480px * var(--k)) at calc(var(--sr) + 1190px * var(--k)) calc(80px * var(--k)), rgba(255,210,150,.14), transparent 70%); }
 .ws:not(.narrow) .benchtop.wstop { position: relative; } .ws:not(.narrow) .wsfit { z-index: 1; }
-body.benchmode .topin { max-width: none; } body.benchmode .benchbar .libhead { max-width: none; } body.benchmode .benchbar .rankbtns { max-width: 760px; }
 .wstools .seg { flex: none; }
 .wsfit { position: relative; overflow: hidden; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 .wsscene { position: absolute; left: 0; top: 0; width: 1300px; height: 820px; transform-origin: 0 0; overflow: hidden;
@@ -21936,13 +21938,15 @@ function wsBefore() {
 function wsFit() {
   const fit = document.getElementById("wsfit"), sc = document.getElementById("wsscene"); if (!fit || !sc) return;
   const top = fit.parentElement;
-  if (fit.closest(".narrow")) { sc.style.transform = ""; fit.style.height = ""; top.style.minHeight = ""; return; }
+  if (fit.closest(".narrow")) { sc.style.transform = ""; sc.style.width = ""; fit.style.height = ""; top.style.minHeight = ""; return; }
   // The scene fills the screen's height, and the room (wall, beam, floor) carries on out to both edges around it.
   const w = top.clientWidth, h = Math.max(420, window.innerHeight - top.getBoundingClientRect().top);
-  const k = Math.max(.45, Math.min(2, w / 1300, h / 820));
-  sc.style.transform = `scale(${k})`; fit.style.width = 1300 * k + "px"; fit.style.height = 820 * k + "px";
+  const k = Math.max(.45, Math.min(2, w / 1300, h / 820)), sw = Math.max(1300, w / k), spare = sw - 1300;
+  sc.style.width = sw + "px"; sc.style.transform = `scale(${k})`; fit.style.width = sw * k + "px"; fit.style.height = 820 * k + "px";
+  sc.style.setProperty("--cx", (spare / 2).toFixed(1) + "px"); sc.style.setProperty("--rx", Math.max(0, spare - 30).toFixed(1) + "px");
   top.style.minHeight = Math.max(h, 820 * k) + "px";
-  const sx = (w - 1300 * k) / 2, px = v => (v * k).toFixed(2) + "px";
+  const sl = (w - sw * k) / 2, sx = sl + (spare / 2) * k, px = v => (v * k).toFixed(2) + "px";
+  top.style.setProperty("--sl", sl.toFixed(2) + "px"); top.style.setProperty("--sr", (sl + Math.max(0, spare - 30) * k).toFixed(2) + "px");
   [["--k", k], ["--sx", sx.toFixed(2) + "px"], ["--wall", px(540)], ["--beam", px(34)], ["--b64", px(64)], ["--b128", px(128)], ["--b160", px(160)], ["--b80", px(80)]].forEach(([n, v]) => top.style.setProperty(n, v));
 }
 function wsAfter() {

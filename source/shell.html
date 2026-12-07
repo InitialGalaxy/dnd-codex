@@ -543,13 +543,15 @@ button.dlcard:hover { background: rgba(255,255,255,.07); border-color: var(--bra
     linear-gradient(180deg, #2b2119, #21190f 45%, #1d160e); }
 .ws:not(.narrow) .wsfit { border-radius: 0; box-shadow: none; overflow: visible; }
 .ws:not(.narrow) .wsscene { overflow: visible; background: none; }
+/* the scene is as wide as the screen: forge and anvil keep to the left wall, the bench and catalogues stay centred, the plans go to the right wall */
+.ws:not(.narrow) :is(.wsbeam, .wslamp, .wsrack, .wstool, .wsbench, .wsleg, .wsstretch, .wscats, .wscrate, .wsfound) { translate: var(--cx, 0px) 0; }
+.ws:not(.narrow) :is(.wsplans, .wsrolls) { translate: var(--rx, 0px) 0; }
 .ws:not(.narrow) .wsscene > .wswall, .ws:not(.narrow) .wsscene > .wsbeamh, .ws:not(.narrow) .wsscene > .wsfloor { display: none; }
 .ws:not(.narrow) .benchtop.wstop::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
-  background: radial-gradient(calc(460px * var(--k)) calc(640px * var(--k)) at calc(var(--sx) - 60px * var(--k)) calc(420px * var(--k)), rgba(255,120,40,.42), rgba(255,90,20,.12) 45%, transparent 70%),
+  background: radial-gradient(calc(460px * var(--k)) calc(640px * var(--k)) at calc(var(--sl) - 60px * var(--k)) calc(420px * var(--k)), rgba(255,120,40,.42), rgba(255,90,20,.12) 45%, transparent 70%),
     radial-gradient(calc(360px * var(--k)) calc(520px * var(--k)) at calc(var(--sx) + 660px * var(--k)) calc(20px * var(--k)), rgba(255,210,150,.22), transparent 70%),
-    radial-gradient(calc(280px * var(--k)) calc(480px * var(--k)) at calc(var(--sx) + 1190px * var(--k)) calc(80px * var(--k)), rgba(255,210,150,.14), transparent 70%); }
+    radial-gradient(calc(280px * var(--k)) calc(480px * var(--k)) at calc(var(--sr) + 1190px * var(--k)) calc(80px * var(--k)), rgba(255,210,150,.14), transparent 70%); }
 .ws:not(.narrow) .benchtop.wstop { position: relative; } .ws:not(.narrow) .wsfit { z-index: 1; }
-body.benchmode .topin { max-width: none; } body.benchmode .benchbar .libhead { max-width: none; } body.benchmode .benchbar .rankbtns { max-width: 760px; }
 .wstools .seg { flex: none; }
 .wsfit { position: relative; overflow: hidden; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 .wsscene { position: absolute; left: 0; top: 0; width: 1300px; height: 820px; transform-origin: 0 0; overflow: hidden;
