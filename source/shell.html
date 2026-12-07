@@ -1254,7 +1254,7 @@ body.at-home .topsearch, body.at-home .searchtog, body.at-home .topnew { display
 /* rich text */
 .field { display: grid; gap: 4px; }
 .flabel { display: block; font-weight: 600; }
-.rt { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); overflow: hidden; }
+.rt { position: relative; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); overflow: hidden; }
 .rt:focus-within { border-color: var(--brass-dim); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brass) 20%, transparent); }
 .rtbar { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .rtbtn { font: 500 .85rem var(--ui); color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 5px; padding: 3px 9px; cursor: pointer; min-width: 30px; }
@@ -2028,6 +2028,10 @@ dd { margin: 0; }
 .rttbar[hidden] { display: none; }
 .rttbar button { font: .76rem var(--ui); background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 2px 7px; cursor: pointer; }
 .bookeditor .rttbar { position: sticky; top: calc(var(--tophd, 64px) + 44px); z-index: 5; }
+.rttlab { font: 700 .7rem var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); align-self: center; padding: 0 4px; }
+.rttbar button.danger { color: #e88; }
+.rttbar.float { position: fixed !important; left: 8px; right: 8px; top: 0; z-index: 30; border: 1px solid var(--brass); border-radius: 10px; box-shadow: 0 8px 20px rgba(0,0,0,.45); gap: 6px; padding: 6px; }
+.rttbar.float button { font-size: .9rem; padding: 8px 10px; touch-action: manipulation; }
 /* Tag picker */
 .tpk { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-height: 40px; cursor: text; }
 .tpkchips { display: contents; }

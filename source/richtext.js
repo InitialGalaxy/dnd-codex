@@ -219,8 +219,8 @@ function richify(ta, opts) {
   ta.addEventListener("input", ev => { if (!ta.hidden && ev.isTrusted) empty(); });
   // Floating bar for the table the cursor is in.
   const tbar = document.createElement("div"); tbar.className = "rttbar"; tbar.hidden = true;
-  tbar.innerHTML = [["rowup", "+ Row above"], ["rowdown", "+ Row below"], ["colleft", "+ Column left"], ["colright", "+ Column right"], ["delrow", "− Row"], ["delcol", "− Column"], ["deltable", "Delete table"]]
-    .map(([k, l]) => `<button type="button" data-tb="${k}">${l}</button>`).join("");
+  tbar.innerHTML = `<span class="rttlab">Table</span>` + [["rowup", "+ Row above"], ["rowdown", "+ Row below"], ["colleft", "+ Col left"], ["colright", "+ Col right"], ["delrow", "− Row"], ["delcol", "− Col"], ["deltable", "Delete table"]]
+    .map(([k, l]) => `<button type="button" data-tb="${k}"${k === "deltable" ? ` class="danger"` : ""}>${l}</button>`).join("");
   wrap.insertBefore(tbar, ed);
   let curCell = null;
   const cellOf = () => { const s = getSelection(); let n = s.rangeCount ? s.anchorNode : null; while (n && n !== ed) { if (n.nodeType === 1 && (n.tagName === "TD" || n.tagName === "TH")) return n; n = n.parentNode; } return null; };
@@ -228,13 +228,25 @@ function richify(ta, opts) {
     const td = cellOf(); curCell = td || (tbar.contains(document.activeElement) ? curCell : null);
     if (!curCell) { tbar.hidden = true; return; }
     tbar.hidden = false;
+    // On a phone the bar floats just above the table being edited (the sticky toolbar would cover it at the top).
+    // On a phone it docks along the bottom of the visible screen (above the keyboard), out of the way of the row.
+    if (matchMedia("(max-width: 820px)").matches) { tbar.classList.add("float"); const vv = window.visualViewport;
+      tbar.style.top = ((vv ? vv.offsetTop + vv.height : innerHeight) - tbar.offsetHeight - 8) + "px"; }
+    else { tbar.classList.remove("float"); tbar.style.top = ""; }
   };
-  ["keyup", "mouseup", "focus"].forEach(t => ed.addEventListener(t, placeBar));
+  ["keyup", "mouseup", "focus", "touchend"].forEach(t => ed.addEventListener(t, () => setTimeout(placeBar, 0)));
+  if (window.visualViewport) ["resize", "scroll"].forEach(t => visualViewport.addEventListener(t, () => { if (!tbar.hidden && ed.isConnected) placeBar(); }));
+  document.addEventListener("selectionchange", () => { if (!ed.isConnected) return; const s = getSelection(); if (s.rangeCount && ed.contains(s.anchorNode)) placeBar(); });
   ed.addEventListener("blur", () => setTimeout(() => { if (!tbar.contains(document.activeElement) && !ed.contains(document.activeElement)) tbar.hidden = true; }, 150));
+  // Act on pointerdown (and stop it taking focus), so on a phone the cursor stays in the table; click covers the keyboard.
   tbar.addEventListener("mousedown", ev => ev.preventDefault());
-  tbar.addEventListener("click", ev => {
+  tbar.addEventListener("pointerdown", ev => { if (!ev.target.closest("[data-tb]")) return; ev.preventDefault(); tbAct(ev); });
+  tbar.addEventListener("click", ev => { if (ev.detail === 0) tbAct(ev); });
+  const tbAct = ev => {
     const b = ev.target.closest("[data-tb]"); if (!b || !curCell) return;
     const td = curCell, tr = td.parentNode, table = td.closest("table"), ci = [...tr.children].indexOf(td), k = b.dataset.tb;
+    const rowsArr = [...table.querySelectorAll("tr")], ri = rowsArr.indexOf(tr);
+    const next = k === "delrow" ? ((rowsArr[ri + 1] || rowsArr[ri - 1] || {}).children || [])[ci] : k === "delcol" ? (tr.children[ci + 1] || tr.children[ci - 1]) : td;
     const newRow = () => { const r = document.createElement("tr"); r.innerHTML = "<td><br></td>".repeat(Math.max(1, tr.children.length)); return r; };
     if (k === "rowup") tr.before(newRow());
     else if (k === "rowdown") tr.after(newRow());
@@ -242,8 +254,12 @@ function richify(ta, opts) {
     else if (k === "delrow") { if (table.querySelectorAll("tr").length > 1) tr.remove(); else table.remove(); }
     else if (k === "delcol") { const rows = table.querySelectorAll("tr"); if (tr.children.length > 1) rows.forEach(row => { if (row.children[ci]) row.children[ci].remove(); }); else table.remove(); }
     else if (k === "deltable") table.remove();
-    curCell = null; tbar.hidden = true; sync(); ed.focus();
-  });
+    const keep = k === "deltable" ? null : next;
+    sync();
+    // Stay in the table so several rows or columns can be added in a row.
+    if (keep && keep.isConnected) { curCell = keep; const r = document.createRange(); r.selectNodeContents(keep); r.collapse(true); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); placeBar(); }
+    else { curCell = null; tbar.hidden = true; ed.focus(); }
+  };
   return ed;
 }
 function richifyAll(root, sel, opts) { (root || document).querySelectorAll(sel).forEach(t => richify(t, opts)); }

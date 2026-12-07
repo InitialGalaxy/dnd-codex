@@ -50,7 +50,7 @@ function viewBookEdit(id) {
     <div class="bebody">${besideHtml()}<div class="bemain">
     <div id="bedraft"></div>
     <div class="field"><textarea id="bk-body" rows="24" placeholder="Start writing. Use Insert to drop in a subclass, race, creature or item.">${esc(b.body || "")}</textarea></div>
-    <div class="befoot"><p class="muted small">Saves as you type and when you leave this page. Headings, subclasses and races build the contents list. Tables show as locked blocks; use the Markdown button to edit those.</p><span class="spacer"></span><button class="btn danger small" type="button" data-act="delbook" data-v="${esc(id)}">Delete book</button></div>
+    <div class="befoot"><p class="muted small">Saves as you type and when you leave this page. Headings, subclasses and races build the contents list. Tap inside a table for its row and column controls (stat block tables are edited in Markdown).</p><span class="spacer"></span><button class="btn danger small" type="button" data-act="delbook" data-v="${esc(id)}">Delete book</button></div>
   </div></div></div>`;
 }
 function beSetTop() { const t = document.querySelector(".top"); document.documentElement.style.setProperty("--tophd", (t ? t.offsetHeight : 64) + "px"); }
