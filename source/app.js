@@ -495,6 +495,7 @@ function connectDb(db) {
   db.doc("settings/harvest").onSnapshot(snap => { S.harvestCfg = snap.exists ? snap.data() : {}; }, () => {});
   db.doc("settings/vttlights").onSnapshot(snap => { S.vttLightDoc = snap.exists ? snap.data() : null; if (typeof vRefresh === "function" && document.getElementById("vstage")) vRefresh(); }, () => {});
   db.doc("settings/spellfx").onSnapshot(snap => { S.spellFx = snap.exists ? snap.data() : null; }, () => {});
+  if (!READONLY) db.doc("settings/arcdeck").onSnapshot(snap => { S.arcDeck = snap.exists ? snap.data() : null; if (route().v === "arcadecards" && !document.querySelector("#acedit")) render(); }, () => {});
   db.doc("settings/vttconds").onSnapshot(snap => { S.vttCondDoc = snap.exists ? snap.data() : null; if (typeof vRefresh === "function" && document.getElementById("vstage")) vRefresh(); }, () => {});
   db.doc("settings/dictionary").onSnapshot(snap => { S.dict = snap.exists ? (snap.data().words || []) : []; }, () => {});
   db.doc("settings/imports").onSnapshot(snap => {
@@ -546,6 +547,7 @@ function route() {
   if (h.startsWith("vtt-")) return { v: "vttc", id: h.slice(4) };
   if (h === "arcade") return { v: "arcade" };
   if (h === "arcade-new") return { v: "arcadenew" };
+  if (h === "arcade-cards") return { v: "arcadecards" };
   if (h.startsWith("arcade-")) return { v: "arcadegame", g: h.slice(7) };
   if (h.startsWith("camp-")) return { v: "camp", id: h.slice(5) };
   if (h.startsWith("mapedit-")) return { v: "mapedit", id: h.slice(8) };
@@ -570,7 +572,7 @@ function render() {
   { const nav = document.querySelector(".nav"), on = nav && nav.querySelector("a.on"); if (on && nav.scrollWidth > nav.clientWidth) { const l = on.offsetLeft - nav.offsetLeft, r = l + on.offsetWidth; if (l < nav.scrollLeft || r > nav.scrollLeft + nav.clientWidth - 28) nav.scrollLeft = Math.max(0, l - 24); } }
   { const q = document.getElementById("q"); if (q && document.activeElement !== q && !q.value) document.body.classList.remove("showsearch"); }
   document.body.classList.toggle("vttmode", r.v === "vttc");
-  document.body.classList.toggle("arcmode", r.v === "arcade" || r.v === "arcadenew" || r.v === "arcadegame");
+  document.body.classList.toggle("arcmode", r.v === "arcade" || r.v === "arcadenew" || r.v === "arcadegame" || r.v === "arcadecards");
   if (r.v === "vttc" && r.id) { try { localStorage.setItem("codexLastCamp", r.id); } catch (e) {} }
   document.body.classList.toggle("at-home", r.v === "home");
   beLeave(r);
@@ -596,6 +598,7 @@ function render() {
   else if (r.v === "arcade") html = viewArcade();
   else if (r.v === "arcadenew") html = viewArcadeNew();
   else if (r.v === "arcadegame") html = viewArcadeGame();
+  else if (r.v === "arcadecards") html = viewArcadeCards();
   else if (r.v === "books") html = viewBooks();
   else if (r.v === "book") html = viewBook(r.id);
   else if (r.v === "bookedit") html = viewBookEdit(r.id);
@@ -996,6 +999,7 @@ function beastDetail(id) {
     ${e.image ? `<div class="bdimg">${imageHtml(e.image, e.title, id)}</div>` : ""}
     ${sb ? `<div class="${sbGlow(e)}">${statBlockHtml(sb, e.title, "core")}</div>` + featuresHtml(sb, id) : `<p class="muted">No stat block yet.</p>`}
     ${ssEntryHtml(id, e)}
+    ${bhCardHtml(e)}
     ${lootHtml(e.loot, "Harvest table", creatureSizeNum(e))}
     ${e.body && e.body.trim() ? `<h3 class="sub">Lore</h3><div class="prose">${md(e.body, { entryId: id })}</div>` : ""}`;
 }
@@ -1110,7 +1114,7 @@ function viewEntry(id) {
       : e.type === "partset" ? partsetHtml(id, e)
       : e.type === "handout" ? handoutHtml(e, id)
       : e.statblock ? creatureHtml(id, e)
-      : `${e.image ? portraitHtml(id, e) : ""}<div class="prose main">${md(e.body, { entryId: id }) || `<p class="muted">${e.type === "creature" ? "Not written yet. Edit this entry to add lore or a stat block." : "No text yet."}</p>`}</div>${e.type === "creature" ? lootHtml(e.loot, "Harvest table", creatureSizeNum(e)) : ""}`}
+      : `${e.image ? portraitHtml(id, e) : ""}<div class="prose main">${md(e.body, { entryId: id }) || `<p class="muted">${e.type === "creature" ? "Not written yet. Edit this entry to add lore or a stat block." : "No text yet."}</p>`}</div>${e.type === "creature" ? bhCardHtml(e) + lootHtml(e.loot, "Harvest table", creatureSizeNum(e)) : ""}`}
     ${sections ? `<h2 class="sect">Connected lore</h2>${openAttr ? "" : `<p class="muted small">Click a title to read it here, or open it as its own page.</p>`}${sections}` : ""}
     ${backlinks.length ? `<h2 class="sect">Mentioned in</h2><p>${backlinks.map(([oid, o]) => `<a href="#entry-${oid}" class="flink">${esc(o.title)}</a>`).join("")}</p>` : ""}
   </article>`;
@@ -1140,6 +1144,7 @@ function creatureHtml(id, e) {
       ${portraitHtml(id, e)}
       <div class="${sbGlow(e)}">${statBlockHtml(sb, e.title, "core")}</div>
     </div>
+    ${bhCardHtml(e)}
     ${lootHtml(e.loot, "Harvest table", creatureSizeNum(e))}
     ${e.body && e.body.trim() ? `<h2 class="sect">Lore</h2><div class="prose main">${md(e.body, { entryId: id })}</div>` : ""}
     ${sb.features ? `<h2 class="sect">Traits and actions</h2>${featuresHtml(sb, id)}` : ""}
@@ -1747,6 +1752,7 @@ function openEditor(id, preset, embedMode) {
         ${lootFields(e)}
       </fieldset>
       ${ssFieldsHtml(e)}
+      ${bhFieldsHtml(e)}
       <fieldset class="typefields" data-for="creature"${e.type === "creature" ? "" : " hidden"}><legend>Stat block <small class="muted">leave empty for lore only</small></legend>
         ${sbFields(e.statblock || {})}
       </fieldset>
@@ -2142,7 +2148,7 @@ function readSbFields() {
 function drawDraftTags() {
   const el = $("#ed-tagchips"); if (!el) return;
   setTimeout(lootSuggestDraw, 0);
-  ssToggle();
+  ssToggle(); bhToggle();
   el.innerHTML = draftTags.map((s, k) => `<button type="button" class="tag on${S.tags.has(s) || allTagSlugs().includes(s) ? "" : " loose"}" data-act="rmdraft" data-k="${k}" title="Remove ${esc(tagName(s))}">${esc(tagName(s))} ✕</button>`).join("");
 }
 function addDraftTag(raw) {
@@ -2180,7 +2186,7 @@ async function saveEntry(form) {
   if (type === "background") doc.bg = readBgFields(); else delete doc.bg;
   if (type === "feat") { doc.feat = readFeatFields(); syncSections("ft"); doc.body = serializeFeatures(DRAFT.ft); } else delete doc.feat;
   if (type === "class") doc.cls = readClassFields(); else delete doc.cls;
-  if (type === "creature") { const loot = readLootFields(); if (loot.length) doc.loot = loot; else delete doc.loot; const ls = ($("#loot-size") || {}).value; if (ls) doc.lootSize = ls; else delete doc.lootSize; const ssr = readSsFields(id ? S.entries.get(id) : null); if (ssr) doc.shapeshift = ssr; else delete doc.shapeshift; if (creatureSize(doc) === "Gargantuan" && $("#loot-garg")) doc.lootGarg = Number($("#loot-garg").value); else delete doc.lootGarg; }
+  if (type === "creature") { const loot = readLootFields(); if (loot.length) doc.loot = loot; else delete doc.loot; const ls = ($("#loot-size") || {}).value; if (ls) doc.lootSize = ls; else delete doc.lootSize; const ssr = readSsFields(id ? S.entries.get(id) : null); if (ssr) doc.shapeshift = ssr; else delete doc.shapeshift; const bh = readBhFields(); if (bh) doc.behemoth = bh; else if (isBehemothTags(doc.tags)) delete doc.behemoth; if (creatureSize(doc) === "Gargantuan" && $("#loot-garg")) doc.lootGarg = Number($("#loot-garg").value); else delete doc.lootGarg; }
   if (type === "partset") doc.partset = readPartsetFields(); else delete doc.partset;
   if (type === "handout") { doc.handout = readHandoutFields(); doc.body = $("#ho-body").value; } else delete doc.handout;
   if (form.dataset.source && !doc.source) doc.source = form.dataset.source;
@@ -2416,8 +2422,8 @@ document.addEventListener("click", async ev => {
   else if (a === "rmdraft") { draftTags.splice(Number(el.dataset.k), 1); drawDraftTags(); }
   else if (a === "ftype") { const f = S.filter.types; f.has(v) ? f.delete(v) : f.add(v); render(); }
   else if (a === "ftag") { const f = S.filter.tags; f.has(v) ? f.delete(v) : f.add(v); render(); }
-  else if (a === "fclear") { S.filter = { types: new Set(), tags: new Set(), q: "", mode: S.filter.mode }; S.beast.sbOnly = 0; S.beast.mat = 0; S.beast.lore = 0; S.beast.book = ""; S.beast.rank = ""; render(); }
-  else if (a === "tri") { const k = el.dataset.v === "bmat" ? "mat" : el.dataset.v === "blore" ? "lore" : "sbOnly"; S.beast[k] = ((Number(S.beast[k]) || 0) + 1) % 3; render(); const b = document.querySelector(`[data-act="tri"][data-v="${el.dataset.v}"]`); if (b) b.focus(); }
+  else if (a === "fclear") { S.filter = { types: new Set(), tags: new Set(), q: "", mode: S.filter.mode }; S.beast.sbOnly = 0; S.beast.mat = 0; S.beast.lore = 0; S.beast.track = 0; S.beast.book = ""; S.beast.rank = ""; render(); }
+  else if (a === "tri") { const k = el.dataset.v === "bmat" ? "mat" : el.dataset.v === "blore" ? "lore" : el.dataset.v === "btrack" ? "track" : "sbOnly"; S.beast[k] = ((Number(S.beast[k]) || 0) + 1) % 3; render(); const b = document.querySelector(`[data-act="tri"][data-v="${el.dataset.v}"]`); if (b) b.focus(); }
   else if (a === "filtertag") { S.filter.tags = new Set([v]); S.filter.types = new Set(); location.hash = "library"; }
   else if (a === "edittag") openTagEditor(v);
   else if (a === "worldstate") { ev.preventDefault(); S.world.state = String(S.world.state) === String(v) ? "" : String(v); S.world.prov = ""; S.world.limit = 120; if (route().v !== "world") location.hash = "world"; else render(); }
@@ -2483,6 +2489,7 @@ document.addEventListener("toggle", ev => {
   const t = ev.target;
   if (t.id === "libtags") { const was = S.libTagsOpen; S.libTagsOpen = t.open; if (t.open && !was) { const q = t.querySelector("#tagq"); if (q && matchMedia("(min-width: 700px)").matches) q.focus(); } }
   else if (t.id === "tlmore") S.beast.moreOpen = t.open;
+  else if (t.id === "beastflt") S.beast.fltOpen = t.open;
   else if (t.id === "beasttags") { const was = S.beast.tagsOpen; S.beast.tagsOpen = t.open; if (t.open && !was) { const q = t.querySelector("#tagq"); if (q && matchMedia("(min-width: 700px)").matches) q.focus(); } }
   else if (t.classList && t.classList.contains("tpgroup") && !S.beast.tagQ) { if (t.open) S.beast.openGroups.add(t.dataset.root); else S.beast.openGroups.delete(t.dataset.root); }
 }, true);
@@ -2490,6 +2497,7 @@ document.addEventListener("pointerdown", ev => {
   const pop = document.getElementById("beasttags");
   if (pop && pop.open && !ev.target.closest("#beasttags")) { pop.open = false; S.beast.tagsOpen = false; }
   const more = document.getElementById("tlmore"); if (more && more.open && !ev.target.closest("#tlmore")) { more.open = false; S.beast.moreOpen = false; }
+  const flt = document.getElementById("beastflt"); if (flt && flt.open && !ev.target.closest("#beastflt")) { flt.open = false; S.beast.fltOpen = false; }
 });
 document.addEventListener("keydown", ev => {
   if (ev.key === "Escape") { const pop = document.getElementById("beasttags"); if (pop && pop.open) { pop.open = false; S.beast.tagsOpen = false; pop.querySelector("summary").focus(); return; } }

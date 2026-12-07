@@ -39,14 +39,14 @@ function benchData() {
   const bookOpts = books.map(bk => Object.assign(bk, { n: allC.filter(([id, e]) => inBook(id, e, bk)).length })).filter(bk => bk.n).sort((a, b) => byName(a.title, b.title));
   if (B.book && B.book !== "__none" && !bookOpts.some(bk => bk.bid === B.book)) B.book = "";
   const bookOk = (id, e) => !B.book || (B.book === "__none" ? !books.some(bk => inBook(id, e, bk)) : inBook(id, e, books.find(bk => bk.bid === B.book)));
-  const pass = ([id, e]) => entryMatches(e, f, "creature") && tri(B.sbOnly, !!e.statblock) && tri(B.mat, hasMat(e)) && tri(B.lore, !!String(e.body || "").trim()) && bookOk(id, e) && (READONLY || rankOk(e, B.rank));
+  const pass = ([id, e]) => entryMatches(e, f, "creature") && tri(B.sbOnly, !!e.statblock) && tri(B.mat, hasMat(e)) && tri(B.lore, !!String(e.body || "").trim()) && tri(B.track, bhHasTrack(e)) && bookOk(id, e) && (READONLY || rankOk(e, B.rank));
   const sorters = {
     name: (a, b) => byName(a[1].title, b[1].title),
     cr: (a, b) => crNum((b[1].statblock || {}).cr) - crNum((a[1].statblock || {}).cr) || byName(a[1].title, b[1].title),
     hp: (a, b) => hpNum((b[1].statblock || {}).hp) - hpNum((a[1].statblock || {}).hp) || byName(a[1].title, b[1].title)
   };
   const cats = benchCats(), inCat = (e, s) => entryHasTagDeep(e, s);
-  const filtering = !!(f.q || f.tags.size || B.sbOnly || B.mat || B.lore || B.book || B.rank);
+  const filtering = !!(f.q || f.tags.size || B.sbOnly || B.mat || B.lore || B.track || B.book || B.rank);
   const tomes = cats.map(s => ({ key: s, title: tagName(s), color: benchColor(s), all: allC.filter(([, e]) => inCat(e, s)) }))
     .concat([{ key: "__uncat", title: "Uncatalogued", color: "#7d6a55", all: allC.filter(([, e]) => !cats.some(s => inCat(e, s))) }])
     .filter(t => t.all.length);
@@ -62,13 +62,15 @@ function benchTools(D, compact) {
   const sort = `<label class="bsort"><span class="sr">Sort by</span><select id="bsort" data-input="bsort"><option value="name"${B.sort === "name" ? " selected" : ""}>${compact ? "A to Z" : "Sort: A to Z"}</option><option value="cr"${B.sort === "cr" ? " selected" : ""}>${compact ? "Challenge" : "Sort: Challenge, highest first"}</option><option value="hp"${B.sort === "hp" ? " selected" : ""}>${compact ? "Hit points" : "Sort: Hit points, highest first"}</option></select></label>`;
   const tags = `<details class="filterpop" id="beasttags"${B.tagsOpen ? " open" : ""}><summary class="btn ghost">Tags${f.tags.size ? ` (${f.tags.size})` : ""}</summary><div class="pop">${tagPickerHtml(f, "creature")}</div></details>`;
   const bbook = D.bookOpts.length ? `<label class="bbook"><span class="sr">Book</span><select data-input="bbook"><option value="">All books</option>${D.bookOpts.map(bk => `<option value="${esc(bk.bid)}"${B.book === bk.bid ? " selected" : ""}>${esc(bk.title)} (${bk.n})</option>`).join("")}<option value="__none"${B.book === "__none" ? " selected" : ""}>Not in any book</option></select></label>` : "";
-  const tris = triBtn("bsbonly", B.sbOnly, "stat blocks") + triBtn("bmat", B.mat, "materials") + triBtn("blore", B.lore, "lore");
+  const tris = triBtn("bsbonly", B.sbOnly, "stat blocks") + triBtn("bmat", B.mat, "materials") + triBtn("blore", B.lore, "lore") + triBtn("btrack", B.track, "tracking score");
+  const nTri = [B.sbOnly, B.mat, B.lore, B.track].filter(Number).length;
+  const fbox = `<details class="filterpop" id="beastflt"${B.fltOpen ? " open" : ""}><summary class="btn ghost">Filters${nTri ? ` (${nTri})` : ""}</summary><div class="pop fltpop"><p class="fltnote">Click to switch: either, with, without. Tracking score is for behemoths.</p><div class="tltris">${tris}</div></div></details>`;
   const ranks = rankBtnsHtml(B.rank, v => D.allC.filter(([, e]) => rankOk(e, v)).length);
   const clear = D.filtering ? ` <button class="btn ghost small" data-act="fclear">Clear</button>` : "";
   if (compact) return `<div class="tltools">${search}<div class="tlrow">${sort}<details class="filterpop tlmore"${B.moreOpen ? " open" : ""} id="tlmore"><summary class="btn ghost small">Filters${D.filtering ? " •" : ""}</summary><div class="pop tlpop">${tags}${bbook}<div class="tltris">${tris}</div>${ranks}${active ? `<p class="tlactive">${active}</p>` : ""}${clear}</div></details></div></div>`;
   return `<div class="benchbar"><div class="libhead">
       <div class="bbtitle"><h1>Bestiary</h1><span class="muted">${D.allC.length} creatures in ${D.tomes.length} book${D.tomes.length === 1 ? "" : "s"}</span></div>
-      <div class="btools">${search}${sort}${tags}${bbook}${tris}</div>
+      <div class="btools">${search}${sort}${tags}${bbook}${fbox}</div>
       ${ranks}
       ${D.filtering ? `<p class="muted">${D.found.all.length} found ${active}${clear}</p>` : ""}
     </div></div>`;
@@ -112,6 +114,7 @@ function benchTomeHtml(D, t) {
       <div class="tpacts"><a class="btn ghost small" href="#entry-${esc(sel)}">Full page →</a>${!READONLY ? (e.fromBook && S.books.get(e.fromBook) ? `<button class="btn ghost small" data-act="editinbook" data-id="${esc(sel)}">Edit in the book</button>` : `<button class="btn ghost small" data-act="edit" data-id="${esc(sel)}">Edit</button>`) : ""}</div></div>
     ${e.image ? `<div class="tpimg">${imageHtml(e.image, e.title, sel)}</div>` : !READONLY && S.assets ? `<div class="tpimg empty"><button class="btn ghost small" data-act="portrait" data-id="${esc(sel)}">Add a picture</button></div>` : ""}
     ${e.body && e.body.trim() ? `<div class="prose">${md(e.body, { entryId: sel })}</div>` : `<p class="tpnone">No lore written yet.</p>`}
+    ${bhCardHtml(e)}
     ${lootHtml(e.loot, "Harvest table", creatureSizeNum(e))}` : `<p class="tpnone">${list.length ? "" : "No creatures here match."}</p>`;
   const right = e ? (e.statblock ? `<div class="tpsb">${statBlockHtml(e.statblock, e.title, "core")}</div>${e.statblock.features ? featuresHtml(e.statblock, sel) : ""}` : `<p class="tpnone">No stat block yet.</p>`)
     + ssEntryHtml(sel, e) + (typeof fxCreatureHtml === "function" && !READONLY ? fxCreatureHtml(sel, e) : "") : "";
