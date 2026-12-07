@@ -1688,7 +1688,7 @@ function vDamage(el) {
   const n = Math.abs(parseInt(box.querySelector(".vhpn").value, 10) || 0); if (!n) return;
   const heal = el.dataset.v === "heal";
   const apply = (cur, max, temp) => { if (heal) return [Math.min(max, cur + n), temp]; let d = n; const tt = Math.min(temp, d); temp -= tt; d -= tt; return [Math.max(0, cur - d), temp]; };
-  const exT = vExOf(t), mode = VTT.dmgMode || "bps";
+  const exT = vExOf(t), mode = "hp"; // (the Exhaust Meter is changed on its own bar; damage here goes to hit points)
   if (!heal && exT && mode === "ex") { const left = Math.max(0, exT.cur - n); vExSave(id, t, { ex: left }); if (!left && exT.cur) toast(`${t.name || "It"}'s Exhaust Meter is broken.`); box.querySelector(".vhpn").value = ""; return; }
   if (t.ref && t.ref.startsWith("s:")) {
     const [, cid, sid] = t.ref.split(":");
@@ -1757,7 +1757,7 @@ function vTokSideHtml(id, t) {
   const sm = t.ref && t.ref.startsWith("s:") ? vSummonOf(t.ref) : null;
   const canFly = gm || mine, fly = Math.max(0, Number(t.fly) || 0);
   const dmgMode = VTT.dmgMode || "bps", exT = !isChar && vExOf(t);
-  const dmgType = canHp && exT ? `<div class="vdmgtype" role="group" aria-label="What the damage hits">${[["bps", "Bludgeoning, piercing, slashing", "B / P / S", "Exhaust first, the rest to HP"], ["ex", "Exhaust only", "Exhaust", "Only the Exhaust Meter"], ["hp", "Other damage types", "HP only", "Skips the Exhaust Meter"]].map(([v, aria, lab, tip]) => `<button type="button" class="${dmgMode === v ? "on" : ""}" data-act="vttdmgmode" data-v="${v}" aria-pressed="${dmgMode === v}" aria-label="${aria}" title="${tip}">${lab}</button>`).join("")}</div>` : "";
+  const dmgType = "";
   const dmg = canHp && (isChar || sm || t.hpMax || vExOf(t)) ? dmgType + `<div class="vhpquick" data-tok="${esc(id)}">${[1, 5, 10].map(n => `<button type="button" data-act="vttdmgq" data-n="${n}" title="Take ${n} damage">−${n}</button>`).join("")}</div><div class="vhpbox" data-tok="${esc(id)}"><input class="vhpn" type="number" min="0" placeholder="0" aria-label="Amount"><button class="btn small danger" data-act="vttdmg" data-v="dmg">Damage</button><button class="btn small" data-act="vttdmg" data-v="heal">Heal</button></div>` : "";
   const pg = (vPageNow() || {}).p || {}, lv = vTokFloor(t);
   const lvlRow = vMaxLevel(pg) > 0 || vMinLevel(pg) < 0 || lv ? `<div class="vflyrow"><span>Standing on</span>${canFly ? `<button class="iconbtn" data-act="vttlvlup" data-v="-1" aria-label="Down a level"${lv > vMinLevel(pg) ? "" : " disabled"}>−</button>` : ""}<strong class="vlvlname">${esc(vLevelName(pg, lv))}</strong>${canFly ? `<button class="iconbtn" data-act="vttlvlup" data-v="1" aria-label="Up a level"${lv < vMaxLevel(pg) ? "" : " disabled"}>+</button>` : ""}</div>` : "";
