@@ -2379,6 +2379,10 @@ body.vttmode footer, body.vttmode .site-foot { display: none; }
 @keyframes vfxdrift { from { transform: translate(0, 0); } to { transform: translate(18%, 6%); } }
 .vfxp { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; display: none; }
 .vstage > .vaoeshow { pointer-events: none; }
+.vrchtok { margin: 10px 0 4px; } .vrchrow { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.vrchrow > span { flex: 1; min-width: 0; display: flex; flex-direction: column; } .vrchrow small { font-size: .78rem; }
+.vrchrow > em { font: 700 .78rem var(--ui); font-style: normal; color: #6fd07a; } .vrchrow.used > em { color: #e07a6a; } .vrchrow.used b { opacity: .6; }
+.vrchtok > .btn { margin-top: 8px; }
 /* the side panel's folded sections */
 .vfold { border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--bg) 55%, var(--panel)); margin: 8px 0; }
 .vfold > summary { display: flex; align-items: center; gap: 8px; padding: 9px 11px; cursor: pointer; list-style: none; font: 700 .95rem var(--ui); user-select: none; }
@@ -11762,6 +11766,9 @@ async function vttAction(a, el, ev) {
   if (a === "vttexfill") { const t = S.vttTokens.get(el.dataset.id), ex = vExOf(t); if (!ex) return;
     if (!vCanEdit() && !((t.ref || "").startsWith("s:") && PLAYER && vPlayerTok(t))) return;
     const max = ex.cur ? ex.max : ex.max + ex.rise; vExSave(el.dataset.id, t, { ex: max, exMax: max }); return; }
+  // Back to the stat block's own meter: full, at its starting size (undoing any growth from refills after breaking).
+  if (a === "vttexreset") { const t = S.vttTokens.get(el.dataset.id); if (!t || !vExOf(t)) return; if (!vCanEdit() && !((t.ref || "").startsWith("s:") && PLAYER && vPlayerTok(t))) return;
+    vExSave(el.dataset.id, t, { ex: "", exMax: "", exRise: "" }); toast("Exhaust Meter reset."); return; }
   if (a === "vttvres") { const t = S.vttTokens.get(el.dataset.id), i = Number(el.dataset.i); if (!t) return; const x = vVehRes(Object.assign({ _id: el.dataset.id }, t)).find(q => q.i === i); if (x) vVehResSet(el.dataset.id, i, x.have + Number(el.dataset.d)); return; }
   if (a === "vttvrest") { vVehRest(el.dataset.id, el.dataset.v === "short" ? "short" : "long"); return; }
   if (a === "vttshipview") { const id = el.dataset.id; VTT.shipView = VTT.shipView || {}; if (el.dataset.v === "") delete VTT.shipView[id]; else VTT.shipView[id] = Number(el.dataset.v); vDraw(); vRefresh(); return; }
@@ -12142,7 +12149,7 @@ function vTokSideHtml(id, t) {
     const steps = canEd ? `<button class="iconbtn" data-act="vttbarstep" data-id="${esc(id)}" data-k="${esc(ek)}" data-v="-1" aria-label="One less">−</button><button class="iconbtn" data-act="vttbarstep" data-id="${esc(id)}" data-k="${esc(ek)}" data-v="1" aria-label="One more">+</button><button class="iconbtn vbaredbtn${open ? " on" : ""}" data-act="vttbared" data-id="${esc(id)}" data-k="${esc(ek)}" aria-expanded="${open}" title="Add, subtract or set an amount" aria-label="Change ${esc(b.label)} by an amount">±</button>` : "";
     const editor = open ? `<div class="vbared"><input type="number" min="0" inputmode="numeric" placeholder="Amount" aria-label="Amount for ${esc(b.label)}"><button class="btn ghost small" data-act="vttbarop" data-op="sub" data-id="${esc(id)}" data-k="${esc(ek)}">− Subtract</button><button class="btn ghost small" data-act="vttbarop" data-op="add" data-id="${esc(id)}" data-k="${esc(ek)}">+ Add</button><button class="btn small" data-act="vttbarop" data-op="set" data-id="${esc(id)}" data-k="${esc(ek)}" title="Set it to this number">Set</button></div>` : "";
     const ctl = !canEd ? (canHp && b.ex ? "" : "") : `<span class="vsbctl">${steps}</span>`;
-    const ctl2 = canHp && b.ex ? `<span class="vsbctl"><button class="btn ghost small" data-act="vttexfill" data-id="${esc(id)}" title="${b.cur ? "Fill the meter back up" : "It broke: refill it" + (vExOf(t).rise ? `, ${vExOf(t).rise} bigger` : "")}">${b.cur ? "Refill" : `Refill${vExOf(t).rise ? " +" + vExOf(t).rise : ""}`}</button></span>` : "";
+    const ctl2 = canHp && b.ex ? `<span class="vsbctl"><button class="btn ghost small" data-act="vttexfill" data-id="${esc(id)}" title="${b.cur ? "Fill the meter back up" : "It broke: refill it" + (vExOf(t).rise ? `, ${vExOf(t).rise} bigger` : "")}">${b.cur ? "Refill" : `Refill${vExOf(t).rise ? " +" + vExOf(t).rise : ""}`}</button><button class="btn ghost small" data-act="vttexreset" data-id="${esc(id)}" title="Back to its stat block's meter: full, at its starting size">Reset</button></span>` : "";
     return `<div class="vsbar${b.ex && !b.cur ? " broken" : ""}"><div class="vsbl"><span>${esc(b.label)}${b.ex && !b.cur ? " · broken" : ""}${gm && b.pvis === "hide" ? ` <small class="vbvn" title="Players can't see this bar">🙈</small>` : gm && b.pvis === "bar" ? ` <small class="vbvn" title="Players see the bar but not the numbers">◐</small>` : ""}</span>${b.vis === "full" ? `<strong>${b.cur}<small> / ${b.max}${b.temp ? ` · +${b.temp} temp` : ""}</small></strong>` : `<strong class="muted">${b.cur <= 0 ? "Down" : (b.cur / b.max) > .5 ? "Healthy" : (b.cur / b.max) > .25 ? "Hurt" : "Badly hurt"}</strong>`}${ctl}${ctl2}</div>${b.box && b.max <= 30 ? resPipsHtml(b.cur, b.max, b.color, canEd ? j => `data-act="vttbarpip" data-id="${esc(id)}" data-k="${esc(ek)}" data-j="${j}" aria-label="${esc(b.label)} ${j + 1}"` : null) : `<div class="vsbt"><i style="width:${pct}%;background:${b.hp ? hpc : b.color}"></i>${b.temp ? `<b style="width:${Math.min(100, (b.temp / b.max) * 100)}%"></b>` : ""}</div>`}${editor}</div>`; }).join("")}</div>` : "";
   // A character's other bars (resources) go in its Resources section; only hit points stay at the top.
   const topBars = isChar ? bars.filter(b => b.hp) : bars, restBars = isChar ? bars.filter(b => !b.hp) : [], barHtml = barRow(topBars);
@@ -12196,7 +12203,7 @@ function vTokSideHtml(id, t) {
   else body = gm ? `<p class="muted small">A token with no library link. Use Options to set its name, size and HP.</p>` : "";
   const order = gm ? `<div class="vflyrow vorder"><span>Order</span><div class="seg"><button type="button" data-act="vtttokz" data-v="back" title="Send to the back ([ key twice)">⇊ Back</button><button type="button" data-act="vtttokz" data-v="down" title="Send backward ([)">↓</button><button type="button" data-act="vtttokz" data-v="up" title="Bring forward (])">↑</button><button type="button" data-act="vtttokz" data-v="front" title="Bring to the front">⇈ Front</button></div></div>` : "";
   // Folded sections (each remembers whether it's open): what's needed mid-fight first, the token's own settings last.
-  const conds = vCondSideHtml(id, t, canFly), cl = vTokConds(t), fx = (typeof vPfxTokCastHtml === "function" ? vPfxTokCastHtml(id, t) : "") + (typeof vAoeTokHtml === "function" ? vAoeTokHtml(id, t) : "");
+  const conds = vCondSideHtml(id, t, canFly), cl = vTokConds(t), fx = (typeof vPfxTokCastHtml === "function" ? vPfxTokCastHtml(id, t) : "") + (typeof vAoeTokHtml === "function" ? vAoeTokHtml(id, t) : "") + (typeof vRchTokHtml === "function" ? vRchTokHtml(id, t) : "");
   const tokPart = shipRow + mountRow + (mt || onShip ? "" : lvlRow + flyRow) + order + vTokLightHtml(id, t, canFly);
   const isSb = !c && body.includes("vssb");
   return head + barHtml + (gm ? vInitTokBtn(id, t) : "")
@@ -19546,6 +19553,33 @@ document.addEventListener("click", ev => { const b = ev.target.closest && ev.tar
   else if (a === "vaoerot" && st) vAoeSet(id, Object.assign({}, st, { r: (((st.r || 0) + Number(b.dataset.v)) % 4 + 4) % 4 }));
   else if (a === "vaoehide") vAoeSet(id, null); });
 
+// ----- Recharge actions on a creature's token -----
+// Each action whose name says Recharge (Fire Breath (Recharge 5–6)) is listed with whether it's ready. Use marks it
+// spent (the stat block below shows it locked too); Roll throws the d6 and brings it back on the number or higher;
+// "Roll all" does every spent one at once, for the start of the creature's turn. Kept on the token (t.rch).
+function vRchActs(t) {
+  const e = t && t.ref && /^e:/.test(t.ref) && S.entries.get(t.ref.slice(2)), f = t && t.form && S.entries.get(t.form), sb = (f && f.statblock) || (e && e.statblock); if (!sb || !sb.features) return [];
+  const out = [], re = /\*\*\*([^*]+?)\*\*\*/g; let m;
+  while ((m = re.exec(String(sb.features)))) { const raw = m[1]; if (!/recharge/i.test(raw)) continue; const key = rchKey(raw); if (out.some(o => o.key === key)) continue;
+    const n = raw.match(/recharge\s*(\d)/i), how = (raw.match(/\(([^)]*recharge[^)]*)\)/i) || [])[1] || "Recharge";
+    out.push({ key, name: raw.replace(/\s*\([^)]*\)/g, "").replace(/[.:]\s*$/, "").trim(), min: n ? Number(n[1]) : 0, how: how.trim() }); }
+  return out;
+}
+function vRchTokHtml(id, t) {
+  const acts = vRchActs(t); if (!acts.length) return ""; const used = new Set(t.rch || []), can = vCanEdit() || (typeof vPlayerTok === "function" && vPlayerTok(t)), spent = acts.filter(a => used.has(a.key) && a.min);
+  return `<div class="vrchtok"><span class="vlab">Recharge</span>${acts.map(a => { const off = used.has(a.key);
+      return `<div class="vrchrow${off ? " used" : ""}"><span><b>${esc(a.name)}</b><small class="muted">${esc(a.how)}</small></span><em>${off ? "Used" : "Ready"}</em>
+        ${can ? (off ? `${a.min ? `<button class="btn small" data-act="vrchroll" data-id="${esc(id)}" data-k="${esc(a.key)}" title="Roll a d6: ${a.min}+ brings it back">🎲 Roll</button>` : ""}<button class="btn small ghost" data-act="vrchset" data-id="${esc(id)}" data-k="${esc(a.key)}" title="It's back">Ready</button>` : `<button class="btn small ghost" data-act="vrchset" data-id="${esc(id)}" data-k="${esc(a.key)}" title="Mark it used until it recharges">Use</button>`) : ""}</div>`; }).join("")}
+    ${can && spent.length > 1 ? `<button class="btn small" data-act="vrchall" data-id="${esc(id)}">🎲 Roll all spent (${spent.length})</button>` : ""}</div>`;
+}
+function vRchSave(id, list) { const t = S.vttTokens.get(id); if (!t) return; S.vttTokens.set(id, Object.assign({}, t, { rch: list })); vPatch("vtttokens/" + id, { rch: list }); vRefresh(); }
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=vrchset],[data-act=vrchroll],[data-act=vrchall]"); if (!b) return;
+  const id = b.dataset.id, t = S.vttTokens.get(id); if (!t) return; const acts = vRchActs(t), used = new Set(t.rch || []), a = b.dataset.act;
+  if (a === "vrchset") { used.has(b.dataset.k) ? used.delete(b.dataset.k) : used.add(b.dataset.k); vRchSave(id, [...used]); return; }
+  const roll = list => list.map(x => { const r = 1 + Math.floor(Math.random() * 6), back = r >= x.min; if (back) used.delete(x.key); return `${x.name}: ${r}${back ? " — recharged" : ""}`; });
+  const res = a === "vrchroll" ? roll(acts.filter(x => x.key === b.dataset.k && x.min)) : roll(acts.filter(x => used.has(x.key) && x.min));
+  vRchSave(id, [...used]); if (res.length) toast(`🎲 ${t.name || "Recharge"} · ${res.join(" · ")}`); });
+
 // ===== Villages =====
 // After the research on medieval villages: most people lived in nucleated villages — houses along a street (a "row" or street
 // village), round a green, or at a crossroads — each on a toft (the house and its yard) with a croft (a long garden plot)
@@ -22341,6 +22375,7 @@ function rchLocked(ctx, key) {
   const [kind, a, b] = String(ctx).split(":");
   if (kind === "cb") { const en = S.encs && S.encs.get(a), c = en && encItems(en).find(x => x.uid === b); return !!(c && (c.locked || []).includes(key)); }
   if (kind === "sm") { const ch = S.chars.get(a), s = ch && smList(ch).find(x => x.id === b); return !!(s && (s.locked || []).includes(key)); }
+  if (kind === "e" && /^tok-/.test(a) && S.vttTokens) { const t = S.vttTokens.get(a.slice(4)); if (t) return (t.rch || []).includes(key); } // (a token on the tabletop: kept on the token)
   return RCH.has(ctx + "|" + key);
 }
 function rchWrap(html, ctx) {
@@ -22361,6 +22396,7 @@ function rchToggle(ctx, key) {
   const [kind, a, b] = String(ctx).split(":"), flip = list => { const s = new Set(list || []); s.has(key) ? s.delete(key) : s.add(key); return [...s]; };
   if (kind === "cb") { if (READONLY) return; encSave(a, en => { en.list = en.list.map(c => c.uid === b ? Object.assign(c, { locked: flip(c.locked) }) : c); }); }
   else if (kind === "sm") { if (READONLY && !PLAYER) return; charChange(a, x => { x.summons = smList(x).map(s => s.id === b ? Object.assign({}, s, { locked: flip(s.locked) }) : s); }); }
+  else if (kind === "e" && /^tok-/.test(a) && S.vttTokens && S.vttTokens.get(a.slice(4))) { if (READONLY && !PLAYER) return; const id = a.slice(4), t = S.vttTokens.get(id), rch = flip(t.rch); S.vttTokens.set(id, Object.assign({}, t, { rch })); vPatch("vtttokens/" + id, { rch }); if (typeof vRefresh === "function") vRefresh(); }
   else { const k = ctx + "|" + key; RCH.has(k) ? RCH.delete(k) : RCH.add(k); render(); }
 }
 document.addEventListener("click", ev => {

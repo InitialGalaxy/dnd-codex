@@ -2378,6 +2378,10 @@ body.vttmode footer, body.vttmode .site-foot { display: none; }
 @keyframes vfxdrift { from { transform: translate(0, 0); } to { transform: translate(18%, 6%); } }
 .vfxp { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; display: none; }
 .vstage > .vaoeshow { pointer-events: none; }
+.vrchtok { margin: 10px 0 4px; } .vrchrow { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.vrchrow > span { flex: 1; min-width: 0; display: flex; flex-direction: column; } .vrchrow small { font-size: .78rem; }
+.vrchrow > em { font: 700 .78rem var(--ui); font-style: normal; color: #6fd07a; } .vrchrow.used > em { color: #e07a6a; } .vrchrow.used b { opacity: .6; }
+.vrchtok > .btn { margin-top: 8px; }
 /* the side panel's folded sections */
 .vfold { border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--bg) 55%, var(--panel)); margin: 8px 0; }
 .vfold > summary { display: flex; align-items: center; gap: 8px; padding: 9px 11px; cursor: pointer; list-style: none; font: 700 .95rem var(--ui); user-select: none; }

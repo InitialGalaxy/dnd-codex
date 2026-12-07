@@ -375,6 +375,7 @@ function rchLocked(ctx, key) {
   const [kind, a, b] = String(ctx).split(":");
   if (kind === "cb") { const en = S.encs && S.encs.get(a), c = en && encItems(en).find(x => x.uid === b); return !!(c && (c.locked || []).includes(key)); }
   if (kind === "sm") { const ch = S.chars.get(a), s = ch && smList(ch).find(x => x.id === b); return !!(s && (s.locked || []).includes(key)); }
+  if (kind === "e" && /^tok-/.test(a) && S.vttTokens) { const t = S.vttTokens.get(a.slice(4)); if (t) return (t.rch || []).includes(key); } // (a token on the tabletop: kept on the token)
   return RCH.has(ctx + "|" + key);
 }
 function rchWrap(html, ctx) {
@@ -395,6 +396,7 @@ function rchToggle(ctx, key) {
   const [kind, a, b] = String(ctx).split(":"), flip = list => { const s = new Set(list || []); s.has(key) ? s.delete(key) : s.add(key); return [...s]; };
   if (kind === "cb") { if (READONLY) return; encSave(a, en => { en.list = en.list.map(c => c.uid === b ? Object.assign(c, { locked: flip(c.locked) }) : c); }); }
   else if (kind === "sm") { if (READONLY && !PLAYER) return; charChange(a, x => { x.summons = smList(x).map(s => s.id === b ? Object.assign({}, s, { locked: flip(s.locked) }) : s); }); }
+  else if (kind === "e" && /^tok-/.test(a) && S.vttTokens && S.vttTokens.get(a.slice(4))) { if (READONLY && !PLAYER) return; const id = a.slice(4), t = S.vttTokens.get(id), rch = flip(t.rch); S.vttTokens.set(id, Object.assign({}, t, { rch })); vPatch("vtttokens/" + id, { rch }); if (typeof vRefresh === "function") vRefresh(); }
   else { const k = ctx + "|" + key; RCH.has(k) ? RCH.delete(k) : RCH.add(k); render(); }
 }
 document.addEventListener("click", ev => {
