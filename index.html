@@ -19555,8 +19555,8 @@ document.addEventListener("click", ev => { const b = ev.target.closest && ev.tar
 
 // ----- Recharge actions on a creature's token -----
 // Each action whose name says Recharge (Fire Breath (Recharge 5–6)) is listed with whether it's ready. Use marks it
-// spent (the stat block below shows it locked too); Roll throws the d6 and brings it back on the number or higher;
-// "Roll all" does every spent one at once, for the start of the creature's turn. Kept on the token (t.rch).
+// spent (the stat block below shows it locked too); Ready brings it back (the GM rolls for it at the table). Kept on
+// the token (t.rch).
 function vRchActs(t) {
   const e = t && t.ref && /^e:/.test(t.ref) && S.entries.get(t.ref.slice(2)), f = t && t.form && S.entries.get(t.form), sb = (f && f.statblock) || (e && e.statblock); if (!sb || !sb.features) return [];
   const out = [], re = /\*\*\*([^*]+?)\*\*\*/g; let m;
@@ -19566,19 +19566,15 @@ function vRchActs(t) {
   return out;
 }
 function vRchTokHtml(id, t) {
-  const acts = vRchActs(t); if (!acts.length) return ""; const used = new Set(t.rch || []), can = vCanEdit() || (typeof vPlayerTok === "function" && vPlayerTok(t)), spent = acts.filter(a => used.has(a.key) && a.min);
+  const acts = vRchActs(t); if (!acts.length) return ""; const used = new Set(t.rch || []), can = vCanEdit() || (typeof vPlayerTok === "function" && vPlayerTok(t));
   return `<div class="vrchtok"><span class="vlab">Recharge</span>${acts.map(a => { const off = used.has(a.key);
       return `<div class="vrchrow${off ? " used" : ""}"><span><b>${esc(a.name)}</b><small class="muted">${esc(a.how)}</small></span><em>${off ? "Used" : "Ready"}</em>
-        ${can ? (off ? `${a.min ? `<button class="btn small" data-act="vrchroll" data-id="${esc(id)}" data-k="${esc(a.key)}" title="Roll a d6: ${a.min}+ brings it back">🎲 Roll</button>` : ""}<button class="btn small ghost" data-act="vrchset" data-id="${esc(id)}" data-k="${esc(a.key)}" title="It's back">Ready</button>` : `<button class="btn small ghost" data-act="vrchset" data-id="${esc(id)}" data-k="${esc(a.key)}" title="Mark it used until it recharges">Use</button>`) : ""}</div>`; }).join("")}
-    ${can && spent.length > 1 ? `<button class="btn small" data-act="vrchall" data-id="${esc(id)}">🎲 Roll all spent (${spent.length})</button>` : ""}</div>`;
+        ${can ? (off ? `<button class="btn small ghost" data-act="vrchset" data-id="${esc(id)}" data-k="${esc(a.key)}" title="It's back">Ready</button>` : `<button class="btn small ghost" data-act="vrchset" data-id="${esc(id)}" data-k="${esc(a.key)}" title="Mark it used until it recharges">Use</button>`) : ""}</div>`; }).join("")}</div>`;
 }
 function vRchSave(id, list) { const t = S.vttTokens.get(id); if (!t) return; S.vttTokens.set(id, Object.assign({}, t, { rch: list })); vPatch("vtttokens/" + id, { rch: list }); vRefresh(); }
-document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=vrchset],[data-act=vrchroll],[data-act=vrchall]"); if (!b) return;
-  const id = b.dataset.id, t = S.vttTokens.get(id); if (!t) return; const acts = vRchActs(t), used = new Set(t.rch || []), a = b.dataset.act;
-  if (a === "vrchset") { used.has(b.dataset.k) ? used.delete(b.dataset.k) : used.add(b.dataset.k); vRchSave(id, [...used]); return; }
-  const roll = list => list.map(x => { const r = 1 + Math.floor(Math.random() * 6), back = r >= x.min; if (back) used.delete(x.key); return `${x.name}: ${r}${back ? " — recharged" : ""}`; });
-  const res = a === "vrchroll" ? roll(acts.filter(x => x.key === b.dataset.k && x.min)) : roll(acts.filter(x => used.has(x.key) && x.min));
-  vRchSave(id, [...used]); if (res.length) toast(`🎲 ${t.name || "Recharge"} · ${res.join(" · ")}`); });
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=vrchset]"); if (!b) return;
+  const id = b.dataset.id, t = S.vttTokens.get(id); if (!t) return; const used = new Set(t.rch || []);
+  used.has(b.dataset.k) ? used.delete(b.dataset.k) : used.add(b.dataset.k); vRchSave(id, [...used]); });
 
 // ===== Villages =====
 // After the research on medieval villages: most people lived in nucleated villages — houses along a street (a "row" or street
