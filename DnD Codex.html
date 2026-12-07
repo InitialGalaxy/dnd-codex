@@ -19192,7 +19192,11 @@ function vPfxCastBar() { const v = document.getElementById("vview"); if (!v) ret
 // The area to aim with: the spell's (the rules), else the instant (or lingering) effect's own.
 function vPfxCastArea(c) { if (c.aoe && c.aoe.size) return c.aoe; const d = (c.phases.i || c.phases.l || {}).d; const a = d && fxAreaOf(d); return a ? { shape: a.shape, size: Number(a.size) || 0, w: a.w } : null; }
 // The scale for an effect to fill an area: its own area as made, against the one wanted.
-function vPfxScaleFor(d, ar) { const own = d && fxAreaOf(d); if (!own || !ar || !Number(own.size)) return 1; const want = own.shape === "sphere" && ar.shape === "cube" ? ar.size / 2 : ar.size; return want / Number(own.size); }
+// An effect with a patch of ground is as big as that patch (its own Area setting can be out of step with it); otherwise
+// its Area setting says. A circle or sphere is measured by its radius, a square or cube by its side, a cone or line by its length.
+function vPfxScaleFor(d, ar) { if (!d || !ar || !(Number(ar.size) > 0)) return 1; const want = (ownRound) => ownRound ? (ar.shape === "cube" ? ar.size / 2 : ar.size) : (ar.shape === "sphere" ? ar.size * 2 : ar.size);
+  const G = d.ground; if (G && Number(G.r) > 0) { const sh = G.shape || "circle"; return (sh === "cone" || sh === "line" ? ar.size : want(sh === "circle")) / (Number(G.r) * 5); }
+  const own = fxAreaOf(d); if (!own || !Number(own.size)) return 1; return (own.shape === "cone" || own.shape === "line" ? ar.size : want(own.shape === "sphere")) / Number(own.size); }
 document.addEventListener("click", ev => { if (ev.target.closest && ev.target.closest("[data-act=vpfxcancel]")) vPfxCastEnd(); });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && VPFX.cast) vPfxCastEnd(); });
 // The press: like placing an effect, but from the caster and with the spell's phases.
