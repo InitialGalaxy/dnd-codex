@@ -848,7 +848,7 @@ body.arcfull .jgm { opacity: .35; } body.arcfull .jgm:hover { opacity: 1; }
 .jhand .jcardc { width: 148px; } .jhand .jcardc b { font-size: .86rem; overflow-wrap: anywhere; }
 .jdrows { display: grid; gap: 18px; } .jdrow h3 { margin: 0 0 8px; font: 700 .8rem var(--ui); letter-spacing: .14em; text-transform: uppercase; color: #cfc19a; }
 /* ----- Behemoth Bounty setup: form on the left, the rules leaflet on the right (PC) ----- */
-.arcsplit { display: grid; gap: 26px; align-items: start; }
+.arcsplit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; align-items: start; }
 @media (min-width: 1100px) { .arcsplit { grid-template-columns: minmax(420px, 1fr) minmax(520px, 1.15fr); } .arcsplit > .jpanel { max-width: none; position: sticky; top: 84px; } .jrulesbtn { display: none !important; } }
 @media (max-width: 1099px) { .jrules { display: none; } .jrulesw.open .jrules { display: block; margin-top: 12px; } }
 .jrules { --ink: #231a12; --red: #b5281d; --mustard: #d9a21b; --orange: #d4631c; --brown: #6b3b17; position: relative; color: var(--ink); padding: 0 34px 26px; border-radius: 3px;
@@ -1006,6 +1006,20 @@ body.arcfull .mmgm { opacity: .4; } body.arcfull .mmgm:hover { opacity: 1; }
 .mmminip { display: grid; grid-template-columns: repeat(3, 34px); gap: 5px; padding: 7px; background: #1f3b2a; border: 5px solid #5a371c; border-radius: 6px; }
 .mmminip i { width: 34px; height: 34px; border-radius: 4px; background: #c59a62; } .mmminip i.oa { box-shadow: 0 0 0 2px #3a7fd0; } .mmminip i.ob { box-shadow: 0 0 0 2px #c8463c; } .mmminip i.e { background: none; border: 1px dashed rgba(220,240,210,.25); }
 .mmban { background: linear-gradient(90deg, #6e1f1a, #8a2a1e) !important; }
+/* Monster Mashers' rules leaflet: the Behemoth Bounty leaflet, in tavern red and gold */
+.mmsplit > .mmhub { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); align-content: start; margin-top: 0; }
+.mmsplit > .mmform { margin-top: 0; }
+@media (min-width: 1100px) { .mmsplit > .mmhub, .mmsplit > .mmform { position: sticky; top: 84px; } }
+.mmleaf { --red: #9e1f18; --mustard: #d9a21b; --orange: #b8572a; --brown: #5a2a12; }
+.mmleaf .rtitle { color: var(--red); }
+.rgem { display: inline-block; width: 10px; height: 10px; transform: rotate(45deg); border: 1px solid #231a12; margin-right: 4px; background: #d8d1c0; } .rgem.r-u { background: #4fb26a; } .rgem.r-r { background: #3a8fd8; } .rgem.r-l { background: #e0a02a; }
+.rexample { margin: 8px 0 10px; padding: 10px 12px; border: 2px dashed var(--ink); border-radius: 8px; background: rgba(255,255,255,.25); }
+.rexample > b { font: 900 italic .95rem "Alegreya Sans", sans-serif; text-transform: uppercase; color: var(--red); }
+.rexrow { display: flex; align-items: center; justify-content: center; gap: 0; margin: 8px 0; } .rexrow .mmt { --t: 80px; }
+.rvs { padding: 3px 8px; margin: 0 -4px; z-index: 2; border-radius: 4px; background: var(--ink); color: var(--mustard); font: 800 .78rem "Alegreya Sans", sans-serif; transform: rotate(-4deg); }
+.rexample p { margin: 0; font-size: .92rem; }
+.rhint.rwarn { background: #e8c7a0; transform: rotate(1deg); } .rhint.rwarn > b { color: #5a2a12; }
+.mmleaf .rhint + .rhint { margin-top: 4px; }
 /* ===== Supplement books: the bookcase ===== */
 body.casemode main { max-width: none; padding: 0; }
 .casepage { display: flex; flex-direction: column; min-height: calc(100dvh - var(--toph, 60px)); background: radial-gradient(ellipse 60% 55% at 50% 45%, rgba(255,190,120,.07), transparent 70%), linear-gradient(180deg, var(--bg), #0b0e14); }
@@ -23140,14 +23154,14 @@ function mmCabArt() { return `<span class="mmcab"><span class="mmminip">${["a", 
 function viewMmHome() {
   const g = mmGame(), chars = mmPlayable();
   return `<section class="arcset tavernbg mmhome"><a class="arcback" href="#arcade">← The Arcade</a><h1 class="mmtitle">Monster Mashers</h1><p class="jsub">Lay your mashers. Crush your rival. Win the Stake.</p>
-    <div class="mmhub">
+    <div class="arcsplit mmsplit"><div class="mmhub">
       ${g ? `<a class="mmcard live" href="#arcade-mm"><b>A match is on</b><span>${esc(g.seats[0].name)} versus ${esc(g.seats[1].name)}. ${READONLY ? "Take your seat" : "Open the TV"}.</span></a>` : ""}
       ${!READONLY ? `<a class="mmcard" href="#arcade-mmnew"><b>Set up a match</b><span>Player against player, or against an NPC, on the TV. Stakes and all.</span></a>` : ""}
       <a class="mmcard" href="#arcade-mmprac"><b>Practise against an NPC</b><span>Just you and the table, on this screen. No Stake.</span></a>
       <a class="mmcard" href="#arcade-mmdeck"><b>${READONLY ? "Your deck" : "Decks"}</b><span>Pick the ten mashers ${READONLY ? "you bring" : "each character brings"} to the Pit.</span></a>
       ${!READONLY ? `<a class="mmcard" href="#arcade-mmedit"><b>The carver's bench</b><span>Make and edit mashers, and give them to characters.</span></a>` : ""}
     </div>
-    <details class="mmrules"><summary>How to play</summary>${mmRulesHtml()}</details></section>`; }
+    ${mmLeafletHtml()}</div></section>`; }
 const mmPlayable = () => [...(S.chars || new Map())].filter(([, c]) => !c.hidden).sort((a, b) => String(a[1].name).localeCompare(b[1].name));
 function mmRulesHtml() { return `<ol><li>Each player draws five mashers into their <b>claw</b>. The opening roll decides who chooses to lay first.</li>
   <li>On your turn, lay one masher on any empty square. Compare its edges with any touching enemy tile: where your fangs are <b>higher</b>, the enemy tile is <b>mashed</b> and becomes yours. Equal fangs do nothing. Then draw a masher.</li>
@@ -23163,10 +23177,10 @@ function viewMmNew() {
     <label class="fl mm-npcw"${def === "npc" ? "" : " hidden"}><span>Skill</span><select class="mm-skill">${Object.entries(MM_SKILL).map(([v, t]) => `<option value="${v}"${v === "experienced" ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     <label class="fl"><span>Their Stake</span><input class="mm-stake" placeholder="${k === 0 ? "Basilisk eye" : "Wyvern stinger + 20 gp"}" maxlength="80"></label></div>`;
   return `<section class="arcset tavernbg"><a class="arcback" href="#arcade-mmhome">← Monster Mashers</a><h1 class="mmtitle">Set up a match</h1><p class="jsub">Every proper game is played for a monster part.</p>
-    <form id="mmnew" class="mmform">${seat(0, "char")}<div class="mmvsword">versus</div>${seat(1, "npc")}
+    <div class="arcsplit mmsplit"><form id="mmnew" class="mmform">${seat(0, "char")}<div class="mmvsword">versus</div>${seat(1, "npc")}
       <label class="mmcheck"><input type="checkbox" id="mm-high"> <span><b>High Stakes</b>: the winner also takes one masher of their choice from the loser's deck</span></label>
       <p class="jhint">NPCs bring ten random mashers: novices mostly Commons, veterans the rarest tiles they can. They lay the masher that mashes the most (ties: the most fangs); experienced and veteran NPCs also avoid leaving a 0-fang edge facing an empty square.</p>
-      <button class="jbtn big" type="submit">Swear the Stake and roll</button><p class="mmoath">“Mashed fair, paid fair.”</p></form></section>`; }
+      <button class="jbtn big" type="submit">Swear the Stake and roll</button><p class="mmoath">“Mashed fair, paid fair.”</p></form>${mmLeafletHtml()}</div></section>`; }
 function mmNewSeats(f) { return [0, 1].map(k => { const w = f.querySelectorAll(".mmvs")[k], kind = w.querySelector(".mm-kind").value, stake = w.querySelector(".mm-stake").value.trim();
   if (kind === "npc") { const skill = w.querySelector(".mm-skill").value; return { kind, name: w.querySelector(".mm-npc").value.trim() || "NPC", skill, deck: mmNpcDeck(skill), stake, img: "" }; }
   const cid = w.querySelector(".mm-cid").value, c = S.chars.get(cid) || {}; return { kind, cid, name: c.name || "Player", img: c.token || c.image || "", deck: mmColl(cid).deck, stake }; }); }
@@ -23183,7 +23197,7 @@ function viewMmPrac() {
   return `<section class="arcset tavernbg"><a class="arcback" href="#arcade-mmhome">← Monster Mashers</a><h1 class="mmtitle">Practice</h1><p class="jsub">A friendly game at the back table. Nothing is staked.</p>
     <form id="mmprac" class="mmform small"><label class="fl"><span>Play as</span><select id="mp-cid">${chars.map(([id, c]) => `<option value="${esc(id)}"${id === me ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
       <label class="fl"><span>Against</span><select id="mp-skill">${Object.entries(MM_SKILL).map(([v, t]) => `<option value="${v}">${t} NPC</option>`).join("")}</select></label>
-      <button class="jbtn big" type="submit">Sit down and roll</button></form></section>`; }
+      <button class="jbtn big" type="submit">Sit down and roll</button></form><div style="margin-top:14px">${mmLeafletHtml()}</div></section>`; }
 // Decks: pick ten from a character's collection.
 function viewMmDeck() {
   const chars = mmPlayable(); let me = MM.deckFor; if (!me) { try { me = localStorage.getItem(MM_ME_KEY) || ""; } catch (e) {} }
@@ -23298,6 +23312,52 @@ document.addEventListener("submit", ev => {
 document.addEventListener("input", ev => { if (ev.target.closest && ev.target.closest("#mmedit")) mmEdPaint(); });
 document.addEventListener("change", ev => { if (ev.target.closest && ev.target.closest("#mmedit")) mmEdPaint(); if (ev.target.classList && ev.target.classList.contains("mm-kind")) mmKindPaint();
   if (ev.target.id === "md-cid") { MM.deckFor = ev.target.value; MM.deckSel = null; try { if (READONLY) localStorage.setItem(MM_ME_KEY, ev.target.value); } catch (e) {} render(); } });
+
+// ----- the rules leaflet (same retro board-game style as Behemoth Bounty's) -----
+function mmLeafletHtml() {
+  const n = k => `<b class="rnum">${k}</b>`;
+  const owl = { name: "Owlbear", kin: "Monstrosity", rar: "u", f: [4, 2, 1, 4] }, wolf = { name: "Dire Wolf", kin: "Beast", rar: "c", f: [2, 2, 3, 1] };
+  return `<div class="jrulesw"><button type="button" class="jbtn ghost jrulesbtn" data-act="arcrulestog">📜 How to play</button>
+  <article class="jrules mmleaf" aria-label="Rules of play">
+    <div class="rstripe" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <header class="rhead"><span class="rage">For 2 players<br>Ages 10 &amp; up</span>
+      <h2 class="rtitle">Monster<br>Mashers</h2><p class="rsub">The Tavern Tile Game · Rules of Play</p></header>
+    <div class="rcols">
+      <section><h3>Object of the Game</h3>
+        <p>Lay your carved monster tiles into the Pit and <b>mash</b> your rival's. When the Pit is full, <b>control more mashers than your opponent</b> and the Stake is yours!</p></section>
+      <section><h3>Equipment</h3>
+        <ul class="requip"><li><b>1 Pit</b>: a board of nine squares, three by three</li><li><b>2 decks of 10 mashers</b>, one per player</li><li><b>1 die</b> for the opening roll</li><li><b>The Stake</b>: a harvested monster part from each player</li></ul>
+        <p>Each masher has <b>fangs</b> notched into its four edges, from 0 to 5, plus its <b>kin</b> and <b>rarity</b>.</p>
+        <table class="rtable"><thead><tr><th>Rarity</th><th>Most fangs</th><th>Per deck</th></tr></thead>
+          <tbody>${Object.entries(MM_RAR).map(([k, r]) => `<tr><td><i class="rgem r-${k}"></i> ${r[0]}</td><td>${r[1]}</td><td>${r[2] > 10 ? "No limit" : r[2]}</td></tr>`).join("")}</tbody></table>
+        <p>A deck is exactly <b>ten</b> mashers, with no two alike (except Commons, up to two). Any tile carved over its limit is <b>crooked</b> and thrown in the fire!</p></section>
+      <section><h3>The Stake</h3>
+        <ol class="rsteps"><li>${n(1)}<b>OFFER.</b> Each player puts a monster part beside the Pit.</li>
+          <li>${n(2)}<b>WEIGH.</b> Both agree the parts are of fair and equal worth. Add coin if one is lesser.</li>
+          <li>${n(3)}<b>SWEAR.</b> Touch the other's part and say <i>"Mashed fair, paid fair."</i></li>
+          <li>${n(4)}<b>CLAIM.</b> The winner takes both parts. A draw returns them.</li></ol>
+        <p><b>High Stakes:</b> if both agree, the winner also takes <b>one masher of their choice</b> from the loser's deck.</p></section>
+      <section><h3>Starting the Game</h3>
+        <ol class="rsteps"><li>${n(1)}Each player shuffles their deck and draws <b>five</b> mashers: their <b>claw</b>. Keep it hidden!</li>
+          <li>${n(2)}Each player rolls a die. The higher roll chooses who lays first.</li></ol></section>
+      <section><h3>How to Play</h3><p>Players take turns. On your turn:</p>
+        <ol class="rsteps"><li>${n(1)}<b>LAY.</b> Place one masher from your claw on any empty square.</li>
+          <li>${n(2)}<b>MASH.</b> Compare each edge with the touching edge of any <b>enemy</b> masher beside it (never diagonal). Where your fangs are <b>higher</b>, the enemy is mashed and becomes yours. Equal fangs do nothing.</li>
+          <li>${n(3)}<b>DRAW.</b> Draw one masher into your claw, if any remain.</li></ol>
+        <div class="rexample"><b>Example</b><div class="rexrow">${mmTileHtml(wolf, "b", { cls: "mini" })}<span class="rvs">2 vs 4</span>${mmTileHtml(owl, "a", { cls: "mini" })}</div>
+          <p>You lay your <b>Owlbear</b> beside your rival's <b>Dire Wolf</b>. Its left edge shows <b>4</b> fangs against the Wolf's <b>2</b>: the Wolf is mashed and becomes yours!</p></div>
+        <p>Only the masher just laid can mash. Tiles already in the Pit can change hands many times!</p></section>
+      <section class="rwin"><h3>Winning the Game</h3>
+        <p>The game ends the moment the <b>ninth square</b> is filled. Count the mashers that are yours.</p>
+        <p><b>The last bite:</b> the player who did <b>not</b> lay the final masher adds <b>one</b> to their count.</p>
+        <p><b>More mashers wins</b> and claims the Stake. A tie at five apiece is a <b>stalemate</b>: take back your Stakes, or play a <b>Grudge Match</b>, where the loser of the opening roll chooses who goes first.</p>
+        <p>All mashers return to their owners afterwards.</p></section>
+      <aside class="rhint"><b>Gambler's Hint</b><p>Old hands often choose to go <b>second</b>: they lay one fewer masher, but they get the last bite. Never leave a 0-fang edge facing an empty square!</p></aside>
+      <aside class="rhint rwarn"><b>Beware the Welcher!</b><p>A player who won't pay their Stake will find no seat at any Pit, and few fair prices, for a very, very long time.</p></aside>
+    </div>
+    <footer class="rfoot"><span>Dryrones Game Co.</span><span>Rules of Play · No. 2</span></footer>
+  </article></div>`;
+}
 
 // ---------- DnD Codex ----------
 const TYPES = [

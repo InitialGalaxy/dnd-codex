@@ -847,7 +847,7 @@ body.arcfull .jgm { opacity: .35; } body.arcfull .jgm:hover { opacity: 1; }
 .jhand .jcardc { width: 148px; } .jhand .jcardc b { font-size: .86rem; overflow-wrap: anywhere; }
 .jdrows { display: grid; gap: 18px; } .jdrow h3 { margin: 0 0 8px; font: 700 .8rem var(--ui); letter-spacing: .14em; text-transform: uppercase; color: #cfc19a; }
 /* ----- Behemoth Bounty setup: form on the left, the rules leaflet on the right (PC) ----- */
-.arcsplit { display: grid; gap: 26px; align-items: start; }
+.arcsplit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; align-items: start; }
 @media (min-width: 1100px) { .arcsplit { grid-template-columns: minmax(420px, 1fr) minmax(520px, 1.15fr); } .arcsplit > .jpanel { max-width: none; position: sticky; top: 84px; } .jrulesbtn { display: none !important; } }
 @media (max-width: 1099px) { .jrules { display: none; } .jrulesw.open .jrules { display: block; margin-top: 12px; } }
 .jrules { --ink: #231a12; --red: #b5281d; --mustard: #d9a21b; --orange: #d4631c; --brown: #6b3b17; position: relative; color: var(--ink); padding: 0 34px 26px; border-radius: 3px;
@@ -1005,6 +1005,20 @@ body.arcfull .mmgm { opacity: .4; } body.arcfull .mmgm:hover { opacity: 1; }
 .mmminip { display: grid; grid-template-columns: repeat(3, 34px); gap: 5px; padding: 7px; background: #1f3b2a; border: 5px solid #5a371c; border-radius: 6px; }
 .mmminip i { width: 34px; height: 34px; border-radius: 4px; background: #c59a62; } .mmminip i.oa { box-shadow: 0 0 0 2px #3a7fd0; } .mmminip i.ob { box-shadow: 0 0 0 2px #c8463c; } .mmminip i.e { background: none; border: 1px dashed rgba(220,240,210,.25); }
 .mmban { background: linear-gradient(90deg, #6e1f1a, #8a2a1e) !important; }
+/* Monster Mashers' rules leaflet: the Behemoth Bounty leaflet, in tavern red and gold */
+.mmsplit > .mmhub { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); align-content: start; margin-top: 0; }
+.mmsplit > .mmform { margin-top: 0; }
+@media (min-width: 1100px) { .mmsplit > .mmhub, .mmsplit > .mmform { position: sticky; top: 84px; } }
+.mmleaf { --red: #9e1f18; --mustard: #d9a21b; --orange: #b8572a; --brown: #5a2a12; }
+.mmleaf .rtitle { color: var(--red); }
+.rgem { display: inline-block; width: 10px; height: 10px; transform: rotate(45deg); border: 1px solid #231a12; margin-right: 4px; background: #d8d1c0; } .rgem.r-u { background: #4fb26a; } .rgem.r-r { background: #3a8fd8; } .rgem.r-l { background: #e0a02a; }
+.rexample { margin: 8px 0 10px; padding: 10px 12px; border: 2px dashed var(--ink); border-radius: 8px; background: rgba(255,255,255,.25); }
+.rexample > b { font: 900 italic .95rem "Alegreya Sans", sans-serif; text-transform: uppercase; color: var(--red); }
+.rexrow { display: flex; align-items: center; justify-content: center; gap: 0; margin: 8px 0; } .rexrow .mmt { --t: 80px; }
+.rvs { padding: 3px 8px; margin: 0 -4px; z-index: 2; border-radius: 4px; background: var(--ink); color: var(--mustard); font: 800 .78rem "Alegreya Sans", sans-serif; transform: rotate(-4deg); }
+.rexample p { margin: 0; font-size: .92rem; }
+.rhint.rwarn { background: #e8c7a0; transform: rotate(1deg); } .rhint.rwarn > b { color: #5a2a12; }
+.mmleaf .rhint + .rhint { margin-top: 4px; }
 /* ===== Supplement books: the bookcase ===== */
 body.casemode main { max-width: none; padding: 0; }
 .casepage { display: flex; flex-direction: column; min-height: calc(100dvh - var(--toph, 60px)); background: radial-gradient(ellipse 60% 55% at 50% 45%, rgba(255,190,120,.07), transparent 70%), linear-gradient(180deg, var(--bg), #0b0e14); }
