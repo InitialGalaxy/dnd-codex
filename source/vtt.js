@@ -477,7 +477,7 @@ function viewVttCamp(camp) {
         <div class="vturns" id="vturns"></div>
         <div class="vquests" id="vquests"></div>
         <div class="vhint" id="vhint"></div><div class="vfloors" id="vfloors" role="group" aria-label="Which floor to show"></div></div>
-      <aside class="vside" id="vside"></aside></div>`
+      <aside class="vside${VTT.peek ? " peek" : ""}" id="vside"></aside></div>`
       : `<div class="empty">${gm ? "This campaign has no maps yet." : "The GM hasn't shared a map yet."}</div>`}
   </section>`;
 }
@@ -506,7 +506,7 @@ function vToolsHtml() {
     ${VTT.layer === "lights" ? vLightToolsHtml() : ""}
     ${vFxToolsHtml()}
     <div class="vgroup"><span class="vlab">Add</span><button class="vbtn" data-act="vttaddimg" title="Upload an image onto the ${VTT.layer === "gm" ? "GM" : VTT.layer === "token" ? "token" : "map"} layer">🖼 Image</button><button class="vbtn" data-act="vtttokpick" title="Add a token from the library or a new picture">● Token</button></div>
-    <div class="vgroup"><label class="check small"><input type="checkbox" data-act="vttpreview"${VTT.preview ? " checked" : ""}> Show what players see</label></div>`;
+    <div class="vgroup"><label class="check small"><input type="checkbox" data-act="vttpreview"${VTT.preview ? " checked" : ""}> Show what players see</label></div>`.replace(/<div class="vgroup([^"]*)"><span class="vlab">([^<]+)<\/span>/g, (m, cls, lab) => `<div class="vgroup${cls}${VFOLD["tool:" + lab] ? " vgfold" : ""}" data-fold="${esc("tool:" + lab)}"><span class="vlab" role="button" tabindex="0" title="Fold or unfold">${lab}</span>`);
 }
 
 // ----- Drawing the board -----
@@ -545,7 +545,7 @@ document.addEventListener("pointerdown", ev => {
   h.classList.add("on"); window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
 });
 document.addEventListener("dblclick", ev => { const h = ev.target.closest && ev.target.closest(".vtresize"); if (!h) return; try { localStorage.removeItem("vttToolsW"); } catch (e) {} h.closest(".vttwrap").style.setProperty("--vtw", VTW_DEF + "px"); });
-function vRefresh() { const s = document.getElementById("vside"); if (s && !(document.activeElement && s.contains(document.activeElement) && document.activeElement.matches("input,select"))) s.innerHTML = vSideHtml(); vDraw(); }
+function vRefresh() { const s = document.getElementById("vside"); if (s && !(document.activeElement && s.contains(document.activeElement) && document.activeElement.matches("input,select"))) { const k = VTT.sel ? VTT.sel.kind + ":" + (VTT.sel.id || VTT.sel.i) : ""; s.innerHTML = vSideHtml(); if (s.dataset.sel !== k) { s.dataset.sel = k; s.scrollTop = 0; } } vDraw(); }
 function vPageNow() { const root = document.querySelector(".vtt"); if (!root) return null; const pid = vCurrentPage(root.dataset.camp); return pid ? { id: pid, p: S.vttPages.get(pid) } : null; }
 function vDraw() {
   const cur = vPageNow(), stage = document.getElementById("vstage"); if (!cur || !stage || !cur.p) return;
@@ -1388,6 +1388,7 @@ async function vttAction(a, el, ev) {
   if (a === "vttmbcast") { VTT.mbcast = el.checked; try { localStorage.setItem("vttBcast", el.checked ? "1" : "0"); } catch (e) {} vLiveMeas(true); return; }
   if (a === "vttmyname") { const n = await vAsk("Your name", "Shown with your pings and measurements", vLiveName(), "Save"); if (!n) return; try { localStorage.setItem("vttName", n); } catch (e) {} vMeasToolsRefresh(); return; }
   if (a === "vttdmg") { vDamage(el); return; }
+  if (a === "vttdmgq") { const box = el.closest(".vfoldb, .vside") && el.closest(".vfoldb, .vside").querySelector(".vhpbox"); if (!box) return; box.querySelector(".vhpn").value = el.dataset.n; const d = box.querySelector("[data-act=vttdmg][data-v=dmg]"); if (d) vDamage(d); return; }
   if (a === "vttdmgmode") { VTT.dmgMode = el.dataset.v; el.parentElement.querySelectorAll("button").forEach(b => { const on = b === el; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); const n = document.querySelector(".vhpn"); if (n) n.focus(); return; }
   if (a === "vttfly") { vFly(Number(el.dataset.v)); return; }
   if (a === "vttlvlup") { vTokLevel(Number(el.dataset.v)); return; }
@@ -1718,6 +1719,17 @@ function vDamage(el) {
 document.addEventListener("change", ev => { if (ev.target.matches && ev.target.matches(".vbeamw")) { VTT.mbeam = Number(ev.target.value) || 5; if (VTT.meas && VTT.meas.shape === "beam") { VTT.meas.bw = VTT.mbeam; vLiveMeas(true); } vMeasDraw(); } });
 
 // ----- The side panel for a token: its bars, damage and healing, then its stat block or character sheet -----
+// Tool groups fold too: press a group's name.
+document.addEventListener("click", ev => { const l = ev.target.closest && ev.target.closest(".vtools .vgroup[data-fold] > .vlab"); if (!l) return; const g = l.parentElement, k = g.dataset.fold; g.classList.toggle("vgfold"); VFOLD[k] = g.classList.contains("vgfold"); try { localStorage.setItem("codex.vfold", JSON.stringify(VFOLD)); } catch (e) {} });
+// On a phone the side panel is a sheet over the bottom of the map: press its top edge to drop it down to just the
+// name and bars, or bring it back up.
+document.addEventListener("click", ev => { const sd = ev.target.closest && ev.target.closest("#vside"); if (!sd || !matchMedia("(max-width: 860px)").matches) return;
+  const y = ev.clientY - sd.getBoundingClientRect().top; if (y > 24 || ev.target.closest("button,a,input,select,summary,label")) return; VTT.peek = !VTT.peek; sd.classList.toggle("peek", VTT.peek); if (VTT.peek) sd.scrollTop = 0; });
+// A folded section of the side panel. Open or shut is remembered (per section, on this device).
+let VFOLD = (() => { try { return JSON.parse(localStorage.getItem("codex.vfold") || "{}"); } catch (e) { return {}; } })();
+function vFold(key, title, sum, inner, def) { const open = key in VFOLD ? VFOLD[key] : def;
+  return `<details class="vfold" data-fold="${esc(key)}"${open ? " open" : ""}><summary><span class="vft">${title}</span>${sum ? `<small class="vfs">${sum}</small>` : ""}</summary><div class="vfoldb">${inner}</div></details>`; }
+document.addEventListener("toggle", ev => { const d = ev.target; if (!d.classList || !d.classList.contains("vfold")) return; VFOLD[d.dataset.fold] = d.open; try { localStorage.setItem("codex.vfold", JSON.stringify(VFOLD)); } catch (e) {} }, true);
 function vTokSideHtml(id, t) {
   const gm = vCanEdit(), mine = !gm && PLAYER && vPlayerTok(t);
   if (!gm && !mine) return PLAYER ? vVehPlayerSide(id, t) : "";
@@ -1735,7 +1747,7 @@ function vTokSideHtml(id, t) {
   const canFly = gm || mine, fly = Math.max(0, Number(t.fly) || 0);
   const dmgMode = VTT.dmgMode || "bps", exT = !isChar && vExOf(t);
   const dmgType = canHp && exT ? `<div class="vdmgtype" role="group" aria-label="What the damage hits">${[["bps", "Bludgeoning, piercing, slashing", "B / P / S", "Exhaust first, the rest to HP"], ["ex", "Exhaust only", "Exhaust", "Only the Exhaust Meter"], ["hp", "Other damage types", "HP only", "Skips the Exhaust Meter"]].map(([v, aria, lab, tip]) => `<button type="button" class="${dmgMode === v ? "on" : ""}" data-act="vttdmgmode" data-v="${v}" aria-pressed="${dmgMode === v}" aria-label="${aria}" title="${tip}">${lab}</button>`).join("")}</div>` : "";
-  const dmg = canHp && (isChar || sm || t.hpMax || vExOf(t)) ? dmgType + `<div class="vhpbox" data-tok="${esc(id)}"><input class="vhpn" type="number" min="0" placeholder="0" aria-label="Amount"><button class="btn small danger" data-act="vttdmg" data-v="dmg">Damage</button><button class="btn small" data-act="vttdmg" data-v="heal">Heal</button></div>` : "";
+  const dmg = canHp && (isChar || sm || t.hpMax || vExOf(t)) ? dmgType + `<div class="vhpquick" data-tok="${esc(id)}">${[1, 5, 10].map(n => `<button type="button" data-act="vttdmgq" data-n="${n}" title="Take ${n} damage">−${n}</button>`).join("")}</div><div class="vhpbox" data-tok="${esc(id)}"><input class="vhpn" type="number" min="0" placeholder="0" aria-label="Amount"><button class="btn small danger" data-act="vttdmg" data-v="dmg">Damage</button><button class="btn small" data-act="vttdmg" data-v="heal">Heal</button></div>` : "";
   const pg = (vPageNow() || {}).p || {}, lv = vTokFloor(t);
   const lvlRow = vMaxLevel(pg) > 0 || vMinLevel(pg) < 0 || lv ? `<div class="vflyrow"><span>Standing on</span>${canFly ? `<button class="iconbtn" data-act="vttlvlup" data-v="-1" aria-label="Down a level"${lv > vMinLevel(pg) ? "" : " disabled"}>−</button>` : ""}<strong class="vlvlname">${esc(vLevelName(pg, lv))}</strong>${canFly ? `<button class="iconbtn" data-act="vttlvlup" data-v="1" aria-label="Up a level"${lv < vMaxLevel(pg) ? "" : " disabled"}>+</button>` : ""}</div>` : "";
   const flyRow = canFly || fly ? `<div class="vflyrow"><span>Flight band</span>${canFly ? `<button class="iconbtn" data-act="vttfly" data-v="-1" aria-label="Fly lower"${fly ? "" : " disabled"}>−</button>` : ""}<strong>${fly || "Ground"}</strong>${canFly ? `<button class="iconbtn" data-act="vttfly" data-v="1" aria-label="Fly higher">+</button>` : ""}</div>` : "";
@@ -1750,15 +1762,21 @@ function vTokSideHtml(id, t) {
   let body = "";
   if (c) {
     const cid = t.ref.slice(2), P = canPlay(), eq = equippedParts(c, cid), xa = attacksPerAction(c);
-    body = `<div class="vschips"><span><b>AC</b>${esc(cAC(c))}</span><span><b>Speed</b>${esc(cSpeed(c))}</span><span><b>Init</b>${esc(cInit(c))}</span><span><b>Prof</b>${signed(cPB(c))}</span></div>
-      <div class="vsabil">${ABILS.map(([a, l]) => `<div><span>${esc(l.slice(0, 3))}</span><strong>${signed(cMod(c, a))}</strong><small>${cScore(c, a)}</small></div>`).join("")}</div>
-      ${eq.rows.length || (c.attacks || []).length ? `<h3 class="fgh">Attacks${xa.n > 1 ? ` <small class="muted">×${xa.n} per Attack action</small>` : ""}</h3><table class="atktab vsatk"><tbody>${eq.rows.join("")}${(c.attacks || []).map(a => `<tr><td>${esc(a.name)}</td><td class="num">${esc(a.bonus || "")}</td><td>${esc(a.damage || "")} ${esc(a.type || "")}</td><td></td></tr>`).join("")}</tbody></table>` : ""}
-      ${(gm || mine) && typeof vTokSpellsHtml === "function" ? vTokSpellsHtml(c, cid, id, P) : ""}
-      <h3 class="fgh">Resources</h3>${resourcesSectionHtml(c, cid, false, P)}
-      ${smList(c).length ? `<h3 class="fgh">Summons</h3><div class="vsums">${smList(c).map(x => { const ref = "s:" + cid + ":" + x.id, onBoard = vTokens(VTT.page || vCurrentPage(document.querySelector(".vtt").dataset.camp)).some(([, tt]) => tt.ref === ref), img = vTokenImg(ref);
+    const stats = `<div class="vschips"><span><b>AC</b>${esc(cAC(c))}</span><span><b>Speed</b>${esc(cSpeed(c))}</span><span><b>Init</b>${esc(cInit(c))}</span><span><b>Prof</b>${signed(cPB(c))}</span></div>
+      <div class="vsabil">${ABILS.map(([a, l]) => `<div><span>${esc(l.slice(0, 3))}</span><strong>${signed(cMod(c, a))}</strong><small>${cScore(c, a)}</small></div>`).join("")}</div>`;
+    const atks = eq.rows.length || (c.attacks || []).length ? `${xa.n > 1 ? `<p class="muted small vfnote">×${xa.n} per Attack action</p>` : ""}<table class="atktab vsatk"><tbody>${eq.rows.join("")}${(c.attacks || []).map(a => `<tr><td>${esc(a.name)}</td><td class="num">${esc(a.bonus || "")}</td><td>${esc(a.damage || "")} ${esc(a.type || "")}</td><td></td></tr>`).join("")}</tbody></table>` : "";
+    const spells = (gm || mine) && typeof vTokSpellsHtml === "function" ? vTokSpellsHtml(c, cid, id, P) : "";
+    const sms = smList(c), sumsOut = sms.filter(x => vTokens(VTT.page || vCurrentPage(document.querySelector(".vtt").dataset.camp)).some(([, tt]) => tt.ref === "s:" + cid + ":" + x.id)).length;
+    const sums = sms.length ? `<div class="vsums">${sms.map(x => { const ref = "s:" + cid + ":" + x.id, onBoard = vTokens(VTT.page || vCurrentPage(document.querySelector(".vtt").dataset.camp)).some(([, tt]) => tt.ref === ref), img = vTokenImg(ref);
         return `<div class="vsum">${img ? `<img src="${esc(img)}" alt="">` : `<span class="vinit">${esc((x.name || "?")[0])}</span>`}<div><strong>${esc(x.name || x.kind)}</strong><small class="muted">${esc(x.kind || "")} · ${smNowCur(x)}/${smNowMax(x)} HP</small></div>
-          ${gm || mine ? (onBoard ? `<button class="btn ghost small" data-act="vttunsummon" data-ref="${esc(ref)}">Unsummon</button>` : `<button class="btn small" data-act="vttsummon" data-ref="${esc(ref)}" data-near="${esc(id)}">Summon</button>`) : ""}</div>`; }).join("")}</div>` : ""}
-      <p><a href="#char-${esc(cid)}" target="_blank" rel="noopener">Open the full character sheet ↗</a></p>`;
+          ${gm || mine ? (onBoard ? `<button class="btn ghost small" data-act="vttunsummon" data-ref="${esc(ref)}">Unsummon</button>` : `<button class="btn small" data-act="vttsummon" data-ref="${esc(ref)}" data-near="${esc(id)}">Summon</button>`) : ""}</div>`; }).join("")}</div>` : "";
+    const resN = (c.res || []).length;
+    body = (atks ? vFold("atk", "⚔ Attacks", `${eq.rows.length + (c.attacks || []).length}`, atks, true) : "")
+      + (spells ? vFold("spells", "✨ Spells", "", spells, true) : "")
+      + vFold("stats", "🎲 Stats and checks", `AC ${esc(cAC(c))} · Init ${esc(cInit(c))}`, stats, false)
+      + vFold("res", "🎒 Resources", resN ? String(resN) : "", resourcesSectionHtml(c, cid, false, P), false)
+      + (sms.length ? vFold("sums", "🐾 Summons", `${sumsOut} of ${sms.length} out`, sums, false) : "")
+      + `<p><a href="#char-${esc(cid)}" target="_blank" rel="noopener">Open the full character sheet ↗</a></p>`;
   } else if (sm) {
     const [, cid, sid] = t.ref.split(":"), v = smView(sm);
     body = `${vSmFormCtl(id, t, sm, cid, gm || mine)}${v._form ? `<p class="ssnote">In the form of <strong>${esc(v._form.title)}</strong>.</p>` : ""}<div class="vssb">${statBlockHtml(Object.assign({}, (typeof smEffectiveSb === "function" ? smEffectiveSb(v) : v.sb) || {}, { hp: `${smNowCur(sm)} / ${smNowMax(sm)}${sm.temp ? ` (+${sm.temp} temp)` : ""}` }), sm.name || sm.kind, "core")}${(v.sb || {}).features ? featuresHtml(v.sb, sm.ref || "", "sm:" + cid + ":" + sid) : ""}</div>
@@ -1774,7 +1792,16 @@ function vTokSideHtml(id, t) {
   } else if (e) body = `<p><a href="#entry-${esc(t.ref.slice(2))}" target="_blank" rel="noopener">Open the entry ↗</a></p>`;
   else body = gm ? `<p class="muted small">A token with no library link. Use Options to set its name, size and HP.</p>` : "";
   const order = gm ? `<div class="vflyrow vorder"><span>Order</span><div class="seg"><button type="button" data-act="vtttokz" data-v="back" title="Send to the back ([ key twice)">⇊ Back</button><button type="button" data-act="vtttokz" data-v="down" title="Send backward ([)">↓</button><button type="button" data-act="vtttokz" data-v="up" title="Bring forward (])">↑</button><button type="button" data-act="vtttokz" data-v="front" title="Bring to the front">⇈ Front</button></div></div>` : "";
-  return head + barHtml + dmg + shipRow + mountRow + (mt || onShip ? "" : lvlRow + flyRow) + order + vTokLightHtml(id, t, canFly) + vCondSideHtml(id, t, canFly) + (typeof vPfxTokCastHtml === "function" ? vPfxTokCastHtml(id, t) : "") + (typeof vAoeTokHtml === "function" ? vAoeTokHtml(id, t) : "") + (gm ? vInitTokBtn(id, t) : "") + body;
+  // Folded sections (each remembers whether it's open): what's needed mid-fight first, the token's own settings last.
+  const conds = vCondSideHtml(id, t, canFly), cl = vTokConds(t), fx = (typeof vPfxTokCastHtml === "function" ? vPfxTokCastHtml(id, t) : "") + (typeof vAoeTokHtml === "function" ? vAoeTokHtml(id, t) : "");
+  const tokPart = shipRow + mountRow + (mt || onShip ? "" : lvlRow + flyRow) + order + vTokLightHtml(id, t, canFly);
+  const isSb = !c && body.includes("vssb");
+  return head + barHtml + (gm ? vInitTokBtn(id, t) : "")
+    + (dmg ? vFold("dmg", "❤ Damage and healing", "", dmg, true) : "")
+    + (conds ? vFold("cond", "🩹 Conditions", cl.length ? cl.map(x => { const cc = vCond(x.c); return cc ? (cc.emoji || "") + " " + cc.name : ""; }).filter(Boolean).join(", ") : "none", conds, !!cl.length) : "")
+    + (fx ? vFold("fx", "✨ Abilities and areas", "", fx, true) : "")
+    + (isSb ? vFold("sb", "📜 Stat block", "", body, true) : body)
+    + (tokPart.trim() ? vFold("tok", "🧭 Token", "height, order, light", tokPart, false) : "");
 }
 // Token options: everything about the token itself, in a pop-up so the side stays for the sheet.
 function vTokOptions(id) {

@@ -2372,6 +2372,32 @@ body.vttmode footer, body.vttmode .site-foot { display: none; }
 @keyframes vfxdrift { from { transform: translate(0, 0); } to { transform: translate(18%, 6%); } }
 .vfxp { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; display: none; }
 .vstage > .vaoeshow { pointer-events: none; }
+/* the side panel's folded sections */
+.vfold { border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--bg) 55%, var(--panel)); margin: 8px 0; }
+.vfold > summary { display: flex; align-items: center; gap: 8px; padding: 9px 11px; cursor: pointer; list-style: none; font: 700 .95rem var(--ui); user-select: none; }
+.vfold > summary::-webkit-details-marker { display: none; }
+.vfold > summary::after { content: "›"; margin-left: 6px; color: var(--muted); font-size: 1.2rem; line-height: 1; transition: transform .15s; }
+.vfold[open] > summary::after { transform: rotate(90deg); }
+.vfold > summary .vft { margin-right: auto; } .vfold .vfs { color: var(--muted); font: 400 .8rem var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.vfoldb { padding: 0 11px 11px; } .vfoldb > :first-child { margin-top: 0; } .vfoldb .vcondhead > span { display: none; } .vfoldb .vpfxtok .vlab, .vfoldb .vaoetok > .vlab { display: block; margin-top: 4px; }
+.vhpquick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+.vhpquick button { padding: 9px 0; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: #ff9e8e; font: 700 1rem var(--ui); cursor: pointer; }
+.vhpquick button:active { background: color-mix(in srgb, #c8463c 30%, var(--bg)); }
+.vtools .vgroup[data-fold] > .vlab { cursor: pointer; user-select: none; } .vtools .vgroup[data-fold] > .vlab::after { content: " ▾"; opacity: .6; }
+.vtools .vgroup.vgfold > .vlab::after { content: " ▸"; } .vtools .vgroup.vgfold > :not(.vlab) { display: none !important; }
+@media (max-width: 860px) {
+  /* phones: the side panel is a sheet over the bottom of the map; the map gets the whole height */
+  .vttwrap, .vttwrap:not(:has(.vtools)) { grid-template-rows: minmax(0, 1fr); }
+  .vttwrap > .vside { position: absolute; grid-row: auto; left: 0; right: 0; bottom: 0; z-index: 25; max-height: 58%; overflow: auto; overscroll-behavior: contain; border-radius: 16px 16px 0 0; border: 1px solid var(--line); border-bottom: 0; box-shadow: 0 -10px 30px rgba(0,0,0,.55); padding-top: 22px; transition: max-height .2s ease; }
+  .vttwrap > .vside::before { content: ""; position: absolute; top: 8px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: #4a5263; }
+  .vttwrap > .vside.peek { max-height: 118px; overflow: hidden; }
+  .vfold > summary { padding: 12px; font-size: 1rem; } .vhpquick button { padding: 12px 0; font-size: 1.05rem; }
+  .vttwrap.toolsopen > .vside { display: none; }
+  .vtools .vgroup { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; } .vtools .vgroup > .vlab { width: 100%; }
+  .vtools { max-height: 70%; }
+  .vtools .vbtn { padding: 8px 10px; } .vtools .vbtn.icon { min-width: 42px; min-height: 40px; font-size: 1.2rem; text-align: center; }
+  .vzoom { top: 10px; bottom: auto; }
+}
 .vaoetok { margin: 10px 0; } .vaoebtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; } .vaoeturn { display: flex; align-items: center; gap: 8px; margin-top: 8px; } .vaoeturn .btn { margin-left: auto; } .vaoetok p { margin: 4px 0 0; }
 .vstage > .vpfxg { left: var(--gx, 0); top: var(--gy, 0); width: var(--gw, 10px); height: var(--gh, 10px); transform: scale(var(--gs, 1)); transform-origin: 0 0; pointer-events: none; }
 .vstage { z-index: 0; } .vpfx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; transform: translateZ(0); }
