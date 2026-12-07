@@ -477,7 +477,7 @@ function viewVttCamp(camp) {
         <div class="vturns" id="vturns"></div>
         <div class="vquests" id="vquests"></div>
         <div class="vhint" id="vhint"></div><div class="vfloors" id="vfloors" role="group" aria-label="Which floor to show"></div></div>
-      <aside class="vside${VTT.peek ? " peek" : ""}" id="vside"></aside></div>`
+      <aside class="vside${VTT.sheet && VTT.sheet !== "open" ? " " + VTT.sheet : ""}" id="vside"></aside></div>`
       : `<div class="empty">${gm ? "This campaign has no maps yet." : "The GM hasn't shared a map yet."}</div>`}
   </section>`;
 }
@@ -1723,8 +1723,17 @@ document.addEventListener("change", ev => { if (ev.target.matches && ev.target.m
 document.addEventListener("click", ev => { const l = ev.target.closest && ev.target.closest(".vtools .vgroup[data-fold] > .vlab"); if (!l) return; const g = l.parentElement, k = g.dataset.fold; g.classList.toggle("vgfold"); VFOLD[k] = g.classList.contains("vgfold"); try { localStorage.setItem("codex.vfold", JSON.stringify(VFOLD)); } catch (e) {} });
 // On a phone the side panel is a sheet over the bottom of the map: press its top edge to drop it down to just the
 // name and bars, or bring it back up.
+// Three heights: open, peek (name and bars) and closed (just the handle). Swipe it down or up, or tap the handle.
+function vSheet(to) { const sd = document.getElementById("vside"); VTT.sheet = to; if (!sd) return; sd.classList.toggle("peek", to === "peek"); sd.classList.toggle("closed", to === "closed"); if (to !== "open") sd.scrollTop = 0; }
 document.addEventListener("click", ev => { const sd = ev.target.closest && ev.target.closest("#vside"); if (!sd || !matchMedia("(max-width: 860px)").matches) return;
-  const y = ev.clientY - sd.getBoundingClientRect().top; if (y > 24 || ev.target.closest("button,a,input,select,summary,label")) return; VTT.peek = !VTT.peek; sd.classList.toggle("peek", VTT.peek); if (VTT.peek) sd.scrollTop = 0; });
+  const y = ev.clientY - sd.getBoundingClientRect().top; if ((y > 26 && VTT.sheet !== "closed") || ev.target.closest("button,a,input,select,summary,label")) return; vSheet((VTT.sheet || "open") === "open" ? "peek" : "open"); });
+(() => { let y0 = null, st0 = 0, top = false;
+  document.addEventListener("touchstart", ev => { const sd = ev.target.closest && ev.target.closest("#vside"); if (!sd || !matchMedia("(max-width: 860px)").matches) { y0 = null; return; }
+    y0 = ev.touches[0].clientY; st0 = sd.scrollTop; top = y0 - sd.getBoundingClientRect().top < 44; }, { passive: true });
+  document.addEventListener("touchend", ev => { if (y0 == null) return; const dy = ev.changedTouches[0].clientY - y0, now = VTT.sheet || "open"; y0 = null;
+    if (dy > 50 && (top || st0 <= 0 || now !== "open")) vSheet(now === "open" ? "peek" : "closed");
+    else if (dy < -50 && now !== "open" && (top || now === "closed" || st0 <= 0)) vSheet(now === "closed" ? "peek" : "open"); }, { passive: true });
+})();
 // A folded section of the side panel. Open or shut is remembered (per section, on this device).
 let VFOLD = (() => { try { return JSON.parse(localStorage.getItem("codex.vfold") || "{}"); } catch (e) { return {}; } })();
 function vFold(key, title, sum, inner, def) { const open = key in VFOLD ? VFOLD[key] : def;
@@ -1736,13 +1745,15 @@ function vTokSideHtml(id, t) {
   const isChar = t.ref && t.ref.startsWith("c:"), c = isChar ? S.chars.get(t.ref.slice(2)) : null;
   const e = t.ref && t.ref.startsWith("e:") ? S.entries.get(t.ref.slice(2)) : null;
   const bars = vBarsFor(t), canHp = gm || (mine && (isChar || (t.ref || "").startsWith("s:")));
-  const barHtml = bars.length ? `<div class="vsbars">${bars.map(b => { const pct = Math.max(0, Math.min(100, (b.cur / b.max) * 100)), hpc = pct > 50 ? "#4caf62" : pct > 25 ? "#d9a52b" : "#d0453a";
+  const barRow = list => list.length ? `<div class="vsbars">${list.map(b => { const pct = Math.max(0, Math.min(100, (b.cur / b.max) * 100)), hpc = pct > 50 ? "#4caf62" : pct > 25 ? "#d9a52b" : "#d0453a";
     const ek = vBarEdKey(b), canEd = vBarCanEdit(t, b), open = canEd && VTT.barEd === id + "|" + ek;
     const steps = canEd ? `<button class="iconbtn" data-act="vttbarstep" data-id="${esc(id)}" data-k="${esc(ek)}" data-v="-1" aria-label="One less">−</button><button class="iconbtn" data-act="vttbarstep" data-id="${esc(id)}" data-k="${esc(ek)}" data-v="1" aria-label="One more">+</button><button class="iconbtn vbaredbtn${open ? " on" : ""}" data-act="vttbared" data-id="${esc(id)}" data-k="${esc(ek)}" aria-expanded="${open}" title="Add, subtract or set an amount" aria-label="Change ${esc(b.label)} by an amount">±</button>` : "";
     const editor = open ? `<div class="vbared"><input type="number" min="0" inputmode="numeric" placeholder="Amount" aria-label="Amount for ${esc(b.label)}"><button class="btn ghost small" data-act="vttbarop" data-op="sub" data-id="${esc(id)}" data-k="${esc(ek)}">− Subtract</button><button class="btn ghost small" data-act="vttbarop" data-op="add" data-id="${esc(id)}" data-k="${esc(ek)}">+ Add</button><button class="btn small" data-act="vttbarop" data-op="set" data-id="${esc(id)}" data-k="${esc(ek)}" title="Set it to this number">Set</button></div>` : "";
     const ctl = !canEd ? (canHp && b.ex ? "" : "") : `<span class="vsbctl">${steps}</span>`;
     const ctl2 = canHp && b.ex ? `<span class="vsbctl"><button class="btn ghost small" data-act="vttexfill" data-id="${esc(id)}" title="${b.cur ? "Fill the meter back up" : "It broke: refill it" + (vExOf(t).rise ? `, ${vExOf(t).rise} bigger` : "")}">${b.cur ? "Refill" : `Refill${vExOf(t).rise ? " +" + vExOf(t).rise : ""}`}</button></span>` : "";
     return `<div class="vsbar${b.ex && !b.cur ? " broken" : ""}"><div class="vsbl"><span>${esc(b.label)}${b.ex && !b.cur ? " · broken" : ""}${gm && b.pvis === "hide" ? ` <small class="vbvn" title="Players can't see this bar">🙈</small>` : gm && b.pvis === "bar" ? ` <small class="vbvn" title="Players see the bar but not the numbers">◐</small>` : ""}</span>${b.vis === "full" ? `<strong>${b.cur}<small> / ${b.max}${b.temp ? ` · +${b.temp} temp` : ""}</small></strong>` : `<strong class="muted">${b.cur <= 0 ? "Down" : (b.cur / b.max) > .5 ? "Healthy" : (b.cur / b.max) > .25 ? "Hurt" : "Badly hurt"}</strong>`}${ctl}${ctl2}</div>${b.box && b.max <= 30 ? resPipsHtml(b.cur, b.max, b.color, canEd ? j => `data-act="vttbarpip" data-id="${esc(id)}" data-k="${esc(ek)}" data-j="${j}" aria-label="${esc(b.label)} ${j + 1}"` : null) : `<div class="vsbt"><i style="width:${pct}%;background:${b.hp ? hpc : b.color}"></i>${b.temp ? `<b style="width:${Math.min(100, (b.temp / b.max) * 100)}%"></b>` : ""}</div>`}${editor}</div>`; }).join("")}</div>` : "";
+  // A character's other bars (resources) go in its Resources section; only hit points stay at the top.
+  const topBars = isChar ? bars.filter(b => b.hp) : bars, restBars = isChar ? bars.filter(b => !b.hp) : [], barHtml = barRow(topBars);
   const sm = t.ref && t.ref.startsWith("s:") ? vSummonOf(t.ref) : null;
   const canFly = gm || mine, fly = Math.max(0, Number(t.fly) || 0);
   const dmgMode = VTT.dmgMode || "bps", exT = !isChar && vExOf(t);
@@ -1774,7 +1785,7 @@ function vTokSideHtml(id, t) {
     body = (atks ? vFold("atk", "⚔ Attacks", `${eq.rows.length + (c.attacks || []).length}`, atks, true) : "")
       + (spells ? vFold("spells", "✨ Spells", "", spells, true) : "")
       + vFold("stats", "🎲 Stats and checks", `AC ${esc(cAC(c))} · Init ${esc(cInit(c))}`, stats, false)
-      + vFold("res", "🎒 Resources", resN ? String(resN) : "", resourcesSectionHtml(c, cid, false, P), false)
+      + vFold("res", "🎒 Resources", restBars.length ? restBars.map(b => `${esc(b.label)} ${b.cur}/${b.max}`).join(" · ") : resN ? String(resN) : "", barRow(restBars) + resourcesSectionHtml(c, cid, false, P), !!restBars.length)
       + (sms.length ? vFold("sums", "🐾 Summons", `${sumsOut} of ${sms.length} out`, sums, false) : "")
       + `<p><a href="#char-${esc(cid)}" target="_blank" rel="noopener">Open the full character sheet ↗</a></p>`;
   } else if (sm) {
