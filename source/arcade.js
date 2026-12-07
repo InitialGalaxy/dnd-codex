@@ -55,15 +55,20 @@ const ARC_EFF = {
   trail: ["Trail", false, "The shared trail moves {n} straight away."],
   none: ["Read aloud", false, "No automatic effect: the GM resolves it."]
 };
-const arcDeck = () => { const d = S.arcDeck || {}; return { base: Object.assign({ lure: 1, repel: 1, trap: 1, alarm: 1, transmog: 1 }, d.base || {}), custom: Array.isArray(d.custom) ? d.custom : [] }; };
+// The standard deck: Lure, Repel and Trap once for each food type, then Alarm and Transmog. Keys "lure-h" etc.
+const ARC_BASE = Object.keys(ARC_CARDS).flatMap(k => ARC_CARDS[k][2] ? ["h", "c", "o"].map(f => k + "-" + f) : [k]);
+const arcDeck = () => { const d = S.arcDeck || {}, old = d.base || {}, base = {};
+  ARC_BASE.forEach(id => { const k = id.split("-")[0]; base[id] = id in old ? old[id] : k in old ? old[k] : 1; });
+  return { base, custom: Array.isArray(d.custom) ? d.custom : [] }; };
+const arcBaseCard = id => { const [k, f] = id.split("-"); return f ? { k, f } : { k }; };
 const arcFoodNeed = eff => (ARC_EFF[eff] || [])[1];
 function arcDraw() {
   const D = arcDeck(), pool = [];
-  Object.keys(ARC_CARDS).forEach(k => { for (let i = 0; i < Math.max(0, Number(D.base[k]) || 0); i++) pool.push({ k }); });
+  ARC_BASE.forEach(id => { for (let i = 0; i < Math.max(0, Number(D.base[id]) || 0); i++) pool.push({ id }); });
   D.custom.forEach(c => { if (!ARC_EFF[c.eff]) return; for (let i = 0; i < Math.max(0, Number(c.copies) || 0); i++) pool.push({ cu: c }); });
-  if (!pool.length) Object.keys(ARC_CARDS).forEach(k => pool.push({ k }));
+  if (!pool.length) ARC_BASE.forEach(id => pool.push({ id }));
   const x = arcPick(pool);
-  if (x.k) return ARC_CARDS[x.k][2] ? { k: x.k, f: arcPick(["h", "c", "o"]) } : { k: x.k };
+  if (x.id) return arcBaseCard(x.id);
   const c = x.cu, need = arcFoodNeed(c.eff), out = { k: "cu", id: c.id, name: c.name || ARC_EFF[c.eff][0], text: c.text || "", eff: c.eff, amt: Number(c.amt) || 1 };
   if (need === true) out.f = c.food && c.food !== "r" ? c.food : arcPick(["h", "c", "o"]);
   else if (need === "any" && c.food && c.food !== "r") out.f = c.food;
@@ -77,6 +82,7 @@ const arcOrder = g => g.players.map((p, i) => [p, i]).sort((a, b) => (Number(b[0
 const arcCardName = c => c.k === "cu" ? (c.name || "Card") : (ARC_CARDS[c.k][2] && ARC_FOOD[c.f] ? ARC_FOOD[c.f][0] + " " : "") + ARC_CARDS[c.k][0];
 const arcCardText = c => c.k === "cu" ? (c.text || arcEffText(c.eff, c.f, c.amt)) : ARC_CARDS[c.k][1].replace("{f}", ARC_FOOD[c.f] ? ARC_FOOD[c.f][0].toLowerCase() : "food");
 const arcKind = c => c.k === "cu" ? c.eff : c.k;
+const arcFoodIcon = c => ARC_FOOD[c.f] ? `<i class="jfi f-${c.f}" aria-hidden="true">${ARC_FOOD[c.f][1]}</i>` : "";
 
 // ----- running it (the GM's device) -----
 function arcStart(o) {
@@ -273,7 +279,7 @@ function arcPhoneHtml(g) {
   else if (g.phase === "cards") {
     const c = ARC.card != null ? me.hand[ARC.card] : null;
     body = `<div class="jpphase${myTurn ? " hot" : ""}">${myTurn ? "Your turn to play a card" : `Waiting for ${esc((g.players[ord[g.turn]] || {}).name || "")}`}<small>Your hand · ${me.hand.length} of ${arcLimit(me)}</small></div>
-      <div class="jhand">${me.hand.map((x, i) => `<button type="button" class="jcardc ${arcKind(x)}${x.k === "cu" ? " cu" : ""}${ARC.card === i ? " sel" : ""}" data-act="arccard" data-v="${i}"${myTurn ? "" : " disabled"}><b>${esc(arcCardName(x))}</b><span>${esc(arcCardText(x))}</span></button>`).join("") || `<p class="jpinfo">No cards.</p>`}</div>
+      <div class="jhand">${me.hand.map((x, i) => `<button type="button" class="jcardc ${arcKind(x)}${x.k === "cu" ? " cu" : ""}${ARC.card === i ? " sel" : ""}" data-act="arccard" data-v="${i}"${myTurn ? "" : " disabled"}>${arcFoodIcon(x)}<b>${esc(arcCardName(x))}</b><span>${esc(arcCardText(x))}</span></button>`).join("") || `<p class="jpinfo">No cards.</p>`}</div>
       ${myTurn && c ? arcTargetHtml(g, me, c) : ""}
       ${myTurn ? `<button class="jbtn big ghost" data-act="arcdone">Done playing cards</button>` : ""}`; }
   else if (g.phase === "collect") body = `<div class="jpphase">Collecting and foraging…<small>Watch the TV</small></div>`;
@@ -322,13 +328,15 @@ document.addEventListener("fullscreenchange", () => document.body.classList.togg
 // ----- the card deck (GM): view the cards, set how many of each, and make your own -----
 function arcDeckSave(D) { S.arcDeck = { base: D.base, custom: D.custom }; return safeWrite(() => S.db.doc("settings/arcdeck").set(S.arcDeck)); }
 function arcCardFace(c, extra) { const K = arcKind(c);
-  return `<div class="jcardc ${K}${c.k === "cu" ? " cu" : ""} big"><b>${esc(arcCardName(c))}</b><span>${esc(arcCardText(c))}</span>${extra || ""}</div>`; }
+  return `<div class="jcardc ${K}${c.k === "cu" ? " cu" : ""} big">${arcFoodIcon(c)}<b>${esc(arcCardName(c))}</b><span>${esc(arcCardText(c))}</span>${extra || ""}</div>`; }
 function viewArcadeCards() {
   if (READONLY) return viewArcade();
   const D = arcDeck(), tot = Object.values(D.base).reduce((a, n) => a + (Number(n) || 0), 0) + D.custom.reduce((a, c) => a + (Number(c.copies) || 0), 0);
   const pct = n => tot ? Math.round(100 * (Number(n) || 0) / tot) + "%" : "—";
   const step = (kind, id, n) => `<div class="jcopies"><button type="button" class="jbtn small ghost" data-act="arcdk" data-k="${kind}" data-id="${esc(id)}" data-d="-1" aria-label="One fewer">−</button><span><b>${Number(n) || 0}</b> in the deck · ${pct(n)}</span><button type="button" class="jbtn small ghost" data-act="arcdk" data-k="${kind}" data-id="${esc(id)}" data-d="1" aria-label="One more">+</button></div>`;
-  const base = Object.keys(ARC_CARDS).map(k => `<div class="jdeckc${(Number(D.base[k]) || 0) ? "" : " off"}">${arcCardFace(ARC_CARDS[k][2] ? { k, f: "" } : { k })}${ARC_CARDS[k][2] ? `<small class="jfood">Food type drawn at random</small>` : ""}${step("base", k, D.base[k])}</div>`).join("");
+  const baseCard = id => `<div class="jdeckc${(Number(D.base[id]) || 0) ? "" : " off"}">${arcCardFace(arcBaseCard(id))}${step("base", id, D.base[id])}</div>`;
+  const base = Object.keys(ARC_CARDS).map(k => ARC_CARDS[k][2] ? `<div class="jdrow"><h3>${ARC_CARDS[k][0]}</h3><div class="jdeck">${["h", "c", "o"].map(f => baseCard(k + "-" + f)).join("")}</div></div>` : "").join("")
+    + `<div class="jdrow"><h3>Other</h3><div class="jdeck">${Object.keys(ARC_CARDS).filter(k => !ARC_CARDS[k][2]).map(baseCard).join("")}</div></div>`;
   const mine = D.custom.map(c => `<div class="jdeckc${(Number(c.copies) || 0) ? "" : " off"}">${arcCardFace(arcPreview(c))}<small class="jfood">${esc(ARC_EFF[c.eff] ? ARC_EFF[c.eff][0] : "")}${arcFoodNeed(c.eff) ? " · " + (c.food && c.food !== "r" ? ARC_FOOD[c.food][0] : arcFoodNeed(c.eff) === "any" ? "player picks the food" : "random food") : ""}</small>
       ${step("cu", c.id, c.copies)}<div class="jdacts"><button type="button" class="jbtn small ghost" data-act="arcdedit" data-id="${esc(c.id)}">Edit</button><button type="button" class="jbtn small ghost" data-act="arcddel" data-id="${esc(c.id)}">Delete</button></div></div>`).join("");
   const ed = ARC.edit ? arcCardEditor(ARC.edit === "new" ? null : D.custom.find(c => c.id === ARC.edit)) : "";
@@ -338,7 +346,7 @@ function viewArcadeCards() {
     <h2 class="jh2">Your cards</h2>
     <div class="jdeck">${mine}<button type="button" class="jdeckc jnew" data-act="arcdedit" data-id="new"><span>＋</span>Make a card</button></div>
     <h2 class="jh2">The standard cards</h2>
-    <div class="jdeck">${base}</div>
+    <div class="jdrows">${base}</div>
     <p class="jhint">${tot} card${tot === 1 ? "" : "s"} in the deck.${tot ? "" : " With none, the standard cards are used."}</p></section>`;
 }
 function arcPreview(c) { const need = arcFoodNeed(c.eff); return { k: "cu", name: c.name || (ARC_EFF[c.eff] || ARC_EFF.none)[0], text: c.text || "", eff: ARC_EFF[c.eff] ? c.eff : "none", amt: Number(c.amt) || 1, f: need && c.food && c.food !== "r" ? c.food : "" }; }
