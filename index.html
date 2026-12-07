@@ -12174,11 +12174,11 @@ function vTokSideHtml(id, t) {
         return `<div class="vsum">${img ? `<img src="${esc(img)}" alt="">` : `<span class="vinit">${esc((x.name || "?")[0])}</span>`}<div><strong>${esc(x.name || x.kind)}</strong><small class="muted">${esc(x.kind || "")} · ${smNowCur(x)}/${smNowMax(x)} HP</small></div>
           ${gm || mine ? (onBoard ? `<button class="btn ghost small" data-act="vttunsummon" data-ref="${esc(ref)}">Unsummon</button>` : `<button class="btn small" data-act="vttsummon" data-ref="${esc(ref)}" data-near="${esc(id)}">Summon</button>`) : ""}</div>`; }).join("")}</div>` : "";
     const resN = (c.res || []).length;
-    body = (atks ? vFold("atk", "⚔ Attacks", `${eq.rows.length + (c.attacks || []).length}`, atks, true) : "")
-      + (spells ? vFold("spells", "✨ Spells", "", spells, true) : "")
-      + vFold("stats", "🎲 Stats and checks", `AC ${esc(cAC(c))} · Init ${esc(cInit(c))}`, stats, false)
-      + vFold("res", "🎒 Resources", restBars.length ? restBars.map(b => `${esc(b.label)} ${b.cur}/${b.max}`).join(" · ") : resN ? String(resN) : "", resourcesSectionHtml(c, cid, false, P), !!restBars.length)
-      + (sms.length ? vFold("sums", "🐾 Summons", `${sumsOut} of ${sms.length} out`, sums, false) : "")
+    body = (atks ? vFold("atk", "Attacks", `${eq.rows.length + (c.attacks || []).length}`, atks, true) : "")
+      + (spells ? vFold("spells", "Spells", "", spells, true) : "")
+      + vFold("stats", "Stats and checks", `AC ${esc(cAC(c))} · Init ${esc(cInit(c))}`, stats, false)
+      + vFold("res", "Resources", restBars.length ? restBars.map(b => `${esc(b.label)} ${b.cur}/${b.max}`).join(" · ") : resN ? String(resN) : "", resourcesSectionHtml(c, cid, false, P), !!restBars.length)
+      + (sms.length ? vFold("sums", "Summons", `${sumsOut} of ${sms.length} out`, sums, false) : "")
       + `<p><a href="#char-${esc(cid)}" target="_blank" rel="noopener">Open the full character sheet ↗</a></p>`;
   } else if (sm) {
     const [, cid, sid] = t.ref.split(":"), v = smView(sm);
@@ -12200,11 +12200,11 @@ function vTokSideHtml(id, t) {
   const tokPart = shipRow + mountRow + (mt || onShip ? "" : lvlRow + flyRow) + order + vTokLightHtml(id, t, canFly);
   const isSb = !c && body.includes("vssb");
   return head + barHtml + (gm ? vInitTokBtn(id, t) : "")
-    + (dmg ? vFold("dmg", "❤ Damage and healing", "", dmg, true) : "")
-    + (conds ? vFold("cond", "🩹 Conditions", cl.length ? cl.map(x => { const cc = vCond(x.c); return cc ? (cc.emoji || "") + " " + cc.name : ""; }).filter(Boolean).join(", ") : "none", conds, !!cl.length) : "")
-    + (fx ? vFold("fx", "✨ Abilities and areas", "", fx, true) : "")
-    + (isSb ? vFold("sb", "📜 Stat block", "", body, true) : body)
-    + (tokPart.trim() ? vFold("tok", "🧭 Token", "height, order, light", tokPart, false) : "");
+    + (dmg ? vFold("dmg", "Damage and healing", "", dmg, true) : "")
+    + (conds ? vFold("cond", "Conditions", cl.length ? cl.map(x => { const cc = vCond(x.c); return cc ? (cc.emoji || "") + " " + cc.name : ""; }).filter(Boolean).join(", ") : "none", conds, !!cl.length) : "")
+    + (fx ? vFold("fx", "Abilities and areas", "", fx, true) : "")
+    + (isSb ? vFold("sb", "Stat block", "", body, true) : body)
+    + (tokPart.trim() ? vFold("tok", "Token", "height, order, light", tokPart, false) : "");
 }
 // Token options: everything about the token itself, in a pop-up so the side stays for the sheet.
 function vTokOptions(id) {
