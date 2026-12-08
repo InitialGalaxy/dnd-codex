@@ -108,6 +108,13 @@ function mmEnd(g) {
   g.log.unshift(`${g.seats[g.result].name} wins ${Math.max(a, b)} to ${Math.min(a, b)}${g.prac ? "" : " and claims the Stake"}.`);
   if (g.phase === "take" && g.seats[g.result].kind === "npc") { const L = g.seats[1 - g.result], best = mmBestTile(L.deck); mmTake(g, L.deck.indexOf(best)); }
 }
+// Surrender: the other side wins at once and claims the Stake (and a masher, at High Stakes).
+function mmSurrender(g, seat) {
+  if (!(g.phase === "play" || g.phase === "choose") || !g.seats[seat]) return;
+  g.result = 1 - seat; g.surrendered = seat; g.score = [mmCount(g, 0), mmCount(g, 1)]; g.phase = g.high && !g.prac ? "take" : "end";
+  g.log.unshift(`${g.seats[seat].name} surrendered. ${g.seats[g.result].name} wins${g.prac ? "" : " and claims the Stake"}.`);
+  if (g.phase === "take" && g.seats[g.result].kind === "npc") { const L = g.seats[seat]; mmTake(g, L.deck.indexOf(mmBestTile(L.deck))); }
+}
 const mmBestTile = ids => ids.slice().sort((x, y) => (MM_RANK[(mmDef(y) || {}).rar] - MM_RANK[(mmDef(x) || {}).rar]) || (mmFangs(mmDef(y) || {}) - mmFangs(mmDef(x) || {})))[0];
 // High Stakes: the winner takes one masher from the loser's deck. For characters it moves between their collections.
 function mmTake(g, i) {
@@ -173,6 +180,7 @@ function mmHostTick() {
     if (a.k === "lay" && g.phase === "play" && g.turn === seat) { if (mmLay(g, seat, a.i, a.sq)) ch = true; }
     else if (a.k === "first" && g.phase === "choose" && g.chooser === seat && (a.seat === 0 || a.seat === 1)) { mmChoose(g, a.seat); ch = true; }
     else if (a.k === "take" && g.phase === "take" && g.result === seat) { mmTake(g, a.i); ch = true; }
+    else if (a.k === "yield") { mmSurrender(g, seat); ch = true; }
     else ch = true; });
   if (ch) mmSave(g); else mmNpcSoon(g);
 }
@@ -217,6 +225,7 @@ function mmPhaseText(g, meSeat) {
   if (g.phase === "choose") return `${who(g.chooser)} won the roll (${g.rolls[0]} to ${g.rolls[1]}) and ${g.chooser === meSeat ? "choose" : "chooses"} who lays first`;
   if (g.phase === "play") return g.seats[g.turn].kind === "npc" && g.turn !== meSeat ? `${esc(g.seats[g.turn].name)} is thinking<span class="mmdots"><i>.</i><i>.</i><i>.</i></span>` : `${g.turn === meSeat ? "Your" : esc(g.seats[g.turn].name) + "'s"} turn · ${g.board.filter(Boolean).length} of 9 laid`;
   if (g.phase === "take") return `${who(g.result)} won! High Stakes: ${g.result === meSeat ? "pick" : "picking"} a masher from ${esc(g.seats[1 - g.result].name)}'s deck`;
+  if (g.phase === "end" && g.surrendered != null) return `${who(g.surrendered)} surrendered. ${who(g.result)} ${g.result === meSeat ? "win" : "wins"}${g.prac ? "" : " the Stake"}${g.taken && mmDef(g.taken) ? `, and ${g.result === meSeat ? "take" : "takes"} the ${esc(mmDef(g.taken).name)}` : ""}`;
   if (g.phase === "end") return `${who(g.result)} ${g.result === meSeat ? "win" : "wins"} ${Math.max(...g.score)} to ${Math.min(...g.score)}${g.prac ? "" : " and claims the Stake"}${g.taken && mmDef(g.taken) ? `, and takes the ${esc(mmDef(g.taken).name)}` : ""}`;
   if (g.phase === "draw") return `Stalemate, ${g.score[0]} apiece${g.prac ? "" : ". Each takes back their own Stake, or play a Grudge Match"}`;
   return ""; }
@@ -234,6 +243,7 @@ function mmTvHtml(g) {
   if (g.phase === "take" && g.seats[g.result].kind === "char") acts.push(`<span class="mmgmnote">${esc(g.seats[g.result].name)} picks on their phone, or here:</span>${g.seats[1 - g.result].deck.map((id, k) => mmTileHtml(mmDef(id), "", { tag: "button", attrs: ` type="button" data-act="mmtake" data-v="${k}"`, cls: "mini" })).join("")}`);
   if (g.phase === "draw") acts.push(`<button class="jbtn" data-act="mmgrudge">Grudge Match</button>`);
   if (g.phase === "end" || g.phase === "draw") acts.push(`<button class="jbtn ghost" data-act="mmagain">New match</button>`);
+  if (g.phase === "play" || g.phase === "choose") g.seats.forEach((s, i) => { if (s.kind === "char") acts.push(`<button class="jbtn small ghost" data-act="mmyield" data-v="${i}">🏳 ${esc(s.name)} surrenders</button>`); });
   acts.push(`<button class="jbtn small ghost" data-act="mmquit">${g.phase === "end" || g.phase === "draw" ? "Back to the Arcade" : "End the match"}</button>`, `<button class="jbtn small ghost" data-act="arcfull">⛶ Full screen</button>`);
   return `<section class="mmtv tavern" id="mmtv">
     <header class="mmhead"><div class="mmsign"><b>Monster Mashers</b><small>${g.high ? "High Stakes · " : ""}${g.grudge ? "Grudge Match · " : ""}${esc(g.seats[0].name)} versus ${esc(g.seats[1].name)}</small></div><div class="mmturn">${mmPhaseText(g, -1)}</div></header>
@@ -259,7 +269,7 @@ function mmPhoneHtml(g, meSeat) {
     ${mmBoardHtml(g, { small: true, tap: myTurn && MM.sel != null })}
     <p class="mmlast small">${mmLastText(g)}</p>
     ${g.phase === "play" || g.phase === "choose" ? `<p class="mmlab">Your claw</p><div class="mmclaw">${claw || `<p class="jhint">Empty</p>`}</div>` : ""}
-    ${act}${g.prac ? "" : `<p class="mmlab" style="margin-top:14px"><a href="#arcade">← The Arcade</a></p>`}</section>`; }
+    ${act}${g.phase === "play" || g.phase === "choose" ? `<button class="jbtn ghost mmyield" data-act="mmyield" data-v="${meSeat}">🏳 Surrender</button>` : ""}${g.prac ? "" : `<p class="mmlab" style="margin-top:14px"><a href="#arcade">← The Arcade</a></p>`}</section>`; }
 
 // ----- the pages -----
 function mmCabArt() { return `<span class="mmcab"><span class="mmminip">${["a", "b", "", "b", "a", "a", "", "b", ""].map(o => `<i class="${o ? "o" + o : "e"}"></i>`).join("")}</span></span>`; }
@@ -309,6 +319,7 @@ function viewMmPrac() {
   const chars = mmPlayable(); let me = ""; try { me = localStorage.getItem(MM_ME_KEY) || ""; } catch (e) {}
   return `<section class="arcset tavernbg"><a class="arcback" href="#arcade-mmhome">← Monster Mashers</a><h1 class="mmtitle">Practice</h1><p class="jsub">A friendly game at the back table. Nothing is staked.</p>
     <form id="mmprac" class="mmform small"><label class="fl"><span>Play as</span><select id="mp-cid">${chars.map(([id, c]) => `<option value="${esc(id)}"${id === me ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
+      <label class="fl"><span>Your deck</span><select id="mp-deck"><option value="own">Their own deck</option><option value="novice">A random deck: Rare and below</option><option value="experienced">A random deck: with an Epic</option><option value="veteran">A random deck: with a Legendary</option></select></label>
       <label class="fl"><span>Against</span><select id="mp-skill">${Object.entries(MM_SKILL).map(([v, t]) => `<option value="${v}">${t} NPC</option>`).join("")}</select></label>
       <button class="jbtn big" type="submit">Sit down and roll</button></form><div style="margin-top:14px">${mmLeafletHtml()}</div></section>`; }
 // Decks: pick ten from a character's collection.
@@ -388,6 +399,9 @@ document.addEventListener("click", ev => {
     if (ok && MM.sel != null) { act({ k: "lay", i: MM.sel, sq }); MM.sel = null; MM.sq = null; if (READONLY && !prac) mmPaint(); }
     return; }
   if (a === "mmlay" && g && MM.sel != null && MM.sq != null) { act({ k: "lay", i: MM.sel, sq: MM.sq }); MM.sel = null; MM.sq = null; if (READONLY && !prac) mmPaint(); return; }
+  if (a === "mmyield" && g) { const seat = Number(v), s = g.seats[seat]; if (!s) return;
+    if (!confirm(prac ? "Surrender this game?" : `${READONLY ? "Surrender" : s.name + " surrenders"}? ${g.seats[1 - seat].name} wins${g.high ? ", claims the Stake and takes a masher" : " and claims the Stake"}.`)) return;
+    if (prac || !READONLY) { mmSurrender(g, seat); clearTimeout(MM.timer); if (prac) { MM.prac = g; mmPaint(); } else mmSave(g); } else mmSend(g, { k: "yield" }); return; }
   if (a === "mmfirst" && g) { act({ k: "first", seat: Number(v) }); return; }
   if (a === "mmtake" && g) { act({ k: "take", i: Number(v) }); return; }
   if (a === "mmgmfor") { MM.gmFor = MM.gmFor === Number(v) ? null : Number(v); MM.sel = null; mmPaint(); return; }
@@ -395,7 +409,7 @@ document.addEventListener("click", ev => {
     mmSave(mmNew({ seats: g.seats.map(s => ({ kind: s.kind, cid: s.cid, name: s.name, img: s.img, skill: s.skill, stake: s.stake, deck: s.deck })), high: g.high, grudge: (g.grudge || 0) + 1, grudgeChooser: g.rolls[0] > g.rolls[1] ? 1 : 0, rolls: g.rolls })); return; }
   if (a === "mmagain") { location.hash = "#arcade-mmnew"; return; }
   if (a === "mmquit") { if (g && g.phase !== "end" && g.phase !== "draw" && !confirm("End this match? Nobody wins the Stake.")) return; mmQuit(); location.hash = "#arcade"; return; }
-  if (a === "mmpracagain" && g) { const ng = mmNew({ seats: g.seats.map(s => Object.assign({}, s, { deck: s.kind === "npc" ? mmNpcDeck(s.skill) : s.deck })), prac: true }); MM.prac = ng; mmPaint(); mmNpcSoon(ng); return; }
+  if (a === "mmpracagain" && g) { const ng = mmNew({ seats: g.seats.map(s => Object.assign({}, s, { deck: s.kind === "npc" ? mmNpcDeck(s.skill) : s.rand ? mmNpcDeck(s.rand) : s.deck })), prac: true }); MM.prac = ng; mmPaint(); mmNpcSoon(ng); return; }
   if (a === "mmpracquit") { MM.prac = null; render(); return; }
   // decks
   if (a === "mmdadd" || a === "mmdrm") { const col = mmColl(MM.deckFor), cur = MM.deckSel && MM.deckSel.cid === MM.deckFor ? MM.deckSel.deck.slice() : col.deck.slice();
@@ -415,9 +429,10 @@ document.addEventListener("submit", ev => {
     const bad = seats.find(s => s.kind === "char" && mmDeckProblems(s.deck).length); if (bad) { toast(`${bad.name}'s deck isn't legal yet: fix it under Decks.`); return; }
     MM.gmFor = null; MM.sel = null; mmSave(mmNew({ seats, high: f.querySelector("#mm-high").checked })); location.hash = "#arcade-mm"; return; }
   if (f.id === "mmprac") { const cid = f.querySelector("#mp-cid").value, c = S.chars.get(cid); if (!c) return; try { localStorage.setItem(MM_ME_KEY, cid); } catch (e) {}
-    const deck = mmColl(cid).deck; if (mmDeckProblems(deck).length) { toast("That deck isn't legal yet: fix it under Decks."); return; }
+    const dk = f.querySelector("#mp-deck").value, deck = dk === "own" ? mmColl(cid).deck : mmNpcDeck(dk);
+    if (dk === "own" && mmDeckProblems(deck).length) { toast("That deck isn't legal yet: fix it under Decks, or pick a random deck."); return; }
     const skill = f.querySelector("#mp-skill").value, names = { novice: "A nervous apprentice", experienced: "A travelling merchant", veteran: "An old card shark" };
-    MM.prac = mmNew({ seats: [{ kind: "char", cid, name: c.name, img: c.token || c.image || "", deck }, { kind: "npc", name: names[skill], skill, deck: mmNpcDeck(skill), img: "" }], prac: true }); MM.sel = null; MM.sq = null;
+    MM.prac = mmNew({ seats: [{ kind: "char", cid, name: c.name, img: c.token || c.image || "", deck, rand: dk === "own" ? "" : dk }, { kind: "npc", name: names[skill], skill, deck: mmNpcDeck(skill), img: "" }], prac: true }); MM.sel = null; MM.sq = null;
     render(); mmNpcSoon(MM.prac); return; }
   if (f.id === "mmedit") { const m = mmEdRead(); if (mmCrooked(m)) { toast("That masher is crooked: too many fangs for its rarity."); return; }
     const list = mmDefs().map(x => Object.assign({}, x)); if (!m.id) { m.id = "m" + Date.now().toString(36); list.push(m); } else { const i = list.findIndex(x => x.id === m.id); if (i >= 0) list[i] = m; else list.push(m); }
