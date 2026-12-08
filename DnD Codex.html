@@ -927,11 +927,22 @@ button.mmt { cursor: pointer; } button.mmt:hover:not([disabled]) { transform: tr
 .mmt.own-b { box-shadow: inset 0 0 0 3px rgba(60,35,15,.55), 0 0 0 4px #c8463c, 0 6px 12px rgba(0,0,0,.6); background: radial-gradient(circle at 30% 25%, #e2b48a, #c08458 55%, #965c36); }
 .mmt.sel { transform: translateY(-8px); box-shadow: inset 0 0 0 3px rgba(60,35,15,.55), 0 0 0 4px #f6d98a, 0 0 20px rgba(246,217,138,.8) !important; }
 .mmt.laid { outline: 3px dashed #f6d98a; outline-offset: 5px; }
-.mmt.mashed { animation: mmflip .7s ease-out; } @keyframes mmflip { 0% { transform: rotateY(90deg) scale(1.1); } 60% { transform: rotateY(-10deg) scale(1.06); } 100% { transform: none; } }
-.mmburst { position: absolute; left: 50%; top: 36%; z-index: 3; transform: translateX(-50%) rotate(-6deg); padding: 2px 9px; border-radius: 4px; background: #f6d98a; color: #4a1210; font: 800 calc(var(--t) * .11) "Alegreya Sans", sans-serif; letter-spacing: .1em; white-space: nowrap; box-shadow: 0 4px 8px rgba(0,0,0,.5); animation: mmpop .5s ease-out; }
+/* a laid masher drops in from above; each masher it mashes then flips from the old colour to the new */
+.mmt.drop { animation: mmdrop .45s cubic-bezier(.3,.1,.5,1.3) both; z-index: 4; }
+@keyframes mmdrop { 0% { transform: translateY(-160%) scale(1.35) rotate(-6deg); opacity: 0; filter: drop-shadow(0 40px 20px rgba(0,0,0,.6)); } 70% { opacity: 1; } 85% { transform: translateY(3%) scale(.97); } 100% { transform: none; } }
+.mmt.mashed { animation: .55s ease-in-out var(--d, .45s) both; }
+.mmt.mashed.to-a { animation-name: mmflipa; } .mmt.mashed.to-b { animation-name: mmflipb; }
+@keyframes mmflipa { 0% { transform: none; box-shadow: inset 0 0 0 3px rgba(60,35,15,.55), 0 0 0 4px #c8463c, 0 6px 12px rgba(0,0,0,.6); background: radial-gradient(circle at 30% 25%, #e2b48a, #c08458 55%, #965c36); }
+  49.9% { transform: rotateY(90deg) scale(1.08); box-shadow: inset 0 0 0 3px rgba(60,35,15,.55), 0 0 0 4px #c8463c, 0 6px 12px rgba(0,0,0,.6); background: radial-gradient(circle at 30% 25%, #e2b48a, #c08458 55%, #965c36); }
+  50% { transform: rotateY(90deg) scale(1.08); } 100% { transform: none; } }
+@keyframes mmflipb { 0% { transform: none; box-shadow: inset 0 0 0 3px rgba(60,35,15,.55), 0 0 0 4px #3a7fd0, 0 6px 12px rgba(0,0,0,.6); background: radial-gradient(circle at 30% 25%, #dcc4a0, #b49470 55%, #8a6e50); }
+  49.9% { transform: rotateY(90deg) scale(1.08); box-shadow: inset 0 0 0 3px rgba(60,35,15,.55), 0 0 0 4px #3a7fd0, 0 6px 12px rgba(0,0,0,.6); background: radial-gradient(circle at 30% 25%, #dcc4a0, #b49470 55%, #8a6e50); }
+  50% { transform: rotateY(90deg) scale(1.08); } 100% { transform: none; } }
+.mmdots i { font-style: normal; animation: mmdot 1.2s infinite; } .mmdots i:nth-child(2) { animation-delay: .2s; } .mmdots i:nth-child(3) { animation-delay: .4s; } @keyframes mmdot { 0%, 60%, 100% { opacity: .2; } 30% { opacity: 1; } }
+.mmburst { position: absolute; left: 50%; top: 36%; z-index: 3; transform: translateX(-50%) rotate(-6deg); padding: 2px 9px; border-radius: 4px; background: #f6d98a; color: #4a1210; font: 800 calc(var(--t) * .11) "Alegreya Sans", sans-serif; letter-spacing: .1em; white-space: nowrap; box-shadow: 0 4px 8px rgba(0,0,0,.5); animation: mmpop .45s ease-out var(--d, .7s) both; }
 @keyframes mmpop { from { transform: translateX(-50%) scale(.3) rotate(-20deg); opacity: 0; } }
 .mmgem { position: absolute; right: 7%; top: 7%; width: 9%; height: 9%; transform: rotate(45deg); border: 1px solid rgba(0,0,0,.45); background: #d8d1c0; }
-.r-u .mmgem { background: #4fb26a; } .r-r .mmgem { background: #3a8fd8; } .r-l .mmgem { background: #e0a02a; box-shadow: 0 0 6px #e0a02a; }
+.r-u .mmgem { background: #4fb26a; } .r-r .mmgem { background: #3a8fd8; } .r-e .mmgem { background: #a35ad8; box-shadow: 0 0 5px #a35ad8; } .r-l .mmgem { background: #e0a02a; box-shadow: 0 0 6px #e0a02a; }
 .mmf { position: absolute; display: flex; gap: calc(var(--t) * .018); align-items: center; justify-content: center; pointer-events: none; }
 .mmf.t { top: 0; left: 0; right: 0; } .mmf.b { bottom: 0; left: 0; right: 0; transform: rotate(180deg); }
 .mmf.l { left: 0; top: 0; bottom: 0; flex-direction: column; } .mmf.r { right: 0; top: 0; bottom: 0; flex-direction: column; transform: rotate(180deg); }
@@ -1013,7 +1024,7 @@ body.arcfull .mmgm { opacity: .4; } body.arcfull .mmgm:hover { opacity: 1; }
 @media (min-width: 1100px) { .mmsplit > .mmhub, .mmsplit > .mmform { position: sticky; top: 84px; } }
 .mmleaf { --red: #9e1f18; --mustard: #d9a21b; --orange: #b8572a; --brown: #5a2a12; }
 .mmleaf .rtitle { color: var(--red); }
-.rgem { display: inline-block; width: 10px; height: 10px; transform: rotate(45deg); border: 1px solid #231a12; margin-right: 4px; background: #d8d1c0; } .rgem.r-u { background: #4fb26a; } .rgem.r-r { background: #3a8fd8; } .rgem.r-l { background: #e0a02a; }
+.rgem { display: inline-block; width: 10px; height: 10px; transform: rotate(45deg); border: 1px solid #231a12; margin-right: 4px; background: #d8d1c0; } .rgem.r-u { background: #4fb26a; } .rgem.r-r { background: #3a8fd8; } .rgem.r-e { background: #a35ad8; } .rgem.r-l { background: #e0a02a; }
 .rexample { margin: 8px 0 10px; padding: 10px 12px; border: 2px dashed var(--ink); border-radius: 8px; background: rgba(255,255,255,.25); }
 .rexample > b { font: 900 italic .95rem "Alegreya Sans", sans-serif; text-transform: uppercase; color: var(--red); }
 .rexrow { display: flex; align-items: center; justify-content: center; gap: 0; margin: 8px 0; } .rexrow .mmt { --t: 80px; }
@@ -22913,6 +22924,71 @@ function arcRulesHtml() {
 }
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=arcrulestog]"); if (b) b.parentNode.classList.toggle("open"); });
 
+// ===== Monster Mashers: how NPCs think =====
+// A small game-tree search (alpha-beta, iterative deepening). The NPC never sees your claw: it "counts cards" instead,
+// knowing which of your ten mashers haven't been played yet, and assumes you'll play the best of them.
+//   Novice: lays the masher that mashes the most (ties: most fangs), and now and then fumbles.
+//   Experienced: looks one reply ahead (its move, then your best answer).
+//   Veteran: searches as deep as it can in a moment, and judges positions with weights tuned by self-play.
+// Pure functions: they take a lookup for masher fangs, so the tuner can run them outside the codex.
+const MMAI_NB = (() => { const nb = []; for (let s = 0; s < 9; s++) { const a = []; if (s >= 3) a.push([s - 3, 0, 2]); if (s % 3 < 2) a.push([s + 1, 1, 3]); if (s < 6) a.push([s + 3, 2, 0]); if (s % 3 > 0) a.push([s - 1, 3, 1]); nb.push(a); } return nb; })();
+// Weights for judging an unfinished Pit (tuned by self-play: see tools/mmtune.js). [tiles, exposed weak edges, strong edges facing empty, centre, corners]
+let MMAI_W = [1, -0.391, 0.112, -0.105, 0.154];
+// A position: own[9] (-1 empty, 0/1 seat), fang[9] (edges of the tile there), and each side's tiles still to play.
+function mmaiLay(own, fang, sq, f, seat) { // returns the squares mashed (and applies it)
+  own[sq] = seat; fang[sq] = f; const out = [];
+  for (const [n, e, o] of MMAI_NB[sq]) if (own[n] !== -1 && own[n] !== seat && f[e] > fang[n][o]) { own[n] = seat; out.push(n); }
+  return out; }
+function mmaiUndo(own, fang, sq, mashed, seat) { own[sq] = -1; fang[sq] = null; for (const n of mashed) own[n] = 1 - seat; }
+function mmaiEval(own, fang, seat, W) { // from seat's point of view
+  let s = 0;
+  for (let q = 0; q < 9; q++) { const o = own[q]; if (o === -1) continue; const sign = o === seat ? 1 : -1; s += W[0] * sign;
+    if (q === 4) s += W[3] * sign; else if (q % 2 === 0) s += W[4] * sign;
+    for (const [n, e] of MMAI_NB[q]) if (own[n] === -1) { const v = fang[q][e]; s += sign * (v <= 1 ? W[1] * (2 - v) : 0) + sign * (v >= 4 ? W[2] * (v - 3) : 0); } }
+  return s; }
+// Score of a finished Pit for `seat`, with the last bite for whoever went second.
+const mmaiFinal = (own, seat, first) => { let a = 0; for (const o of own) a += o === seat ? 1 : -1; return a + (seat !== first ? 1 : -1); };
+// Unique tiles by fangs (identical tiles are the same move).
+function mmaiUniq(list) { const seen = new Set(), out = []; for (const t of list) { const k = t.f.join(","); if (!seen.has(k)) { seen.add(k); out.push(t); } } return out; }
+// hands: [tiles seat 0 may play, tiles seat 1 may play], each [{ k: index or id, f }]. Returns { k, sq, score }.
+function mmaiSearch(own, fang, hands, seat, first, opts) {
+  const W = opts.weights || MMAI_W, deadline = Date.now() + (opts.ms || 300), maxDepth = opts.depth || 9;
+  let nodes = 0, stop = false;
+  const used = [new Array(hands[0].length).fill(false), new Array(hands[1].length).fill(false)];
+  function nega(depth, side, alpha, beta, empties) {
+    if (empties === 0) return mmaiFinal(own, side, first);
+    if (depth === 0) return mmaiEval(own, fang, side, W);
+    if ((++nodes & 1023) === 0 && Date.now() > deadline) { stop = true; return 0; }
+    let best = -Infinity; const H = hands[side], U = used[side], seen = new Set(); let any = false;
+    for (let i = 0; i < H.length; i++) { if (U[i]) continue; const key = H[i].f.join(","); if (seen.has(key)) continue; seen.add(key); any = true;
+      U[i] = true;
+      for (let sq = 0; sq < 9; sq++) { if (own[sq] !== -1) continue;
+        const m = mmaiLay(own, fang, sq, H[i].f, side); const v = -nega(depth - 1, 1 - side, -beta, -alpha, empties - 1); mmaiUndo(own, fang, sq, m, side);
+        if (stop) { U[i] = false; return 0; }
+        if (v > best) best = v; if (v > alpha) alpha = v; if (alpha >= beta) { U[i] = false; return best; } }
+      U[i] = false; }
+    if (!any) return mmaiEval(own, fang, side, W); // nothing left to lay (shouldn't happen)
+    return best; }
+  const empties = own.filter(o => o === -1).length; let pick = null;
+  for (let d = 1; d <= Math.min(maxDepth, empties); d++) {
+    let bestV = -Infinity, bestM = null, alpha = -Infinity; const H = hands[seat], seen = new Set(), moves = [];
+    for (let i = 0; i < H.length; i++) { const key = H[i].f.join(","); if (seen.has(key)) continue; seen.add(key); for (let sq = 0; sq < 9; sq++) if (own[sq] === -1) moves.push([i, sq]); }
+    if (pick) moves.sort((a, b) => (b[0] === pick.i && b[1] === pick.sq) - (a[0] === pick.i && a[1] === pick.sq)); // best-first from the last pass
+    for (const [i, sq] of moves) { used[seat][i] = true; const m = mmaiLay(own, fang, sq, H[i].f, seat);
+      const v = -nega(d - 1, 1 - seat, -Infinity, -alpha, empties - 1) + (opts.noise ? (Math.random() - .5) * opts.noise : 0);
+      mmaiUndo(own, fang, sq, m, seat); used[seat][i] = false; if (stop) break;
+      if (v > bestV) { bestV = v; bestM = { i, sq, k: H[i].k, score: v }; } if (v > alpha) alpha = v; }
+    if (stop) break; pick = bestM; if (Math.abs(bestV) > 50) break; }
+  return pick; }
+// The plain greedy play (Novice): mashes most, then most fangs.
+function mmaiGreedy(own, fang, hand, seat, avoidZero) {
+  let best = null, bk = null;
+  hand.forEach((t, i) => { for (let sq = 0; sq < 9; sq++) { if (own[sq] !== -1) continue; let mash = 0, zero = 0;
+      for (const [n, e, o] of MMAI_NB[sq]) { if (own[n] === -1) { if (t.f[e] === 0) zero++; } else if (own[n] !== seat && t.f[e] > fang[n][o]) mash++; }
+      const key = [mash, avoidZero ? -zero : 0, t.f.reduce((a, b) => a + b, 0), Math.random()];
+      if (!bk || key.some((x, k) => x !== bk[k]) && key.findIndex((x, k) => x !== bk[k]) > -1 && key[key.findIndex((x, k) => x !== bk[k])] > bk[key.findIndex((x, k) => x !== bk[k])]) { bk = key; best = { i, sq, k: t.k }; } } });
+  return best; }
+
 // ===== Monster Mashers (the Arcade) =====
 // A two-player tile game from "A Merchant's Guide to Deadly Monsters". Each side lays carved monster tiles ("mashers")
 // into a 3x3 Pit; a laid masher flips ("mashes") any touching enemy tile whose facing edge has fewer fangs. When the
@@ -22927,8 +23003,8 @@ document.addEventListener("click", ev => { const b = ev.target.closest && ev.tar
 // Practice games against an NPC run on the device alone and are never saved.
 const MM_KIN = ["Beast", "Dragon", "Undead", "Fiend", "Aberration", "Construct", "Elemental", "Fey", "Giant", "Monstrosity"];
 // [name, most fangs in total, most per deck]
-const MM_RAR = { c: ["Common", 4, 99], u: ["Uncommon", 6, 4], r: ["Rare", 8, 2], l: ["Legendary", 10, 1] };
-const MM_RANK = { c: 0, u: 1, r: 2, l: 3 };
+const MM_RAR = { c: ["Common", 4, 99], u: ["Uncommon", 6, 4], r: ["Rare", 8, 2], e: ["Epic", 10, 1], l: ["Legendary", 12, 1] };
+const MM_RANK = { c: 0, u: 1, r: 2, e: 3, l: 4 };
 const MM_SKILL = { novice: "Novice", experienced: "Experienced", veteran: "Veteran" };
 const MM_STARTER = [
   { id: "worg", name: "Worg", entry: "cworg", kin: "Monstrosity", rar: "c", f: [1, 2, 0, 1] },
@@ -22964,21 +23040,27 @@ function mmDeckProblems(deck, own) {
     if (own && k > (own[id] || 0)) out.push(`Only ${own[id] || 0} ${m.name} in the collection.`);
     if (m.rar !== "c" && k > 1) out.push(`Only one ${m.name}: two alike is for Commons.`);
     if (m.rar === "c" && k > 2) out.push(`At most two ${m.name}.`); });
-  ["u", "r", "l"].forEach(r => { const k = deck.filter(id => (mmDef(id) || {}).rar === r).length; if (k > MM_RAR[r][2]) out.push(`At most ${MM_RAR[r][2]} ${MM_RAR[r][0]} in a deck (this has ${k}).`); });
+  ["u", "r", "e", "l"].forEach(r => { const k = deck.filter(id => (mmDef(id) || {}).rar === r).length; if (k > MM_RAR[r][2]) out.push(`At most ${MM_RAR[r][2]} ${MM_RAR[r][0]} in a deck (this has ${k}).`); });
   deck.forEach(id => { const m = mmDef(id); if (m && mmCrooked(m)) out.push(`${m.name} is crooked (too many fangs for its rarity).`); });
   return [...new Set(out)]; }
 // An NPC's ten, drawn from every masher: novices lean on Commons, veterans on the rarest tiles (all within the deck rules).
+// An NPC's ten: Novices only carry Rare and below, Experienced NPCs bring an Epic, Veterans a Legendary (when any have
+// been carved). The rest is drawn at random within the deck rules, leaning rarer for the higher ranks.
 function mmNpcDeck(skill) {
-  const w = { novice: { c: 6, u: 2, r: 1, l: .4 }, experienced: { c: 3, u: 4, r: 3, l: 1.5 }, veteran: { c: 1, u: 4, r: 6, l: 6 } }[skill] || { c: 3, u: 3, r: 2, l: 1 };
-  const pool = mmDefs().filter(m => !mmCrooked(m)).flatMap(m => m.rar === "c" ? [m, m] : [m]), deck = [];
+  const allow = { novice: ["c", "u", "r"], experienced: ["c", "u", "r", "e"], veteran: ["c", "u", "r", "e", "l"] }[skill] || ["c", "u", "r"];
+  const w = { novice: { c: 6, u: 2, r: 1 }, experienced: { c: 3, u: 4, r: 3, e: 2 }, veteran: { c: 1, u: 4, r: 6, e: 4, l: 4 } }[skill] || { c: 3, u: 3, r: 2 };
+  const pool = mmDefs().filter(m => !mmCrooked(m) && allow.includes(m.rar)).flatMap(m => m.rar === "c" ? [m, m] : [m]), deck = [];
+  const must = { experienced: "e", veteran: "l" }[skill], top = must && pool.filter(m => m.rar === must);
+  if (top && top.length) { const m = top[Math.floor(Math.random() * top.length)]; deck.push(m); pool.splice(pool.indexOf(m), 1); }
   while (deck.length < 10 && pool.length) {
     const ok = pool.filter(m => { const k = deck.filter(x => x.rar === m.rar).length; return m.rar === "c" || k < MM_RAR[m.rar][2]; });
     if (!ok.length) break;
-    let t = ok.reduce((a, m) => a + w[m.rar], 0) * Math.random(), pick = ok[0];
-    for (const m of ok) { t -= w[m.rar]; if (t <= 0) { pick = m; break; } }
+    let t = ok.reduce((a, m) => a + (w[m.rar] || 1), 0) * Math.random(), pick = ok[0];
+    for (const m of ok) { t -= w[m.rar] || 1; if (t <= 0) { pick = m; break; } }
     deck.push(pick); pool.splice(pool.indexOf(pick), 1);
   }
-  while (deck.length < 10) deck.push(mmDefs()[deck.length % mmDefs().length]); // (fewer than ten mashers made so far)
+  const fill = mmDefs().filter(m => m.rar === "c" && !mmCrooked(m)); let k = 0;
+  while (deck.length < 10) deck.push(fill.length ? fill[k++ % fill.length] : mmDefs()[deck.length % mmDefs().length]); // (not enough mashers carved yet)
   return deck.map(m => m.id); }
 const mmShuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -23042,13 +23124,17 @@ function mmMoves(g, seat) {
 // Experienced: the same, but never leaves a 0-fang edge facing an empty square if it can help it.
 // Veteran: also keeps its weak edges away from empty squares and saves its rarest tiles for when they mash.
 function mmNpcMove(g, seat) {
-  const sk = g.seats[seat].skill || "novice", mv = mmShuffle(mmMoves(g, seat)); if (!mv.length) return null;
-  const key = {
-    novice: m => [m.mash, m.fangs],
-    experienced: m => [m.mash, -m.zero, m.fangs],
-    veteran: m => [m.mash * 3 - m.zero * 2 - m.weak * .35 - (m.mash ? 0 : m.rank * .6), m.mash, -m.zero, m.fangs]
-  }[sk] || (m => [m.mash, m.fangs]);
-  return mv.sort((a, b) => { const x = key(a), y = key(b); for (let k = 0; k < x.length; k++) if (x[k] !== y[k]) return y[k] - x[k]; return 0; })[0]; }
+  const sk = g.seats[seat].skill || "novice", me = g.seats[seat], op = g.seats[1 - seat];
+  const own = g.board.map(t => t ? t.o : -1), fang = g.board.map(t => t ? (mmDef(t.id) || { f: [0, 0, 0, 0] }).f.slice() : null);
+  const hand = me.claw.map((id, i) => ({ k: i, f: (mmDef(id) || { f: [0, 0, 0, 0] }).f })), empty = own.map((o, i) => o === -1 ? i : -1).filter(i => i >= 0);
+  if (!hand.length || !empty.length) return null;
+  if (sk === "novice") { if (Math.random() < .2) return { i: Math.floor(Math.random() * hand.length), sq: empty[Math.floor(Math.random() * empty.length)] }; // a fumble
+    const m = mmaiGreedy(own, fang, hand, seat, false); return m && { i: m.k, sq: m.sq }; }
+  // counting cards: the opponent's unplayed mashers (their claw and what's left of their deck); never which ones are in the claw
+  const theirs = op.claw.concat(op.pile).map((id, i) => ({ k: i, f: (mmDef(id) || { f: [0, 0, 0, 0] }).f })), H = []; H[seat] = hand; H[1 - seat] = theirs;
+  const m = sk === "experienced" ? mmaiSearch(own, fang, H, seat, g.first, { depth: 2, ms: 300, weights: [1, 0, 0, 0, 0] })
+    : mmaiSearch(own, fang, H, seat, g.first, { depth: 9, ms: 450 });
+  return m ? { i: m.k, sq: m.sq } : null; }
 
 // ----- a match on the TV (GM's laptop), with phones as controllers -----
 const mmLive = () => !!window.__CODEX_SERVER;
@@ -23065,8 +23151,9 @@ function mmQuit() { MM.local = null; MM.mine = { at: Date.now() }; if (mmLive())
 function mmNpcSoon(g) {
   clearTimeout(MM.timer); if (!g || READONLY && !g.prac) return;
   const s = g.seats[g.turn]; if (g.phase !== "play" || !s || s.kind !== "npc") return;
+  const show = g.last ? Math.max(0, g.last.at + mmAnimMs(g.last) - Date.now()) : 0, think = { novice: 800, experienced: 1100, veteran: 1400 }[s.skill] || 1000;
   MM.timer = setTimeout(() => { const cur = g.prac ? MM.prac : mmGame(); if (!cur || cur.gid !== g.gid || cur.phase !== "play" || cur.turn !== g.turn) return;
-    const m = mmNpcMove(cur, cur.turn); if (m) mmLay(cur, cur.turn, m.i, m.sq); if (cur.prac) { MM.prac = cur; mmPaint(); mmNpcSoon(cur); } else mmSave(cur); }, 1100);
+    const m = mmNpcMove(cur, cur.turn); if (m) mmLay(cur, cur.turn, m.i, m.sq); if (cur.prac) { MM.prac = cur; mmPaint(); mmNpcSoon(cur); } else mmSave(cur); }, show + think + Math.random() * 500);
 }
 // Phones: arcade/q-<device> = { gid, cid, n, act: { k: "lay", i, sq } | { k: "first", seat } | { k: "take", i } }.
 function mmHostTick() {
@@ -23096,12 +23183,18 @@ function mmTileHtml(m, own, extra) {
     <span class="mmgem" title="${MM_RAR[m.rar] ? MM_RAR[m.rar][0] : ""}"></span>${fang(m.f[0], "t")}${fang(m.f[1], "r")}${fang(m.f[2], "b")}${fang(m.f[3], "l")}
     <span class="mmface">${mmPortrait(m)}</span><span class="mmnm">${esc(m.name)}</span><span class="mmkin">${esc(m.kin || "")}</span>${x.badge || ""}</${x.tag || "div"}>`; }
 const mmSeatCls = i => i === 0 ? "a" : "b";
+// A laid masher drops into the Pit (0.45s), then each tile it mashes flips over in turn.
+const MM_DROP = 450, MM_FLIP = 260;
+const mmAnimMs = l => MM_DROP + (l && l.mashed ? l.mashed.length : 0) * MM_FLIP + (l && l.mashed && l.mashed.length ? 450 : 100);
 function mmBoardHtml(g, o) {
-  o = o || {}; const fresh = g.last && Date.now() - g.last.at < 4000 ? g.last : null;
+  o = o || {}; const key = g.last ? g.gid + ":" + g.last.at : "", fresh = g.last && !(MM.seen || (MM.seen = new Set())).has(key) && Date.now() - g.last.at < 6000 ? g.last : null;
+  if (fresh) MM.seen.add(key);
   return `<div class="mmpit${o.small ? " small" : ""}">${g.board.map((t, sq) => {
     if (!t) return `<div class="mmsq${o.tap ? " tap" : ""}${o.sel === sq ? " sel" : ""}" data-act="mmsq" data-v="${sq}"></div>`;
-    const m = mmDef(t.id), wasM = fresh && fresh.mashed.includes(sq), laid = fresh && fresh.sq === sq;
-    return mmTileHtml(m, mmSeatCls(t.o), { cls: (wasM ? "mashed" : "") + (laid ? " laid" : ""), badge: wasM ? `<span class="mmburst">Mashed!</span>` : "" }); }).join("")}</div>`; }
+    const m = mmDef(t.id), mi = fresh ? fresh.mashed.indexOf(sq) : -1, laid = fresh && fresh.sq === sq, last = g.last && g.last.sq === sq;
+    const d = (MM_DROP + Math.max(0, mi) * MM_FLIP) / 1000;
+    return mmTileHtml(m, mmSeatCls(t.o), { cls: (mi >= 0 ? "mashed to-" + mmSeatCls(t.o) : "") + (laid ? " drop" : "") + (last ? " laid" : ""), attrs: mi >= 0 ? ` style="--d:${d}s"` : "",
+      badge: mi >= 0 ? `<span class="mmburst" style="--d:${d + .3}s">Mashed!</span>` : "" }); }).join("")}</div>`; }
 function mmSeatHtml(g, i, o) {
   const s = g.seats[i], n = g.board.filter(t => t && t.o === i).length, bite = g.first != null && i !== g.first;
   const now = g.phase === "play" && g.turn === i, img = s.img ? `<img src="${esc(s.img)}" alt="">` : `<b>${esc(s.name.charAt(0))}</b>`;
@@ -23113,7 +23206,7 @@ function mmSeatHtml(g, i, o) {
 function mmPhaseText(g, meSeat) {
   const S0 = g.seats[0], S1 = g.seats[1], who = i => i === meSeat ? "You" : esc(g.seats[i].name);
   if (g.phase === "choose") return `${who(g.chooser)} won the roll (${g.rolls[0]} to ${g.rolls[1]}) and ${g.chooser === meSeat ? "choose" : "chooses"} who lays first`;
-  if (g.phase === "play") return `${g.turn === meSeat ? "Your" : esc(g.seats[g.turn].name) + "'s"} turn · ${g.board.filter(Boolean).length} of 9 laid`;
+  if (g.phase === "play") return g.seats[g.turn].kind === "npc" && g.turn !== meSeat ? `${esc(g.seats[g.turn].name)} is thinking<span class="mmdots"><i>.</i><i>.</i><i>.</i></span>` : `${g.turn === meSeat ? "Your" : esc(g.seats[g.turn].name) + "'s"} turn · ${g.board.filter(Boolean).length} of 9 laid`;
   if (g.phase === "take") return `${who(g.result)} won! High Stakes: ${g.result === meSeat ? "pick" : "picking"} a masher from ${esc(g.seats[1 - g.result].name)}'s deck`;
   if (g.phase === "end") return `${who(g.result)} ${g.result === meSeat ? "win" : "wins"} ${Math.max(...g.score)} to ${Math.min(...g.score)}${g.prac ? "" : " and claims the Stake"}${g.taken && mmDef(g.taken) ? `, and takes the ${esc(mmDef(g.taken).name)}` : ""}`;
   if (g.phase === "draw") return `Stalemate, ${g.score[0]} apiece${g.prac ? "" : ". Each takes back their own Stake, or play a Grudge Match"}`;
@@ -23145,7 +23238,7 @@ function mmPhoneHtml(g, meSeat) {
   const me = g.seats[meSeat], myTurn = g.phase === "play" && g.turn === meSeat, mine = mmSeatCls(meSeat);
   const claw = me.claw.map((id, k) => mmTileHtml(mmDef(id), mine, { tag: "button", attrs: ` type="button" data-act="mmpick" data-v="${k}"${myTurn ? "" : " disabled"}`, cls: MM.sel === k ? "sel" : "" })).join("");
   let act = "";
-  if (myTurn) act = MM.sel != null && MM.sq != null ? `<button class="jbtn big" data-act="mmlay">Lay the ${esc(mmDef(me.claw[MM.sel]).name)} here</button>` : `<p class="mmhint">${MM.sel == null ? "Tap a masher in your claw" : "Now tap an empty square"}</p>`;
+  if (myTurn) act = `<p class="mmhint">${MM.sel == null ? "Tap a masher in your claw" : `Now tap a square for the ${esc(mmDef(me.claw[MM.sel]).name)}`}</p>`;
   if (g.phase === "choose" && g.chooser === meSeat) act = `<div class="mmrow2"><button class="jbtn big" data-act="mmfirst" data-v="${meSeat}">I'll lay first</button><button class="jbtn big ghost" data-act="mmfirst" data-v="${1 - meSeat}">You go first<small>(I get the last bite)</small></button></div>`;
   if (g.phase === "take" && g.result === meSeat) act = `<p class="mmhint">Pick one masher to take from ${esc(g.seats[1 - meSeat].name)}'s deck</p><div class="mmclaw wrap">${g.seats[1 - meSeat].deck.map((id, k) => mmTileHtml(mmDef(id), "", { tag: "button", attrs: ` type="button" data-act="mmtake" data-v="${k}"` })).join("")}</div>`;
   if (g.prac && (g.phase === "end" || g.phase === "draw")) act = `<div class="mmrow2"><button class="jbtn big" data-act="mmpracagain">Play again</button><button class="jbtn big ghost" data-act="mmpracquit">Leave the table</button></div>`;
@@ -23154,7 +23247,7 @@ function mmPhoneHtml(g, meSeat) {
     <div class="mmptop"><b>${g.prac ? "Practice" : "Monster Mashers"}</b><small>You (${esc(me.name)}) versus ${esc(opp.name)}${opp.kind === "npc" ? ` · ${MM_SKILL[opp.skill]}` : ""}</small>
       <span class="mmpsc"><i class="s-${mine}">${mmCount(g, meSeat)}</i> – <i class="s-${mmSeatCls(1 - meSeat)}">${mmCount(g, 1 - meSeat)}</i></span></div>
     <div class="mmpphase${myTurn || (g.phase === "choose" && g.chooser === meSeat) || (g.phase === "take" && g.result === meSeat) ? " hot" : ""}">${mmPhaseText(g, meSeat)}</div>
-    ${mmBoardHtml(g, { small: true, tap: myTurn && MM.sel != null, sel: MM.sq })}
+    ${mmBoardHtml(g, { small: true, tap: myTurn && MM.sel != null })}
     <p class="mmlast small">${mmLastText(g)}</p>
     ${g.phase === "play" || g.phase === "choose" ? `<p class="mmlab">Your claw</p><div class="mmclaw">${claw || `<p class="jhint">Empty</p>`}</div>` : ""}
     ${act}${g.prac ? "" : `<p class="mmlab" style="margin-top:14px"><a href="#arcade">← The Arcade</a></p>`}</section>`; }
@@ -23282,7 +23375,9 @@ document.addEventListener("click", ev => {
   if (a === "mmpick" && g) { MM.sel = MM.sel === Number(v) ? null : Number(v); mmPaint(); return; }
   if (a === "mmsq" && g) { const sq = Number(v); if (g.board[sq]) return;
     if (!READONLY && !prac && MM.gmFor != null && MM.sel != null) { act({ k: "lay", i: MM.sel, sq }); MM.sel = null; MM.gmFor = null; return; }
-    MM.sq = MM.sq === sq ? null : sq; mmPaint(); return; }
+    const ok = prac ? g.phase === "play" && g.turn === 0 : READONLY && g.phase === "play" && g.turn === mmMe(g);
+    if (ok && MM.sel != null) { act({ k: "lay", i: MM.sel, sq }); MM.sel = null; MM.sq = null; if (READONLY && !prac) mmPaint(); }
+    return; }
   if (a === "mmlay" && g && MM.sel != null && MM.sq != null) { act({ k: "lay", i: MM.sel, sq: MM.sq }); MM.sel = null; MM.sq = null; if (READONLY && !prac) mmPaint(); return; }
   if (a === "mmfirst" && g) { act({ k: "first", seat: Number(v) }); return; }
   if (a === "mmtake" && g) { act({ k: "take", i: Number(v) }); return; }
