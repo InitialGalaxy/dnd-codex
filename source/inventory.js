@@ -42,6 +42,7 @@ function invResolve(ref, name) {
   if (ref && ref.startsWith("e:")) { const id = ref.slice(2), e = S.entries.get(id); if (e) return { ref, id, e, name: e.title, src: "codex" }; }
   if (ref && ref.startsWith("s:")) { const x = SRD_BY_ID.get(ref.slice(2)); if (x) return { ref, e: srdEntry(x), name: x.title, src: "srd", bundle: srdBundle(x) }; }
   // A quick custom item that isn't in the codex: just a name ("n:Flare").
+  if (ref && ref.startsWith("h:")) { const h = hInfo(ref, name); if (h) return { ref, id: h.cr ? h.crId : "", e: { title: h.name, type: "item", image: h.image, body: "", item: { category: "Harvested part", magical: false, stats: { cost: h.value ? h.value + " gp" : "" } } }, name: h.name, src: "part", h }; }
   if (ref && ref.startsWith("n:")) { const nm = ref.slice(2); return { ref, e: { title: nm, type: "item", body: "", item: { category: "", magical: false } }, name: nm, src: "custom" }; }
   return { ref, e: { title: name || "Unknown item", type: "item", item: {} }, name: name || "Unknown item", src: "gone" };
 }
@@ -51,6 +52,7 @@ const INV_ICON = { weapon: "⚔", armour: "🛡", item: "◆" };
 // Weapons, armour, shields and consumables each take their own slot so they can be equipped, used or handed
 // to a summon one at a time. Ammunition, coins-like gear, materials and other odds and ends still stack.
 function invStackable(ref, name) {
+  if (String(ref || "").startsWith("h:")) return true;
   const r = invResolve(ref, name), e = r.e || {}, it = e.item || {};
   if (/ammunition|\barrows?\b|\bbolts?\b|sling bullets?|blowgun needles?/i.test((it.category || "") + " " + r.name)) return true;
   if (invKind(e) !== "item") return false;
@@ -176,9 +178,12 @@ function invListHtml(c) {
       ${extra || ""}<button class="iconbtn" data-act="invadd" data-v="${esc(ref)}" aria-label="Add ${esc(e.title)} to inventory" title="Add to the first free slot">+</button></li>`;
   };
   const limit = words.length || kk ? 80 : 30;
+  const parts = kk === "part" || words.length ? creatureParts().filter(x => { const h = hInfo(x.ref); return words.every(w => (h.name + " " + x.cr.title).toLowerCase().includes(w)); }) : [];
+  const partsHtml = parts.length ? `<h3 class="fgh">Creature parts <span>${parts.length}</span></h3><ul class="invlist">${parts.slice(0, limit).map(x => { const h = hInfo(x.ref); return row(x.ref, invResolve(x.ref).e, `${"★".repeat(h.q)} ${QUAL[h.q].n}${h.value ? " · " + gpText(h.value) : ""}`); }).join("")}</ul>` : "";
+  if (kk === "part") return partsHtml || `<p class="muted small">No creature parts${words.length ? " match" : " yet. Add harvest rows to creatures in the bestiary"}.</p>`;
   return `<h3 class="fgh">In your codex <span>${codex.length}</span></h3>
     ${codex.length ? `<ul class="invlist">${codex.slice(0, limit).map(([id, e]) => row("e:" + id, e, [itemStatShort(e), e.item && e.item.magical === false ? "mundane" : e.item && e.item.rarity].filter(Boolean).join(" · ") || (e.item || {}).category || "", String((e.item || {}).holder || "").toLowerCase() === mine && mine ? `<span class="pill t-faction small" title="This item's holder is ${esc(c.name)}">Held</span>` : "")).join("")}</ul>` : `<p class="muted small">No codex items match.</p>`}
-    <h3 class="fgh">From the SRD <span>${srd.length}</span></h3>
+    ${partsHtml}<h3 class="fgh">From the SRD <span>${srd.length}</span></h3>
     ${srd.length ? `<ul class="invlist">${srd.slice(0, limit).map(x => row("s:" + x.id, srdEntry(x), [srdStat(x), costText(x.item.stats)].filter(Boolean).join(" · ") || x.sub)).join("")}</ul>${srd.length > limit ? `<p class="muted small">Showing ${limit} of ${srd.length}. Search to narrow it down.</p>` : ""}` : `<p class="muted small">No SRD items match.</p>`}`;
 }
 function slotCell(inv, k, P, label) {
@@ -186,9 +191,10 @@ function slotCell(inv, k, P, label) {
   if (!s) return `<button class="islot empty${INV.pick || INV.sel != null ? " target" : ""}" data-act="invslot" data-k="${k}" data-slot="${k}" aria-label="Empty ${label ? label.toLowerCase() + " " : ""}slot"${P ? "" : " disabled"}>${label ? `<span class="slab">${label}</span>` : ""}</button>`;
   const r = invResolve(s.ref, s.name), e = r.e, kind = invKind(e);
   const rar = e.item && e.item.rarity && e.item.magical !== false ? " rar-" + slugify(e.item.rarity) : "";
-  const hv = isHarvest(e);
-  return `<button class="islot k-${kind}${rar}${hv ? " harvest" : ""}${INV.sel === k ? " sel" : ""}${r.src === "gone" ? " gone" : ""}" data-act="invslot" data-k="${k}" data-slot="${k}" draggable="${P}" aria-label="${esc(r.name)}${s.qty > 1 ? ", " + s.qty : ""}" title="${esc(r.name)}">
-      <span class="iico" aria-hidden="true">${hv ? (e.image ? `<img src="${esc(e.image)}" alt="">` : "✦") : isConsumable(e) && kind === "item" ? "⚗" : INV_ICON[kind]}</span><span class="iname">${esc(r.name)}</span>${Number(s.qty) > 1 ? `<span class="iqty">×${Number(s.qty)}</span>` : ""}${chargeBadge(s, e)}</button>`;
+  const hv = isHarvest(e), hp = hParse(s.ref), du = hv ? null : durOf(e, s);
+  const badge = hp ? `<span class="iqual q${hp.q}">${hp.q}★</span>` : "", strip = du ? durBarHtml(du, true) : "";
+  return `<button class="islot k-${kind}${rar}${hv ? " harvest" : ""}${hp ? " qual q" + hp.q : ""}${du && du.broken ? " broken" : ""}${du && du.unbreak ? " unb" : ""}${INV.sel === k ? " sel" : ""}${r.src === "gone" ? " gone" : ""}" data-act="invslot" data-k="${k}" data-slot="${k}" draggable="${P}" aria-label="${esc(r.name)}${s.qty > 1 ? ", " + s.qty : ""}" title="${esc(r.name)}">
+      <span class="iico" aria-hidden="true">${hv ? (e.image ? `<img src="${esc(e.image)}" alt="">` : "✦") : isConsumable(e) && kind === "item" ? "⚗" : INV_ICON[kind]}</span><span class="iname">${esc(r.name)}</span>${Number(s.qty) > 1 ? `<span class="iqty">×${Number(s.qty)}</span>` : ""}${chargeBadge(s, e)}${badge}${du && du.broken ? `<span class="ifix" title="Broken: needs repair">🔧</span>` : ""}${strip}</button>`;
 }
 function invGridHtml(c, id) {
   const inv = invOf(c), n = inv.cols * inv.rows, P = canPlay();
@@ -204,10 +210,10 @@ function invGridHtml(c, id) {
         ${P ? (invStackable(sel.ref, sel.name) ? `<div class="qty"><button class="iconbtn" data-act="invqty" data-v="-1" aria-label="One fewer">−</button><span>${Number(sel.qty) || 1}</span><button class="iconbtn" data-act="invqty" data-v="1" aria-label="One more">+</button></div>
         ${(Number(sel.qty) || 1) > 1 ? `<button class="btn ghost small" data-act="invtake1" title="Move one into its own slot">Take one</button><button class="btn ghost small" data-act="invsplit" title="Move some into their own slot">Split…</button>` : ""}`
           : `<button class="btn ghost small" data-act="invdup" title="Put another one in a free slot">+ Another</button>`) + `
-        <button class="btn ghost small" data-act="invgive" title="Give it to another player character">Give to…</button><button class="btn ghost small" data-act="invrm">Remove</button>` : ""}
+        <button class="btn ghost small" data-act="invgive" title="Give it to another player character">Give to…</button>${amGM() && !isHarvest(r.e) && r.src !== "gone" ? `<button class="btn ghost small matbtn" data-act="invmats" title="Work creature parts into this one item">+ Materials</button>` : ""}<button class="btn ghost small" data-act="invrm">Remove</button>` : ""}
         ${r.id ? `<a class="btn ghost small" href="#entry-${esc(r.id)}">Open in codex</a>` : ""}
         <button class="iconbtn" data-act="invclose" aria-label="Close">✕</button></div>
-      ${r.src === "custom" ? `<p class="muted small">A quick item with just a name. Make it a codex Item to give it stats, uses and a description.</p>` : r.src === "gone" ? `<p class="muted small">This item was deleted from the codex. Its slot keeps the name.</p>` : `<div class="invcard">${itemPageHtml(r.id || "", r.e).replace(/<div class="iimg"><button[^>]*data-act="(addlore|portrait)"[^>]*>[^<]*<\/button><\/div>/g, "")}</div>`}
+      ${isHarvest(r.e) ? `<div class="invcard">${partCardHtml(sel.ref, sel)}</div>${amGM() ? partGmHtml(sel) : ""}` : r.src === "custom" ? `<p class="muted small">A quick item with just a name. Make it a codex Item to give it stats, uses and a description.</p>` : r.src === "gone" ? `<p class="muted small">This item was deleted from the codex. Its slot keeps the name.</p>` : `<div class="invcard">${itemPageHtml(r.id || "", r.e, { slot: sel, inv: true, ctl: durCtlHtml(r.e, sel, P) }).replace(/<div class="iimg"><button[^>]*data-act="(addlore|portrait)"[^>]*>[^<]*<\/button><\/div>/g, "")}</div>`}
       ${P ? `<p class="muted small">Tap an empty slot to move it there, or drag it.</p>` : ""}
     </div>`;
   }
@@ -239,11 +245,11 @@ function invViewHtml(c, id) {
   const P = canPlay();
   return `<div class="invwrap">
     ${P ? `<section class="csec invside"><h2 class="csh">Add items</h2>
-      <label class="search"><span class="sr">Filter items</span><input id="invq" type="search" placeholder="Filter, e.g. sword, rope" value="${esc(INV.q)}" autocomplete="off"></label>
-      <div class="seg kindseg small" role="group" aria-label="Kind">${[["", "All"], ["weapon", "Weapons"], ["armour", "Armour"], ["item", "Gear"]].map(([k, l]) => `<button class="${INV.kind === k ? "on" : ""}" data-act="invkind" data-v="${k}" aria-pressed="${INV.kind === k}">${l}</button>`).join("")}</div>
-      <p class="muted small">Drag an item onto a slot, or tap it and then tap a slot. <b>+</b> drops it in the first free slot.</p>
-      <div class="quickadd"><input id="invnew" type="text" placeholder="Not in the codex? Type a name" aria-label="Quick item name"><button class="btn ghost small" data-act="invnew">+ Add</button></div>
-      <div id="invlist" class="invscroll">${invListHtml(c)}</div></section>` : ""}
+      <div class="seg kindseg small" role="group" aria-label="Kind">${[["", "All"], ["weapon", "Weapons"], ["armour", "Armour"], ["item", "Gear"], ["part", "Parts"]].map(([k, l]) => `<button class="${INV.kind === k ? "on" : ""}" data-act="invkind" data-v="${k}" aria-pressed="${INV.kind === k}">${l}</button>`).join("")}</div>
+      <label class="search invsearch"><span class="sr">Search items</span><input id="invq" type="search" placeholder="Search items" value="${esc(INV.q)}" autocomplete="off"></label>
+      <div id="invlist" class="invscroll">${invListHtml(c)}</div>
+      <button class="linkbtn invcustom" data-act="invcustom">+ Custom item</button>
+      <p class="muted small">Drag an item onto a slot, or tap it and then tap a slot. <b>+</b> drops it in the first free slot.</p></section>` : ""}
     <section class="csec invmain">${invGridHtml(c, id)}</section>
   </div>`;
 }
@@ -270,6 +276,31 @@ async function invAction(a, el) {
     if (!ok) { toast(`${tc.name}'s pack is full.`, "bad"); return true; }
     charChange(id, x => { const iv = invOf(x), slots = Object.assign({}, iv.slots); if (n >= have) delete slots[k]; else slots[k] = Object.assign({}, slots[k], { qty: have - n }); x.inv = Object.assign({}, iv, x.inv, { slots }); });
     if (n >= have) INV.sel = null; closeModal(); toast(`Gave ${n > 1 ? n + " × " : ""}${r.name} to ${tc.name}`); return true; }
+  if (/^inv(dur|repair|durset|unbreak|mats|matapply|matrm|q)$/.test(a)) {
+    const k = a === "invmatapply" ? el.dataset.v : INV.sel, s = k != null && invOf(c).slots[k]; if (!s) { closeModal(); return true; }
+    const r = invResolve(s.ref, s.name), d = durOf(r.e, s), gm = amGM();
+    const setSlot = fn => charChange(id, x => { const v = invOf(x), t = v.slots[k]; if (!t) return; fn(t, v); x.inv = v; });
+    if (a === "invdur") { if (!d || d.unbreak) return true; const n = Math.max(-1, Math.min(d.max, d.cur + Number(el.dataset.v))); setSlot(t => { t.dur = n >= d.max ? null : n; if (t.dur == null) delete t.dur; });
+      if (n < 0 && d.cur >= 0) toast(`${r.name} broke. It needs repairing before it can be used.`, "bad"); return true; }
+    if (a === "invrepair") { if (!d || d.unbreak) return true; const roll = 1 + Math.floor(Math.random() * 6), n = Math.min(d.max, Math.max(-1, d.cur) + roll);
+      setSlot(t => { if (n >= d.max) delete t.dur; else t.dur = n; }); toast(`Repaired ${roll} (1d6): ${n} / ${d.max}`); return true; }
+    if (!gm) return true;
+    if (a === "invdurset") { if (!d) return true; const ans = await vAsk("Set durability", `Durability now (0 to ${d.max}, or −1 for broken)`, String(d.cur), "Set"); if (ans == null || ans === "") return true;
+      const n = Math.round(Number(String(ans).replace("−", "-"))); if (!isFinite(n) || n < -1 || n > d.max) { toast(`Pick a number from −1 to ${d.max}.`, "bad"); return true; }
+      setSlot(t => { if (n >= d.max) delete t.dur; else t.dur = n; }); return true; }
+    if (a === "invunbreak") { setSlot(t => { if (t.unbreak) delete t.unbreak; else t.unbreak = true; }); return true; }
+    if (a === "invq") { const p = hParse(s.ref); if (!p) return true; const ref = hRef(p.crId, p.key, el.dataset.v); setSlot(t => { t.ref = ref; t.name = (hInfo(ref) || {}).name || t.name; }); return true; }
+    if (a === "invmats") { openMatPicker(c, k); return true; }
+    if (a === "invmatrm") { setSlot(t => { t.mats = (t.mats || []).filter((_, i) => i !== Number(el.dataset.v)); if (!t.mats.length) delete t.mats; }); openMatPicker(S.chars.get(id), k); return true; }
+    if (a === "invmatapply") {
+      const keys = Object.keys(MATS.pick); if (!keys.length) { toast("Tick a part first.", "bad"); return true; }
+      const use = ($("#matuse") || {}).checked, picks = keys.map(x => { const [ref, pk] = x.split("@"); return { ref, pk }; });
+      charChange(id, x => { const v = invOf(x), t = v.slots[k]; if (!t) return; t.mats = [...(t.mats || []), ...picks.map(p => p.ref)];
+        if (use) picks.forEach(p => { if (p.pk == null || p.pk === k) return; const ps = v.slots[p.pk]; if (!ps) return; const q = (Number(ps.qty) || 1) - 1; if (q > 0) ps.qty = q; else delete v.slots[p.pk]; });
+        x.inv = v; });
+      closeModal(); toast(`${picks.length} material${picks.length === 1 ? "" : "s"} worked into ${r.name}`); return true;
+    }
+  }
   if (a === "paygo") {
     const cost = payCp(), spend = el.dataset.v === "spend";
     if (!cost) { toast("Type an amount first.", "bad"); const i = $("#payamt"); if (i) i.focus(); return true; }
@@ -296,8 +327,15 @@ async function invAction(a, el) {
   }
   if (a === "invkind") { INV.kind = el.dataset.v; const l = $("#invlist"); if (l) l.innerHTML = invListHtml(c); document.querySelectorAll('[data-act="invkind"]').forEach(b => { b.classList.toggle("on", b.dataset.v === INV.kind); b.setAttribute("aria-pressed", b.dataset.v === INV.kind); }); return true; }
   if (a === "invpick") { INV.pick = INV.pick === el.dataset.v ? null : el.dataset.v; INV.sel = null; render(); return true; }
+  if (a === "invcustom") {
+    openModal(`<h2>Custom item</h2><p class="muted small">For something that isn't in the codex. It only has a name; make it a codex Item later to give it stats.</p>
+      <label class="field"><span class="flabel">Name</span><input id="invnew" type="text" placeholder="Flare" autocomplete="off"></label>
+      <div class="acts"><button class="btn" data-act="invnew">Add to the pack</button><button class="btn ghost" data-act="closemodal">Cancel</button></div>`);
+    return true;
+  }
   if (a === "invnew") {
     const nm = ($("#invnew") || {}).value.trim(); if (!nm) { toast("Type a name first.", "bad"); return true; }
+    if ($("#modal") && !$("#modal").hidden) closeModal();
     const ref = "n:" + nm.slice(0, 80), k = invAutoSlot(c, ref);
     if (k == null) { toast("The inventory is full. Add a row or clear a slot.", "bad"); return true; }
     charChange(id, x => invPlace(x, k, ref, 1)); toast(`${nm} added`);
@@ -396,16 +434,16 @@ document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target
 // ---------- Equipped gear on the sheet ----------
 function magicBonus(e) { const m = String(e.title || "").match(/^\+(\d)\b|\s\+(\d)\b/) || String((e.item || {}).extra || "").match(/\+(\d)\b/); return m ? Number(m[1] || m[2]) : 0; }
 function weaponProficient(c, e) { return profHas(c, "weapons", e) !== false; }
-function weaponAttack(c, e) {
-  const it = e.item || {}, st = it.stats || {}, props = (it.props || []).map(p => p.id);
+function weaponAttack(c, e, slot) {
+  const it = e.item || {}, st = it.stats || {}, props = (it.props || []).map(p => p.id), mt = matTotals(e, slot);
   const str = cMod(c, "str"), dex = cMod(c, "dex");
   const ranged = /ranged/i.test(it.category || "") || props.includes("ammunition") || (props.includes("range") && !props.includes("thrown"));
   const ab = props.includes("finesse") ? (dex > str ? "dex" : "str") : ranged ? "dex" : "str";
   const mod = cMod(c, ab), bonus = magicBonus(e), prof = weaponProficient(c, e);
-  const hit = mod + (prof ? cPB(c) : 0) + bonus + mechSum(c, "attack") + mechSum(c, ranged ? "attack.ranged" : "attack.melee"), dm = mod + bonus + (ranged ? 0 : mechSum(c, "damage.melee"));
+  const hit = mod + (prof ? cPB(c) : 0) + bonus + mt.hit + mechSum(c, "attack") + mechSum(c, ranged ? "attack.ranged" : "attack.melee"), dm = mod + bonus + mt.dmg + (ranged ? 0 : mechSum(c, "damage.melee"));
   const dmg = d => d ? `${d}${dm ? (dm > 0 ? "+" : "−") + Math.abs(dm) : ""}` : "";
   const vers = (it.props || []).find(p => p.id === "versatile" && p.param);
-  const more = damageParts(st).slice(1).map(p => p.damage + (p.dtype ? " " + p.dtype : "")).join(" + ");
+  const more = [...damageParts(st).slice(1).map(p => p.damage + (p.dtype ? " " + p.dtype : "")), ...mt.els].join(" + ");
   return { hit: signed(hit), dmg: dmg(st.damage), two: vers ? dmg(vers.param) : "", type: st.dtype || "", more, ab: ab.toUpperCase(), prof,
     props: (it.props || []).filter(p => p.id !== "versatile").map(propLabel).join(", ") };
 }
@@ -447,7 +485,7 @@ function equippedParts(c, id) {
   const body = occ.find(o => o.k === "ar");
   const unequip = o => P ? `<button class="iconbtn tiny" data-act="cuneq" data-v="${o.k}" data-id="${esc(id)}" title="Put back in the inventory" aria-label="Unequip ${esc(o.r.name)}">✕</button>` : "";
   const nameLink = o => o.r.id ? `<a href="#entry-${esc(o.r.id)}">${esc(o.r.name)}</a>` : esc(o.r.name);
-  const rows = weapons.map(o => { const w = weaponAttack(c, o.r.e); return `<tr class="auto"><td>${nameLink(o)}${Number(o.s.qty) > 1 ? ` <span class="muted">×${o.s.qty}</span>` : ""}
+  const rows = weapons.map(o => { const w = weaponAttack(c, o.r.e, o.s), du = durOf(o.r.e, o.s); return `<tr class="auto${du && du.broken ? " broken" : ""}"><td>${nameLink(o)}${du && du.broken ? ` <span class="pill bad small">Broken</span>` : ""}${Number(o.s.qty) > 1 ? ` <span class="muted">×${o.s.qty}</span>` : ""}
       <div class="muted small">${esc([w.props, w.ab + (w.prof ? "" : ", not proficient")].filter(Boolean).join(" · "))}</div></td>
       <td class="num big">${esc(w.hit)}</td><td>${diceify(esc(w.dmg))} <span class="muted">${esc(w.type)}</span>${w.more ? ` + ${diceify(esc(w.more))}` : ""}${w.two ? `<div class="muted small">Two hands: ${diceify(esc(w.two))}</div>` : ""}</td><td class="x">${unequip(o)}</td></tr>`; });
   dmgItems.forEach(o => rows.push(`<tr class="auto"><td>${nameLink(o)}<div class="muted small">${esc((o.r.e.item || {}).category || "Item")}</div></td><td class="num big">—</td><td>${diceify(esc(damageText(o.r.e.item.stats)))}</td><td class="x">${unequip(o)}</td></tr>`));
@@ -457,7 +495,7 @@ function equippedParts(c, id) {
       ${!blank && String(c.ac) !== String(A.total) && P ? `<button class="btn ghost small" data-act="cuseac" data-v="" data-id="${esc(id)}" title="The sheet's AC is ${esc(c.ac || "—")}. This clears it so it follows what's worn.">Use ${A.total}</button>` : ""}
       ${body ? unequip(body) : ""}</div>`;
   const chips = [...shields, ...others].length ? `<div class="eqitems">${[...shields, ...others].map(o => `<details class="eqchip k-${invKind(o.r.e)}"><summary title="${esc(o.r.name)}"><span aria-hidden="true">${INV_ICON[invKind(o.r.e)]}</span>${esc(o.r.name)}${Number(o.s.qty) > 1 ? ` ×${o.s.qty}` : ""}</summary>
-      <div class="eqpop">${o.r.src === "gone" ? `<p class="muted small">Deleted from the codex.</p>` : itemPageHtml(o.r.id || "", o.r.e).replace(/<div class="iimg"><button[^>]*data-act="(addlore|portrait)"[^>]*>[^<]*<\/button><\/div>/g, "")}
+      <div class="eqpop">${o.r.src === "gone" ? `<p class="muted small">Deleted from the codex.</p>` : itemPageHtml(o.r.id || "", o.r.e, { slot: o.s, inv: true }).replace(/<div class="iimg"><button[^>]*data-act="(addlore|portrait)"[^>]*>[^<]*<\/button><\/div>/g, "")}
       <p class="eqpopacts">${o.r.id ? `<a class="btn ghost small" href="#entry-${esc(o.r.id)}">Open in codex</a>` : ""}${P ? `<button class="btn ghost small" data-act="cuneq" data-v="${o.k}" data-id="${esc(id)}">Unequip</button>` : ""}</p></div></details>`).join("")}</div>` : "";
   const bag = Object.keys(inv.slots).filter(isGridKey).map(k => ({ k, r: invResolve(inv.slots[k].ref, inv.slots[k].name) })).sort((a, b) => byName(a.r.name, b.r.name));
   const free = eqKeysOf(c).some(k => !inv.slots[k]) || !inv.slots.ar || potKeysOf(c).some(k => !inv.slots[k]);
@@ -468,7 +506,7 @@ function equippedParts(c, id) {
       const pips = u.type === "reusable" ? `<span class="cpips" aria-label="${left} of ${u.uses} charges">${Array.from({ length: Math.min(u.uses, 10) }, (_, j) => `<i class="${j < left ? "on" : ""}"></i>`).join("")}${u.uses > 10 ? ` ${left}/${u.uses}` : ""}</span>` : "";
       const useBtn = !P ? "" : u.type === "reusable" ? (left ? `<button class="btn small" data-act="cdrink" data-v="${o.k}" data-id="${esc(id)}">Use a charge</button>` : `<button class="btn small" disabled>Out of charges${u.recharge !== "none" ? " · " + esc(u.recharge === "dawn" ? "recharges at dawn" : "recharges on a " + u.recharge + " rest") : ""}</button>`) : `<button class="btn small" data-act="cdrink" data-v="${o.k}" data-id="${esc(id)}">Use one</button>`;
       return `<details class="eqchip potion${u.type === "reusable" && !left ? " spent" : ""}"><summary title="${esc(o.r.name)}">${esc(o.r.name)}${qty > 1 ? `<b class="pq">×${qty}</b>` : ""}${pips}</summary>
-      <div class="eqpop">${o.r.src === "gone" ? `<p class="muted small">Deleted from the codex.</p>` : itemPageHtml(o.r.id || "", o.r.e).replace(/<div class="iimg"><button[^>]*data-act="(addlore|portrait)"[^>]*>[^<]*<\/button><\/div>/g, "")}
+      <div class="eqpop">${o.r.src === "gone" ? `<p class="muted small">Deleted from the codex.</p>` : itemPageHtml(o.r.id || "", o.r.e, { slot: o.s, inv: true }).replace(/<div class="iimg"><button[^>]*data-act="(addlore|portrait)"[^>]*>[^<]*<\/button><\/div>/g, "")}
       <p class="eqpopacts">${useBtn}${o.r.id ? `<a class="btn ghost small" href="#entry-${esc(o.r.id)}">Open in codex</a>` : ""}${P ? `<button class="btn ghost small" data-act="cuneq" data-v="${o.k}" data-id="${esc(id)}">Put away</button>` : ""}</p></div></details>`; }).join("")}</div></div>` : "";
   return { rows, ac, chips, picker, potions, any: occ.length };
 }
@@ -505,3 +543,25 @@ function rechargeItems(x, long) {
   for (const t of Object.values(v.slots)) { if (t.left == null) continue; const u = useInfo(invResolve(t.ref, t.name).e.item); if (u && u.type === "reusable" && (u.recharge === "short" || (long && u.recharge !== "none"))) { delete t.left; n++; } }
   x.inv = v; return n;
 }
+
+// Durability buttons under an item's bar: everyone at the table can take or give back a point and repair;
+// the GM can also set it outright or make this one item unbreakable.
+function durCtlHtml(e, slot, P) {
+  const d = durOf(e, slot); if (!d || !P) return "";
+  const gm = amGM();
+  return `<div class="durctl">${d.unbreak ? "" : `<button class="btn ghost small" data-act="invdur" data-v="-1" aria-label="Lose one durability">− 1</button><button class="btn ghost small" data-act="invdur" data-v="1" aria-label="Gain one durability">+ 1</button><button class="btn ghost small" data-act="invrepair" title="Mending or tinker's tools on a short or long rest">Repair 1d6</button>`}
+    ${gm ? `${d.unbreak ? "" : `<button class="btn ghost small" data-act="invdurset">Set…</button>`}${((e.item || {}).dur || {}).unbreak ? "" : `<button class="btn ghost small${slot.unbreak ? " on" : ""}" data-act="invunbreak" aria-pressed="${!!slot.unbreak}">${slot.unbreak ? "✓ Unbreakable" : "Make unbreakable"}</button>`}` : ""}</div>`;
+}
+// GM controls under a part: its quality, or (for a plain codex part) which creature it came from.
+function partGmHtml(slot) {
+  const p = hParse(slot.ref);
+  if (p) return `<div class="partgm"><span class="muted small">Quality</span> ${qPickHtml(p.q, "invq")}</div>`;
+  const pid = String(slot.ref || "").startsWith("e:") ? slot.ref.slice(2) : "";
+  const crs = creatureParts().filter(x => x.row.ref === pid);
+  return `<div class="partgm"><label><span class="muted small">From which creature?</span> <select id="invfrom"><option value="">Choose…</option>${crs.map(x => `<option value="${esc(x.ref)}">${esc(x.cr.title)}</option>`).join("")}</select></label>${crs.length ? "" : `<p class="muted small">No creature lists this part in its harvest table yet.</p>`}</div>`;
+}
+document.addEventListener("change", ev => {
+  if (ev.target.id !== "invfrom" || !ev.target.value) return;
+  const sh = document.querySelector(".sheet"), id = sh && sh.dataset.id, k = INV.sel, ref = ev.target.value; if (!id || k == null) return;
+  charChange(id, x => { const v = invOf(x), t = v.slots[k]; if (!t) return; t.ref = ref; t.name = (hInfo(ref) || {}).name || t.name; x.inv = v; });
+});

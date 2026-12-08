@@ -27,7 +27,7 @@ function lootRow(i) {
     <div class="ltcell"><input type="text" class="lt-qty" value="${esc(i.qty || "")}" placeholder="2 or 1 × size" aria-label="Available"><small class="lt-qcalc"></small></div>
     <div class="ltcell"><input type="text" class="lt-wt" value="${esc(i.wt || "")}" placeholder="10 lb × size" aria-label="Weight"><small class="lt-wcalc"></small></div>
     <input type="text" class="lt-img" value="${esc(i.img || "")}" placeholder="Image link (optional)" aria-label="Image">
-    ${S.assets ? `<button type="button" class="btn ghost small" data-act="lootimg" title="Upload an image">🖼</button>` : ""}<button type="button" class="btn ghost small" data-act="lootreset" title="Go back to the part's formula" style="display:none">↺</button><button type="button" class="btn ghost small" data-act="lootdel" title="Remove" aria-label="Remove">✕</button></div>`;
+    ${S.assets ? `<button type="button" class="btn ghost small" data-act="lootimg" title="Upload an image">🖼</button>` : ""}<button type="button" class="btn ghost small" data-act="lootreset" title="Go back to the part's formula" style="display:none">↺</button><button type="button" class="btn ghost small" data-act="lootdel" title="Remove" aria-label="Remove">✕</button>${lootMatHtml(i)}</div>`;
 }
 function lootFields(e) {
   return `<p class="muted small">What can be butchered from this creature. Shows as loot cards under its stat block. Numbers you change here only affect this creature.</p>
@@ -43,7 +43,7 @@ function lootFields(e) {
     <button type="button" class="btn ghost small" data-act="lootadd">+ Add a custom material</button>`;
 }
 function readLootFields() {
-  return [...document.querySelectorAll("#loot-rows .lootrow")].map(r => ({ ...(r.dataset.ref ? { ref: r.dataset.ref } : {}), n: r.querySelector(".lt-n").value.trim(), dc: r.querySelector(".lt-dc").value.trim(), qty: r.querySelector(".lt-qty").value.trim(), wt: r.querySelector(".lt-wt").value.trim(), img: r.querySelector(".lt-img").value.trim() })).filter(i => i.n);
+  return [...document.querySelectorAll("#loot-rows .lootrow")].map(r => ({ ...(r.dataset.ref ? { ref: r.dataset.ref } : {}), n: r.querySelector(".lt-n").value.trim(), dc: r.querySelector(".lt-dc").value.trim(), qty: r.querySelector(".lt-qty").value.trim(), wt: r.querySelector(".lt-wt").value.trim(), img: r.querySelector(".lt-img").value.trim(), ...readLootMat(r) })).filter(i => i.n);
 }
 
 // ----- Harvested parts: items in the "Harvested part" category, shown as small cards -----

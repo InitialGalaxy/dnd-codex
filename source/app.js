@@ -1161,7 +1161,8 @@ function creatureHtml(id, e) {
 }
 // Magic items, styled after the Google Docs style guide: Cinzel title in deep red, grey italic subtitle over a gold line,
 // flavour text with a gold bar, property names in bold red italics.
-function itemPageHtml(id, e) {
+function itemPageHtml(id, e, inst) {
+  inst = inst || {};
   const it = e.item || {}, r = slugify(it.rarity || "");
   const paras = String(e.body || "").split(/\n\s*\n/);
   let flavour = it.lore != null ? it.lore : "";
@@ -1175,9 +1176,13 @@ function itemPageHtml(id, e) {
     ${it.magical === false ? `<p class="irar"><span class="rar mundane">Mundane</span></p>` : it.rarity ? `<p class="irar"><span class="rar r-${r}">${esc(it.rarity)}</span></p>` : ""}
     ${e.image || (S.assets && canEdit) ? `<div class="iimg">${e.image ? imageHtml(e.image, e.title, id) : ""}${S.assets && canEdit && !e.image ? `<button class="btn ghost small" data-act="portrait" data-id="${esc(id)}">Add image</button>` : ""}</div>` : ""}
     ${flavour.trim() ? `<div class="flavour">${md(flavour, { entryId: id })}</div>` : canEdit ? `<div class="iimg"><button class="btn ghost small" data-act="addlore" data-id="${esc(id)}">Add lore</button></div>` : ""}
-    ${isVehicle(e) ? vehStatHtml(e) : ""}${itemStatsHtml(it, isVehicle(e))}${itemResPreviewHtml(it)}
-    <div class="iprops">${md(paras.join("\n\n"), { entryId: id })}</div>
-    ${(it.props || []).length ? `<div class="wprops"><h3>Properties</h3>${it.props.map(p => { const d = PROP[p.id]; return d ? `<p><strong><em>${esc(d.name)}${p.param ? ` (${esc(propLabel(p).replace(/^[^(]*\(|\)$/g, ""))})` : ""}.</em></strong> ${esc(d.desc)}</p>` : ""; }).join("")}</div>` : ""}
+    ${isVehicle(e) ? vehStatHtml(e) : ""}${itemStatsHtml(it, isVehicle(e))}${matStatHtml(e, inst.slot)}${itemResPreviewHtml(it)}
+    ${durBlockHtml(durOf(e, inst.slot), inst.ctl)}
+    ${(() => { const body = paras.join("\n\n").trim(), props = (it.props || []).length ? `<div class="wprops"><h3>Properties</h3>${it.props.map(p => { const d = PROP[p.id]; return d ? `<p><strong><em>${esc(d.name)}${p.param ? ` (${esc(propLabel(p).replace(/^[^(]*\(|\)$/g, ""))})` : ""}.</em></strong> ${esc(d.desc)}</p>` : ""; }).join("")}</div>` : "";
+      const inner = `${body ? `<div class="iprops">${md(body, { entryId: id })}</div>` : ""}${props}`;
+      const long = body.length + (it.props || []).length * 120 > 360;
+      return inst.inv && long ? `<details class="idrop ifeat"><summary>Features</summary>${inner}</details>` : inner; })()}
+    ${matSectionHtml(e, inst.slot)}
   </div>`;
 }
 function townCard(town) {
@@ -1876,6 +1881,7 @@ function itemFields(e) {
       <div class="propchips" id="it-props">${propChipsHtml()}</div>
       <div class="propadd"><select id="it-propsel" aria-label="Property to add">${WEAPON_PROPS.map(p => `<option value="${p.id}">${p.name}</option>`).join("")}</select><button class="btn ghost small" type="button" data-act="itaddprop" aria-label="Add property">+ Add</button></div>
     </div>
+    ${itemDurFieldsHtml(e, parsed.category)}
     <div class="frow hvhide">
       <label class="grow"><span>Extra note <small class="muted">optional, after the brackets</small></span><input id="it-extra" type="text" value="${esc(parsed.extra)}" placeholder="e.g. also known as the Bloodstone Blade"></label>
       <label class="check inline magiconly"${it.magical === false ? " hidden" : ""}><input id="it-attune" type="checkbox"${parsed.attune ? " checked" : ""}> Requires attunement</label>
@@ -1951,6 +1957,7 @@ function harvestMode() {
   const vf = $("#it-vehicle"); if (vf) vf.hidden = !veh;
   // A vehicle is a token on the tabletop: it gets the token pictures field, and not the item-only fields.
   const tf = $("#ed-toks") && $("#ed-toks").closest(".field"); if (tf) tf.hidden = !(($("#ed-type") || {}).value === "creature" || (veh && ($("#ed-type") || {}).value === "item"));
+  const dw = $("#it-durwrap"); if (dw) { const k = kindOfCategory(cat); dw.hidden = on || !(k === "weapon" || k === "armour"); const bb = $("#it-durbase"); if (bb) bb.value = durBook({ title: ($("#ed-title") || {}).value, item: { category: cat, base: ($("#it-base") || {}).value } }) || "—"; }
   const sd = $("#it-saddle"); if (sd) sd.hidden = !isSaddleCat(sel.value === "__other" ? ($("#it-catother") || {}).value : sel.value);
   // A harvested part hides every item field; a vehicle keeps its abilities, magic, rarity and holder.
   const fs = sel.closest("fieldset"); if (fs) { fs.classList.toggle("hvmode", on); fs.classList.toggle("vehmode", veh && !on); }
@@ -2204,6 +2211,8 @@ async function saveEntry(form) {
     const stats = readItemStats();
     doc.item = Object.assign(f, { magical, stats: stats || null, meta: buildItemLine(f), rarity: magical ? $("#ed-rarity").value : "", holder: $("#ed-holder").value.trim(), lore: $("#it-lore").value.trim(), use: readUse() });
     const hl = readHolds(); if (hl) doc.item.holds = hl; else delete doc.item.holds;
+    const du = kindOfCategory(doc.item.category) !== "item" ? readItemDur() : null; if (du) doc.item.dur = du; else delete doc.item.dur;
+    if (kindOfCategory(doc.item.category) !== "item" && ITMATS.length) doc.item.mats = ITMATS.slice(); else delete doc.item.mats;
     const rl = readItemRes(); if (rl) doc.item.res = rl; else delete doc.item.res;
     const lt = readItemLight(); if (lt) doc.item.light = lt; else delete doc.item.light;
     const ax = typeof abEdRead === "function" ? abEdRead() : null; if (ax) doc.item.abfx = ax; else delete doc.item.abfx;
@@ -2284,7 +2293,7 @@ document.addEventListener("click", async ev => {
   if (/^ws/.test(a) && wsAction(a, el)) return;
   if (/^rd/.test(a) && rdAction(a, el)) return;
   if (/^srd(group|open|copy)$/.test(a)) { if (READONLY && a === "srdcopy") return; await srdAction(a, el); return; }
-  if (/^(inv(kind|pick|add|new|slot|close|qty|rm|rows|take1|split|dup|give|giveto)|paygo|payundo)$/.test(a)) { if (READONLY && !PLAYER) return; await invAction(a, el); return; }
+  if (/^(inv(kind|pick|add|new|slot|close|qty|rm|rows|take1|split|dup|give|giveto|dur|repair|durset|unbreak|mats|matapply|matrm|q|from|custom)|paygo|payundo)$/.test(a)) { if (READONLY && !PLAYER) return; await invAction(a, el); return; }
   if (/^(enc(new|dup|del|add|party|next|prev|end|roll|to)|cb(pick|rm|hp|cond))$/.test(a)) { encAction(a, el); return; }
   if (/^(smadd|smrm|smrefresh|smhp|smtoggle|smslot|smgive|smgiveback|smdrop|smuse|smires|smiresbar|smirespip|smnew|smedit|smsave|smabil|smabilsave|smabiledit|smabildel|smtok|smrsedit|smrsadd|smrsdel|smrsadj|smrspip|smrsbar|newchar|srdfill|clsapply|cladd|clrm|featrm|spadj|spcast|spadd|cdrink|cuneq|cuseac|cview|cedit|ctab|chp|cinsp|cdeath|chd|cres|cresadj|cresbar|cires|ciresadj|ciresbar|csave|cskill|crest|clistadd|clistdel|charimg|chartok|cdel)$/.test(a)) { if (READONLY && !PLAYER && a !== "ctab" && a !== "cview") return; await charAction(a, el, ev); return; }
   if (a === "sbf") { SBS[el.dataset.k] = el.dataset.v; render(); return; }
