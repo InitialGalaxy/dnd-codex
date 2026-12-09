@@ -1322,6 +1322,18 @@ button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
   .sbunique { animation: ember 3s ease-in-out infinite; }
   .sbboss, .card.rar-boss { animation: bossglow 3s ease-in-out infinite; }
 }
+/* A divine item's own spread: the whole page shines, not a card inside it */
+.itempage.wsitem.rar-divine { background: none; box-shadow: none; animation: none; }
+.itempage.wsitem.rar-divine::before { display: none; }
+.tpage.divine { background:
+    radial-gradient(85% 65% at 50% 0%, transparent 0%, transparent 45%, var(--pg) 92%),
+    repeating-conic-gradient(from 0deg at 50% 0%, rgba(255,226,140,.32) 0deg 5deg, transparent 5deg 15deg),
+    radial-gradient(95% 75% at 50% 0%, #fffdf3 0%, #fbf1d2 45%, var(--pg) 100%);
+  box-shadow: inset 0 0 50px rgba(255,226,140,.55), inset 0 0 0 2px rgba(242,220,148,.9); }
+.tpage.tl.divine { border-radius: 4px 0 0 4px; } .tpage.tr.divine { border-radius: 0 4px 4px 0; }
+.tspread:has(> .tpage.divine) { box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 2px 0 3px #f2dc94, 0 3px 0 5px #d9b45a, 0 0 46px rgba(255,226,140,.55); }
+@media (prefers-reduced-motion: no-preference) { .tpage.divine { animation: divinepage 4s ease-in-out infinite; } }
+@keyframes divinepage { 50% { box-shadow: inset 0 0 80px rgba(255,226,140,.8), inset 0 0 0 2px rgba(255,236,170,1); } }
 @keyframes divine { 50% { box-shadow: 0 0 0 1px rgba(255,241,196,.8), 0 0 40px rgba(255,236,170,.6); } }
 @keyframes ember { 50% { box-shadow: 0 0 0 1px rgba(255,154,60,.9), 0 0 30px rgba(255,120,20,.5); } }
 @keyframes bossglow { 50% { box-shadow: 0 0 0 2px rgba(240,60,60,.95), 0 0 38px rgba(230,30,30,.6); } }

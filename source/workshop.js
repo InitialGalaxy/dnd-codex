@@ -155,8 +155,8 @@ function wsCatalogueHtml(D, c) {
         <div class="tbooktitle">${esc(c.title)}</div>
         <button type="button" class="tbmark" data-act="wscat" title="Back to the catalogue" aria-label="Back to the catalogue"></button>
         <div class="tspread${wide ? "" : " p-" + page}">
-          <article class="tpage tl" id="tpl">${P.l}</article>
-          <article class="tpage tr" id="tpr">${P.r}</article>
+          <article class="tpage tl${wsRar(e) === "divine" ? " divine" : ""}" id="tpl">${P.l}</article>
+          <article class="tpage tr${wsRar(e) === "divine" ? " divine" : ""}" id="tpr">${P.r}</article>
         </div>
         ${wide ? "" : `<button type="button" class="tflip" data-act="wsflip">${page === "l" ? "Details ›" : "‹ Lore"}</button>`}
         ${tNavHtml(prev && prev[1].title, next && next[1].title, "wsstep", `${at + 1} of ${order.length}`)}
