@@ -2430,6 +2430,7 @@ document.addEventListener("click", async ev => {
   else if (a === "copyurl") { try { await navigator.clipboard.writeText(el.dataset.v); toast("Link copied"); } catch (e) { toast(el.dataset.v); } }
   else if (a === "hoblot") handoutBlot();
   else if (a === "newharvest") openEditor(null, { type: "item", item: { category: "Harvested part", magical: false } });
+  else if (a === "newpartset") openEditor(null, { type: "partset", partset: { parts: [] } });
   else if (a === "lootpick") lootAddPart(v);
   else if (a === "lootpickall") { const s = S.entries.get(v); ((s && s.partset || {}).parts || []).forEach(pid => { const p = S.entries.get(pid); if (p && ![...document.querySelectorAll("#loot-rows .lootrow")].some(r => r.dataset.ref === pid || r.querySelector(".lt-n").value.trim().toLowerCase() === p.title.toLowerCase())) lootAddPart(pid); }); }
   else if (a === "lootaddname") lootAddByName();
