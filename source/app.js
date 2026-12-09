@@ -1734,7 +1734,7 @@ function openEditor(id, preset, embedMode) {
         <label class="grow"><span>Title</span><input id="ed-title" type="text" required value="${esc(e.title)}" placeholder="e.g. The Flame Cutter"></label>
         <label><span>Type</span><select id="ed-type">${TYPES.filter(t => !t.hideNew || t.id === e.type).map(t => `<option value="${t.id}"${t.id === e.type ? " selected" : ""}>${t.label}</option>`).join("")}</select></label>
       </div>
-      <label><span>Tags</span>
+      <label id="ed-tagwrap"><span>Tags</span>
         <div class="tagin" id="tagin"><span id="ed-tagchips"></span><input id="ed-tag" type="text" list="taglist" placeholder="Type a tag, press Enter" autocomplete="off"></div>
         <datalist id="taglist">${allTagSlugs().map(s => `<option value="${esc(tagName(s))}"></option>`).join("")}</datalist>
       </label>
@@ -2172,6 +2172,7 @@ function drawDraftTags() {
   const el = $("#ed-tagchips"); if (!el) return;
   setTimeout(lootSuggestDraw, 0);
   ssToggle(); bhToggle();
+  if (typeof psTagsDraw === "function") psTagsDraw();
   el.innerHTML = draftTags.map((s, k) => `<button type="button" class="tag on${S.tags.has(s) || allTagSlugs().includes(s) ? "" : " loose"}" data-act="rmdraft" data-k="${k}" title="Remove ${esc(tagName(s))}">${esc(tagName(s))} ✕</button>`).join("");
 }
 function addDraftTag(raw) {

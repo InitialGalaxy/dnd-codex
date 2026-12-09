@@ -1218,6 +1218,20 @@ details.tprelbox .rel h3 { font-size: .95rem; margin: 10px 0 4px; }
 .tpment { margin: 0; } .tpment > span { font: 700 .7rem var(--ui); letter-spacing: .1em; text-transform: uppercase; opacity: .7; margin-right: 6px; }
 .tprel .source, .tprel .inbooks { margin: 0; }
 .tpacts .tpdel { color: #b3402f; }
+/* Part set editor: creature-type chips, each folding out its kinds */
+form:has(#ed-type option[value="partset"]:checked) #ed-tagwrap { display: none; }
+.pstags { display: grid; gap: 8px; }
+.psroots, .pskids, .psother { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pskids { padding: 8px 10px; margin-left: calc(var(--d, 1) * 14px - 14px); border-left: 2px solid var(--brass-dim); background: color-mix(in srgb, var(--panel-2) 70%, transparent); border-radius: 0 8px 8px 0; animation: ain .18s ease-out; }
+.pstag { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; background: var(--panel-2); }
+.pstag button { background: none; border: 0; color: var(--text); font: 600 .9rem var(--ui); padding: 6px 12px; cursor: pointer; }
+.pstag.sub button { font-size: .85rem; padding: 4px 10px; }
+.pstag.on { border-color: var(--brass); background: color-mix(in srgb, var(--brass) 22%, var(--panel-2)); }
+.pstag .psexp { border-left: 1px solid var(--line); padding: 6px 9px; color: var(--muted); display: inline-flex; gap: 4px; align-items: center; }
+.pskof { font: 700 .7rem var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--brass); margin-right: 4px; }
+.pstag .psexp small { font: 700 .7rem var(--ui); color: var(--brass); }
+.pstag .psexp.open { color: var(--brass); background: color-mix(in srgb, var(--brass) 12%, transparent); }
+.pstag button:hover { background: color-mix(in srgb, var(--brass) 12%, transparent); }
 button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
 /* A ribbon bookmark back to the catalogue */
 .tbmark { position: absolute; top: 22px; left: 40px; z-index: 6; width: 26px; height: 62px; border: 0; padding: 0; cursor: pointer; background: #8b1e1e; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); box-shadow: 0 2px 4px rgba(0,0,0,.3); transition: height .15s; }

@@ -1,7 +1,7 @@
 // ---------- Part sets: a named, tagged group of harvested parts ----------
 // e.type "partset", e.partset = { parts: [itemId, …] }, e.tags = which creatures it suits (e.g. "beast").
 // Editing a creature suggests the part sets whose tags match the creature's tags (or their parents).
-const PS = { ids: [], q: "", drag: null };
+const PS = { ids: [], q: "", drag: null, open: new Set() };
 const harvestParts = () => [...S.entries].filter(([, e]) => isHarvest(e)).sort((a, b) => byName(a[1].title, b[1].title));
 function psChip(id, e, inSet) {
   const h = harvestOf(e);
@@ -10,16 +10,18 @@ function psChip(id, e, inSet) {
     ${inSet ? `<button type="button" class="psx" data-psx="${esc(id)}" aria-label="Remove ${esc(e.title)}">✕</button>` : ""}</div>`;
 }
 function partsetFields(e) {
-  return `<div class="psed">
+  PS.open = new Set();
+  return `<div class="field"><span class="flabel">Suits creatures that are <small class="muted">tap a type; ▾ shows the kinds inside it</small></span><div id="ps-tags" class="pstags"></div></div>
+  <div class="psed">
     <div class="pscol"><span class="flabel">Harvested parts <small class="muted">drag into the set, or click one</small></span>
       <input id="ps-q" type="text" placeholder="Search parts…" autocomplete="off">
       <div id="ps-pal" class="psgrid psdrop" data-zone="pal"></div></div>
     <div class="pscol"><span class="flabel">In this set <span class="muted small" id="ps-n"></span></span>
       <div id="ps-set" class="psgrid psdrop psset" data-zone="set"></div>
-      <p class="muted small">Tag the set (above) with a creature type, like Beast. Creatures with that tag will suggest these parts when you edit them.</p></div>
+      <p class="muted small">Pick the creature types above, like Beast. Creatures of those types will suggest these parts when you edit them.</p></div>
   </div>`;
 }
-function psInit(e) { PS.ids = [...(((e || {}).partset || {}).parts || [])].filter(id => S.entries.has(id)); PS.q = ""; psDraw(); }
+function psInit(e) { PS.ids = [...(((e || {}).partset || {}).parts || [])].filter(id => S.entries.has(id)); PS.q = ""; psDraw(); psTagsDraw(); }
 function psDraw() {
   const pal = $("#ps-pal"), set = $("#ps-set"); if (!pal || !set) return;
   const q = PS.q.toLowerCase();
@@ -83,3 +85,34 @@ function lootAddByName() {
   if (hit) lootAddPart(hit[0]); else { $("#loot-rows").insertAdjacentHTML("beforeend", lootRow({ n: v })); lootSuggestDraw(); }
   inp.value = "";
 }
+
+// ----- Which creatures a part set suits: a chip for each creature type (the bestiary's categories), and under each
+// a fold-out of its kinds (its child tags, and theirs). Tapping a chip adds or removes that tag on the set.
+function psTagChip(slug, depth) {
+  const on = draftTags.includes(slug), kids = children(slug).sort((a, b) => byName(tagName(a), tagName(b))), open = PS.open.has(slug);
+  const inside = kids.filter(k => draftTags.includes(k) || children(k).some(c => draftTags.includes(c))).length;
+  return `<span class="pstag${on ? " on" : ""}${depth ? " sub" : ""}"><button type="button" data-pstag="${esc(slug)}" aria-pressed="${on}">${on ? "✓ " : ""}${esc(tagName(slug))}</button>${kids.length ? `<button type="button" class="psexp${open ? " open" : ""}" data-psexp="${esc(slug)}" aria-expanded="${open}" aria-label="Show the kinds of ${esc(tagName(slug))}">${inside ? `<small>${inside}</small>` : ""}▾</button>` : ""}</span>`;
+}
+function psTagKids(slug, depth) {
+  if (!PS.open.has(slug)) return "";
+  const kids = children(slug).sort((a, b) => byName(tagName(a), tagName(b)));
+  return kids.length ? `<div class="pskids" style="--d:${depth}"><span class="pskof">${esc(tagName(slug))}</span>${kids.map(k => psTagChip(k, depth)).join("")}${kids.map(k => psTagKids(k, depth + 1)).join("")}</div>` : "";
+}
+function psTagsDraw() {
+  const el = $("#ps-tags"); if (!el) return;
+  const mains = typeof benchCats === "function" ? benchCats() : [];
+  const roots = mains.length ? mains : allTagSlugs().filter(s => !tagParent(s));
+  const shown = new Set(); const mark = s => { shown.add(s); if (PS.open.has(s)) children(s).forEach(mark); };
+  roots.forEach(mark);
+  const other = draftTags.filter(s => !shown.has(s));
+  el.innerHTML = `<div class="psroots">${roots.map(s => psTagChip(s, 0)).join("")}</div>${roots.map(s => psTagKids(s, 1)).join("")}
+    ${other.length ? `<div class="psother"><span class="muted small">Also on this set:</span> ${other.map(s => `<span class="pstag on sub"><button type="button" data-pstag="${esc(s)}">✓ ${esc(tagName(s))}</button></span>`).join("")}</div>` : ""}`;
+}
+document.addEventListener("click", ev => {
+  const t = ev.target.closest && ev.target.closest("[data-pstag],[data-psexp]"); if (!t || !t.closest("#ps-tags")) return;
+  ev.preventDefault();
+  if (t.dataset.psexp) { const s = t.dataset.psexp; if (PS.open.has(s)) PS.open.delete(s); else PS.open.add(s); psTagsDraw(); return; }
+  const s = t.dataset.pstag, k = draftTags.indexOf(s);
+  if (k >= 0) draftTags.splice(k, 1); else draftTags.push(s);
+  drawDraftTags();
+});
