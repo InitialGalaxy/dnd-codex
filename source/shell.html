@@ -2615,6 +2615,11 @@ tr.broken td { opacity: .6; }
 .lootstats div { display: flex; flex-direction: column; }
 .lootstats dt { font: 600 .58rem var(--ui); letter-spacing: .08em; text-transform: uppercase; color: rgba(60,40,20,.7); }
 .lootstats dd { margin: 0; font: 600 .98rem var(--ui); }
+.lootitem, .lootstats, .lootstats div, .lootstats dd { min-width: 0; }
+.lootstats .lval { grid-column: 1 / -1; border-top: 1px dotted rgba(90,60,25,.3); padding-top: 3px; margin-top: 1px; }
+.lootstats .lval dd { overflow-wrap: anywhere; } .lootstats .lval small { display: block; font-weight: 400; font-size: .78em; opacity: .75; }
+:is(.tpage, .lootgrid.three) .lootstats .lval { flex-direction: column !important; align-items: stretch; } :is(.tpage, .lootgrid.three) .lootstats .lval dd { text-align: left; white-space: normal; }
+.loottotal { margin: 8px 2px 0; font: italic .95rem "IM Fell English", Georgia, serif; color: inherit; opacity: .9; text-align: right; }
 .lootrowhead, .lootrow { display: grid; grid-template-columns: 1.8fr .6fr 1fr 1.1fr auto; gap: 6px; align-items: start; }
 .ltacts { display: flex; gap: 2px; align-items: center; justify-content: flex-end; }
 .ltbtn { width: 30px; height: 30px; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); border-radius: 6px; cursor: pointer; font-size: .9rem; }

@@ -10,14 +10,19 @@ function parseLootTable(block) {
   const rows = block.filter(l => !/^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(l.trim())).slice(1).map(splitRow).map(r => r.map(c => unescapeCell(c).trim()));
   return rows.filter(r => r.some(Boolean)).map(r => ({ n: r[0] || "", dc: r[1] || "", qty: r[2] || "", wt: r[3] || "", img: r[4] || "" }));
 }
-function lootHtml(items, title, size) {
+function lootHtml(items, title, size, cr) {
   items = (items || []).filter(i => (i.n || "").trim());
   if (!items.length) return "";
+  // Worth of each part at Common quality (its own value if one is set, else the worked price), and all of it together.
+  const each = i => cr && typeof partPrice === "function" ? ((i.val ? parseGp(i.val) : 0) || partPrice(cr, i, i.ref ? S.entries.get(i.ref) : [...S.entries.values()].find(e => isHarvest(e) && e.title.trim().toLowerCase() === String(i.n).trim().toLowerCase())).each) : 0;
+  const many = i => { const n = Number(size != null && size !== "" ? evalQty(i.qty, size) : i.qty); return isFinite(n) && n > 0 ? n : 1; };
+  const total = cr ? items.reduce((t, i) => t + each(i) * many(i), 0) : 0;
+  const valHtml = i => { const v = each(i); if (!(v > 0)) return ""; const n = many(i); return `<div class="lval"><dt>Worth</dt><dd title="At Common quality. Crude ×${qualMult(1, i.n)} · Poor ×${qualMult(2, i.n)} · Fine ×${qualMult(4, i.n)} · Exquisite ×${qualMult(5, i.n)}">${esc(gpText(v))} each${n > 1 ? `<small>${esc(gpText(v * n))} for all ${n}</small>` : ""}</dd></div>`; };
   return `<div class="loot">${title ? `<h3 class="loottitle">${esc(title)}</h3>` : ""}<div class="lootgrid">${items.map(i => `<div class="lootitem">
       <div class="lootimg">${i.ref && S.entries.has(i.ref) && S.entries.get(i.ref).image ? `<img src="${esc(S.entries.get(i.ref).image)}" alt="" loading="lazy">` : i.img && /^(https?:\/\/|\/_blob\/|images\/|data:image\/)/i.test(i.img) ? `<img src="${esc(i.img)}" alt="" loading="lazy">` : `<span aria-hidden="true">✦</span>`}</div>
       <div class="lootname">${(() => { const hit = i.ref && S.entries.has(i.ref) ? [i.ref] : [...S.entries].find(([, e]) => e.type === "item" && String(e.title).toLowerCase() === String(i.n).toLowerCase()); return hit && !READONLY ? `<a href="#entry-${esc(hit[0])}">${esc(i.n)}</a>` : esc(i.n); })()}</div>
-      <dl class="lootstats"><div><dt>DC</dt><dd>${esc(i.dc || "—")}</dd></div><div><dt>Available</dt><dd${hasFormula(i.qty) ? ` title="${esc(i.qty)}"` : ""}>${esc((size != null && size !== "" ? evalQty(i.qty, size) : i.qty) || "—")}</dd></div><div><dt>Weight</dt><dd${hasFormula(i.wt) ? ` title="${esc(i.wt)}"` : ""}>${esc((size != null && size !== "" ? evalHarvest(i.wt, size) : i.wt) || "—")}</dd></div></dl>
-    </div>`).join("")}</div></div>`;
+      <dl class="lootstats"><div><dt>DC</dt><dd>${esc(i.dc || "—")}</dd></div><div><dt>Available</dt><dd${hasFormula(i.qty) ? ` title="${esc(i.qty)}"` : ""}>${esc((size != null && size !== "" ? evalQty(i.qty, size) : i.qty) || "—")}</dd></div><div><dt>Weight</dt><dd${hasFormula(i.wt) ? ` title="${esc(i.wt)}"` : ""}>${esc((size != null && size !== "" ? evalHarvest(i.wt, size) : i.wt) || "—")}</dd></div>${valHtml(i)}</dl>
+    </div>`).join("")}</div>${total > 0 ? `<p class="loottotal">Everything carved, at Common quality: <b>${esc(gpText(total))}</b></p>` : ""}</div>`;
 }
 // Editor rows for a creature's harvest table.
 function lootRow(i) {

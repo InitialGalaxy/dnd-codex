@@ -22,8 +22,8 @@ function embedHtml(id) {
   else if (e.type === "partset") inner = `<h3 class="embtitle">${esc(e.title)}</h3>` + partsetHtml(id, e);
   else if (e.type === "item") inner = itemPageHtml(id, e);
   else if (e.type === "spell") inner = `<h3 class="embtitle">${esc(e.title)}</h3>` + spellCardHtml(spellFromEntry(id, e), "", true);
-  else if (e.statblock) inner = statBlockHtml(e.statblock, e.title, "core") + (e.statblock.features ? featuresHtml(e.statblock, id) : "") + lootHtml(e.loot, "Harvest table", creatureSizeNum(e)) + (e.body && e.body.trim() ? `<div class="prose">${md(e.body, { entryId: id, noEmbed: true })}</div>` : "");
-  else inner = `<h3 class="embtitle">${esc(e.title)}</h3><div class="prose">${md(e.body, { entryId: id, noEmbed: true })}</div>${lootHtml(e.loot, "Harvest table", creatureSizeNum(e))}`;
+  else if (e.statblock) inner = statBlockHtml(e.statblock, e.title, "core") + (e.statblock.features ? featuresHtml(e.statblock, id) : "") + lootHtml(e.loot, "Harvest table", creatureSizeNum(e), e) + (e.body && e.body.trim() ? `<div class="prose">${md(e.body, { entryId: id, noEmbed: true })}</div>` : "");
+  else inner = `<h3 class="embtitle">${esc(e.title)}</h3><div class="prose">${md(e.body, { entryId: id, noEmbed: true })}</div>${lootHtml(e.loot, "Harvest table", creatureSizeNum(e), e)}`;
   return `<div class="embed t-${esc(e.type)}" data-embed="${esc(id)}">${inner}${READONLY ? "" : `<a class="emblink" href="#entry-${esc(id)}">Open “${esc(e.title)}” in the library →</a>`}</div>`;
 }
 // The locked block shown in the editor.

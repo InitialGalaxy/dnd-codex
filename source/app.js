@@ -1010,7 +1010,7 @@ function beastDetail(id) {
     ${sb ? `<div class="${sbGlow(e)}">${statBlockHtml(sb, e.title, "core")}</div>` + featuresHtml(sb, id) : `<p class="muted">No stat block yet.</p>`}
     ${ssEntryHtml(id, e)}
     ${bhCardHtml(e)}
-    ${lootHtml(e.loot, "Harvest table", creatureSizeNum(e))}
+    ${lootHtml(e.loot, "Harvest table", creatureSizeNum(e), e)}
     ${e.body && e.body.trim() ? `<h3 class="sub">Lore</h3><div class="prose">${md(e.body, { entryId: id })}</div>` : ""}`;
 }
 
@@ -1130,7 +1130,7 @@ function viewEntry(id) {
       : e.type === "partset" ? partsetHtml(id, e)
       : e.type === "handout" ? handoutHtml(e, id)
       : e.statblock ? creatureHtml(id, e)
-      : `${e.image ? portraitHtml(id, e) : ""}<div class="prose main">${md(e.body, { entryId: id }) || `<p class="muted">${e.type === "creature" ? "Not written yet. Edit this entry to add lore or a stat block." : "No text yet."}</p>`}</div>${e.type === "creature" ? bhCardHtml(e) + lootHtml(e.loot, "Harvest table", creatureSizeNum(e)) : ""}`}
+      : `${e.image ? portraitHtml(id, e) : ""}<div class="prose main">${md(e.body, { entryId: id }) || `<p class="muted">${e.type === "creature" ? "Not written yet. Edit this entry to add lore or a stat block." : "No text yet."}</p>`}</div>${e.type === "creature" ? bhCardHtml(e) + lootHtml(e.loot, "Harvest table", creatureSizeNum(e), e) : ""}`}
     ${sections ? `<h2 class="sect">Connected lore</h2>${openAttr ? "" : `<p class="muted small">Click a title to read it here, or open it as its own page.</p>`}${sections}` : ""}
     ${backlinks.length ? `<h2 class="sect">Mentioned in</h2><p>${backlinks.map(([oid, o]) => `<a href="#entry-${oid}" class="flink">${esc(o.title)}</a>`).join("")}</p>` : ""}
   </article>`;
@@ -1161,7 +1161,7 @@ function creatureHtml(id, e) {
       <div class="${sbGlow(e)}">${statBlockHtml(sb, e.title, "core")}</div>
     </div>
     ${bhCardHtml(e)}
-    ${lootHtml(e.loot, "Harvest table", creatureSizeNum(e))}
+    ${lootHtml(e.loot, "Harvest table", creatureSizeNum(e), e)}
     ${e.body && e.body.trim() ? `<h2 class="sect">Lore</h2><div class="prose main">${md(e.body, { entryId: id })}</div>` : ""}
     ${sb.features ? `<h2 class="sect">Traits and actions</h2>${featuresHtml(sb, id)}` : ""}
     ${typeof fxCreatureHtml === "function" ? fxCreatureHtml(id, e) : ""}

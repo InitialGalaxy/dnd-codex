@@ -118,7 +118,7 @@ function benchTomeHtml(D, t) {
     ${e.image ? `<div class="tpimg">${imageHtml(e.image, e.title, sel)}</div>` : !READONLY && S.assets ? `<div class="tpimg empty"><button class="btn ghost small" data-act="portrait" data-id="${esc(sel)}">Add a picture</button></div>` : ""}
     ${e.body && e.body.trim() ? `<div class="prose">${md(e.body, { entryId: sel })}</div>` : `<p class="tpnone">No lore written yet.</p>`}
     ${bhCardHtml(e)}
-    ${lootHtml(e.loot, "Harvest table", creatureSizeNum(e))}
+    ${lootHtml(e.loot, "Harvest table", creatureSizeNum(e), e)}
     ${benchRelHtml(sel, e)}` : `<p class="tpnone">${list.length ? "" : "No creatures here match."}</p>`;
   const right = e ? (e.statblock ? `<div class="tpsb">${statBlockHtml(e.statblock, e.title, "core")}</div>${e.statblock.features ? featuresHtml(e.statblock, sel) : ""}` : `<p class="tpnone">No stat block yet.</p>`)
     + ssEntryHtml(sel, e) + (typeof fxCreatureHtml === "function" && !READONLY ? fxCreatureHtml(sel, e) : "") : "";
