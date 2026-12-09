@@ -8480,7 +8480,7 @@ function parseLootTable(block) {
   return rows.filter(r => r.some(Boolean)).map(r => ({ n: r[0] || "", dc: r[1] || "", qty: r[2] || "", wt: r[3] || "", img: r[4] || "" }));
 }
 function lootHtml(items, title, size, cr) {
-  items = (items || []).filter(i => (i.n || "").trim());
+  items = (items || []).filter(i => (i.n || "").trim()).map(lootEff);
   if (!items.length) return "";
   // Worth of each part at Common quality (its own value if one is set, else the worked price), and all of it together.
   const each = i => cr && typeof partPrice === "function" ? ((i.val ? parseGp(i.val) : 0) || partPrice(cr, i, i.ref ? S.entries.get(i.ref) : [...S.entries.values()].find(e => isHarvest(e) && e.title.trim().toLowerCase() === String(i.n).trim().toLowerCase())).each) : 0;
@@ -8494,8 +8494,15 @@ function lootHtml(items, title, size, cr) {
     </div>`).join("")}</div>${total > 0 ? `<p class="loottotal">Everything carved, at Common quality: <b>${esc(gpText(total))}</b></p>` : ""}</div>`;
 }
 // Editor rows for a creature's harvest table.
+// A creature's row linked to a part follows that part's DC, amount and weight; only what you type differently is
+// kept on the creature. lootEff fills the blanks from the part, as it is now.
+const LOOT_KEYS = ["dc", "qty", "wt"];
+function lootEff(r) {
+  const p = r && r.ref && S.entries.get(r.ref); if (!p || !isHarvest(p)) return r;
+  const h = harvestOf(p), o = Object.assign({}, r); LOOT_KEYS.forEach(k => { if (!String(o[k] || "").trim()) o[k] = h[k] || ""; }); return o;
+}
 function lootRow(i) {
-  i = i || {};
+  i = lootEff(i || {});
   // The picture comes from the part itself (Items → Harvested parts), not from each creature; an old picture link
   // typed on a row is kept as it was, out of sight.
   return `<div class="lootrow"${i.ref ? ` data-ref="${esc(i.ref)}"` : ""}>
@@ -8523,9 +8530,24 @@ function lootFields(e) {
     <button type="button" class="btn ghost small" data-act="lootadd">+ Add a custom material</button>`;
 }
 function readLootFields() {
-  return [...document.querySelectorAll("#loot-rows .lootrow")].map(r => ({ ...(r.dataset.ref ? { ref: r.dataset.ref } : {}), n: r.querySelector(".lt-n").value.trim(), dc: r.querySelector(".lt-dc").value.trim(), qty: r.querySelector(".lt-qty").value.trim(), wt: r.querySelector(".lt-wt").value.trim(), img: r.querySelector(".lt-img").value.trim(), ...readLootMat(r) })).filter(i => i.n);
+  return lootStrip([...document.querySelectorAll("#loot-rows .lootrow")].map(r => ({ ...(r.dataset.ref ? { ref: r.dataset.ref } : {}), n: r.querySelector(".lt-n").value.trim(), dc: r.querySelector(".lt-dc").value.trim(), qty: r.querySelector(".lt-qty").value.trim(), wt: r.querySelector(".lt-wt").value.trim(), img: r.querySelector(".lt-img").value.trim(), ...readLootMat(r) })).filter(i => i.n));
 }
-
+// Keep only what differs from the linked part, so a change to the part reaches every creature.
+function lootStrip(rows) {
+  return rows.map(r => { const p = r.ref && S.entries.get(r.ref); if (!p || !isHarvest(p)) return r; const h = harvestOf(p), o = Object.assign({}, r);
+    LOOT_KEYS.forEach(k => { if (String(o[k] || "").trim() === String(h[k] || "").trim()) o[k] = ""; }); return o; });
+}
+// When a part's defaults change, creatures still on the old defaults move to "follow the part" (blank), and older
+// rows saved before this worked like this can be pointed at the part with the crate's button.
+async function lootFollowPart(pid, oldH, all) {
+  const changed = [];
+  S.entries.forEach((c, cid) => { if (c.type !== "creature" || !(c.loot || []).some(r => r.ref === pid)) return; let n = 0;
+    const loot = c.loot.map(r => { if (r.ref !== pid) return r; const o = Object.assign({}, r);
+      LOOT_KEYS.forEach(k => { const v = String(o[k] || "").trim(); if (v && (all || (oldH && v === String(oldH[k] || "").trim()))) { o[k] = ""; n++; } }); return o; });
+    if (n) changed.push([cid, Object.assign({}, c, { loot, updated: new Date().toISOString() })]); });
+  for (const [cid, doc] of changed) await S.db.doc("entries/" + cid).set(doc);
+  return changed.length;
+}
 // ----- Harvested parts: items in the "Harvested part" category, shown as small cards -----
 const isHarvestCat = c => /^(harvested part|material)$/i.test(String(c || "").trim());
 const isHarvest = e => !!(e && e.type === "item" && e.item && isHarvestCat(e.item.category));
@@ -23360,6 +23382,8 @@ function wsAction(a, el) {
   else if (a === "wssel") { I.sel = el.dataset.id; I.side = "l"; I.turn = 1; window.scrollTo(0, 0); render(); }
   else if (a === "wscat") { I.side = I.sel && isMagical(S.entries.get(I.sel) || {}) && !benchWide() ? "r" : "l"; I.sel = null; I.turn = -1; render(); }
   else if (a === "wsstep") wsStep(Number(el.dataset.v), true);
+  else if (a === "wsfollow") { const pid = el.dataset.id, p = S.entries.get(pid), n = [...S.entries.values()].filter(c => c.type === "creature" && (c.loot || []).some(r => r.ref === pid && LOOT_KEYS.some(k => String(r[k] || "").trim()))).length;
+    confirmBox(`Use ${p ? p.title : "this part"}'s DC, amount and weight on ${n} creature${n === 1 ? "" : "s"}? What's typed on them for it is cleared.`, "Use the part's").then(yes => { if (yes) safeWrite(async () => { await lootFollowPart(pid, null, true); }, "Every creature uses the part's now"); }); }
   else if (a === "wscsel") { I.csel = I.csel === el.dataset.k && !benchWide() ? null : el.dataset.k; render(); if (!benchWide() && I.csel) setTimeout(() => { const c = document.getElementById("cratecard"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30); }
   else if (a === "wsvsel") { I.vsel = el.dataset.id; I.vside = "l"; I.vlist = false; render(); }
   else if (a === "wsvstep") { const i = VEH_ORDER.indexOf(I.vsel) + Number(el.dataset.v); if (VEH_ORDER[i]) { I.vsel = VEH_ORDER[i]; I.vside = "l"; render(); } }
@@ -23501,7 +23525,7 @@ function crateCardHtml(p) {
   const own = e ? costText((e.item || {}).stats) : "", def = partBase(e, p.name), cost = def ? gpText(def) + " a pound" : own;
   const lore = e && (e.item || {}).lore ? `<p class="ccflav">${esc(e.item.lore)}</p>` : "", note = e ? harvestBody(e) : "";
   const src = p.src.map(({ cid, c, r }) => {
-    const ref = hRef(cid, rowKey(r), 3), m = matFx(ref), bonus = m ? matLines(Object.assign({}, m, { dur: mdNum((r.fx || {}).dur) })).join(" · ") : "";
+    r = lootEff(r); const ref = hRef(cid, rowKey(r), 3), m = matFx(ref), bonus = m ? matLines(Object.assign({}, m, { dur: mdNum((r.fx || {}).dur) })).join(" · ") : "";
     const traits = String(r.note || "").split("\n").map(x => x.replace(/^[•\-*]\s*/, "").trim()).filter(Boolean).join(" ");
     return `<div class="ccsrc"><a href="#entry-${esc(cid)}">${esc(c.title)} ${esc(String(r.n || "").trim() || p.name)}</a><span class="ccbn">${esc(bonus || "—")}</span>
       <em>${esc([traits, (r.val ? r.val : gpText(partPrice(c, r, S.entries.get(r.ref)).each)) + " each", r.dc ? "DC " + r.dc : "", r.qty ? "Available " + evalQty(r.qty, creatureSizeNum(c)) : ""].filter(Boolean).join(" · "))}</em></div>`; }).join("");
@@ -23511,7 +23535,7 @@ function crateCardHtml(p) {
     ${lore}${note ? `<div class="ccnote">${md(note, { entryId: p.id, noEmbed: true })}</div>` : ""}
     <div class="cchd">Found on <span>${p.src.length}</span></div>
     ${src || `<p class="ccnone">No creature's harvest table lists it yet.</p>`}
-    ${canEdit && p.id ? `<div class="ccacts"><button class="btn ghost small" data-act="edit" data-id="${esc(p.id)}">Edit</button>${S.assets ? `<button class="btn ghost small" data-act="portrait" data-id="${esc(p.id)}">${e.image ? "Replace picture" : "Add a picture"}</button>` : ""}<button class="btn ghost small tpdel" data-act="del" data-id="${esc(p.id)}">Delete</button></div>` : ""}
+    ${canEdit && p.id ? `<div class="ccacts"><button class="btn ghost small" data-act="edit" data-id="${esc(p.id)}">Edit</button>${p.src.some(({ c }) => (c.loot || []).some(r => r.ref === p.id && LOOT_KEYS.some(k => String(r[k] || "").trim()))) ? `<button class="btn ghost small" data-act="wsfollow" data-id="${esc(p.id)}" title="Clear the DC, amount and weight typed on each creature, so they all use this part's">Use these on every creature</button>` : ""}${S.assets ? `<button class="btn ghost small" data-act="portrait" data-id="${esc(p.id)}">${e.image ? "Replace picture" : "Add a picture"}</button>` : ""}<button class="btn ghost small tpdel" data-act="del" data-id="${esc(p.id)}">Delete</button></div>` : ""}
   </div>`;
 }
 function wsPartsCrateHtml(D) {
@@ -27132,6 +27156,7 @@ function addDraftTag(raw) {
   if (slug && !draftTags.includes(slug)) draftTags.push(slug);
   drawDraftTags();
 }
+let HV_OLD = null;
 async function saveEntry(form) {
   const id = form.dataset.id || newId();
   addDraftTag($("#ed-tag").value);
@@ -27179,6 +27204,7 @@ async function saveEntry(form) {
     if (isSaddleCat(doc.item.category)) doc.item.seats = Math.max(1, Math.min(20, Math.round(Number(($("#it-seats") || {}).value) || 2))); else delete doc.item.seats;
     doc.body = serializeFeatures(DRAFT.it);
     if (isHarvestCat(doc.item.category)) { doc.item.harvest = { dc: $("#hv-dc").value.trim(), qty: $("#hv-qty").value.trim(), wt: $("#hv-wt").value.trim() }; doc.body = harvestBody(doc); } else delete doc.item.harvest;
+    const was = S.entries.get(id); if (was && isHarvest(was) && doc.item.harvest) HV_OLD = { id, h: harvestOf(was) };
   }
   // New tags typed in the editor get a tag record so they can be given a parent later.
   const newTags = draftTags.filter(s => !S.tags.has(s));
@@ -27186,6 +27212,7 @@ async function saveEntry(form) {
     await S.db.doc("entries/" + id).set(doc);
     for (const s of newTags) await S.db.doc("tags/" + s).set({ name: tagNameFromInput(s), parent: null });
   }, "Saved");
+  if (ok && HV_OLD && HV_OLD.id === id) { const o = HV_OLD; HV_OLD = null; lootFollowPart(id, o.h).catch(() => {}); } else HV_OLD = null;
   if (ok) {
     const mode = form.dataset.embed;
     closeModal();

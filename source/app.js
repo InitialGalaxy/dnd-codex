@@ -2182,6 +2182,7 @@ function addDraftTag(raw) {
   if (slug && !draftTags.includes(slug)) draftTags.push(slug);
   drawDraftTags();
 }
+let HV_OLD = null;
 async function saveEntry(form) {
   const id = form.dataset.id || newId();
   addDraftTag($("#ed-tag").value);
@@ -2229,6 +2230,7 @@ async function saveEntry(form) {
     if (isSaddleCat(doc.item.category)) doc.item.seats = Math.max(1, Math.min(20, Math.round(Number(($("#it-seats") || {}).value) || 2))); else delete doc.item.seats;
     doc.body = serializeFeatures(DRAFT.it);
     if (isHarvestCat(doc.item.category)) { doc.item.harvest = { dc: $("#hv-dc").value.trim(), qty: $("#hv-qty").value.trim(), wt: $("#hv-wt").value.trim() }; doc.body = harvestBody(doc); } else delete doc.item.harvest;
+    const was = S.entries.get(id); if (was && isHarvest(was) && doc.item.harvest) HV_OLD = { id, h: harvestOf(was) };
   }
   // New tags typed in the editor get a tag record so they can be given a parent later.
   const newTags = draftTags.filter(s => !S.tags.has(s));
@@ -2236,6 +2238,7 @@ async function saveEntry(form) {
     await S.db.doc("entries/" + id).set(doc);
     for (const s of newTags) await S.db.doc("tags/" + s).set({ name: tagNameFromInput(s), parent: null });
   }, "Saved");
+  if (ok && HV_OLD && HV_OLD.id === id) { const o = HV_OLD; HV_OLD = null; lootFollowPart(id, o.h).catch(() => {}); } else HV_OLD = null;
   if (ok) {
     const mode = form.dataset.embed;
     closeModal();

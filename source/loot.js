@@ -11,7 +11,7 @@ function parseLootTable(block) {
   return rows.filter(r => r.some(Boolean)).map(r => ({ n: r[0] || "", dc: r[1] || "", qty: r[2] || "", wt: r[3] || "", img: r[4] || "" }));
 }
 function lootHtml(items, title, size, cr) {
-  items = (items || []).filter(i => (i.n || "").trim());
+  items = (items || []).filter(i => (i.n || "").trim()).map(lootEff);
   if (!items.length) return "";
   // Worth of each part at Common quality (its own value if one is set, else the worked price), and all of it together.
   const each = i => cr && typeof partPrice === "function" ? ((i.val ? parseGp(i.val) : 0) || partPrice(cr, i, i.ref ? S.entries.get(i.ref) : [...S.entries.values()].find(e => isHarvest(e) && e.title.trim().toLowerCase() === String(i.n).trim().toLowerCase())).each) : 0;
@@ -25,8 +25,15 @@ function lootHtml(items, title, size, cr) {
     </div>`).join("")}</div>${total > 0 ? `<p class="loottotal">Everything carved, at Common quality: <b>${esc(gpText(total))}</b></p>` : ""}</div>`;
 }
 // Editor rows for a creature's harvest table.
+// A creature's row linked to a part follows that part's DC, amount and weight; only what you type differently is
+// kept on the creature. lootEff fills the blanks from the part, as it is now.
+const LOOT_KEYS = ["dc", "qty", "wt"];
+function lootEff(r) {
+  const p = r && r.ref && S.entries.get(r.ref); if (!p || !isHarvest(p)) return r;
+  const h = harvestOf(p), o = Object.assign({}, r); LOOT_KEYS.forEach(k => { if (!String(o[k] || "").trim()) o[k] = h[k] || ""; }); return o;
+}
 function lootRow(i) {
-  i = i || {};
+  i = lootEff(i || {});
   // The picture comes from the part itself (Items → Harvested parts), not from each creature; an old picture link
   // typed on a row is kept as it was, out of sight.
   return `<div class="lootrow"${i.ref ? ` data-ref="${esc(i.ref)}"` : ""}>
@@ -54,9 +61,24 @@ function lootFields(e) {
     <button type="button" class="btn ghost small" data-act="lootadd">+ Add a custom material</button>`;
 }
 function readLootFields() {
-  return [...document.querySelectorAll("#loot-rows .lootrow")].map(r => ({ ...(r.dataset.ref ? { ref: r.dataset.ref } : {}), n: r.querySelector(".lt-n").value.trim(), dc: r.querySelector(".lt-dc").value.trim(), qty: r.querySelector(".lt-qty").value.trim(), wt: r.querySelector(".lt-wt").value.trim(), img: r.querySelector(".lt-img").value.trim(), ...readLootMat(r) })).filter(i => i.n);
+  return lootStrip([...document.querySelectorAll("#loot-rows .lootrow")].map(r => ({ ...(r.dataset.ref ? { ref: r.dataset.ref } : {}), n: r.querySelector(".lt-n").value.trim(), dc: r.querySelector(".lt-dc").value.trim(), qty: r.querySelector(".lt-qty").value.trim(), wt: r.querySelector(".lt-wt").value.trim(), img: r.querySelector(".lt-img").value.trim(), ...readLootMat(r) })).filter(i => i.n));
 }
-
+// Keep only what differs from the linked part, so a change to the part reaches every creature.
+function lootStrip(rows) {
+  return rows.map(r => { const p = r.ref && S.entries.get(r.ref); if (!p || !isHarvest(p)) return r; const h = harvestOf(p), o = Object.assign({}, r);
+    LOOT_KEYS.forEach(k => { if (String(o[k] || "").trim() === String(h[k] || "").trim()) o[k] = ""; }); return o; });
+}
+// When a part's defaults change, creatures still on the old defaults move to "follow the part" (blank), and older
+// rows saved before this worked like this can be pointed at the part with the crate's button.
+async function lootFollowPart(pid, oldH, all) {
+  const changed = [];
+  S.entries.forEach((c, cid) => { if (c.type !== "creature" || !(c.loot || []).some(r => r.ref === pid)) return; let n = 0;
+    const loot = c.loot.map(r => { if (r.ref !== pid) return r; const o = Object.assign({}, r);
+      LOOT_KEYS.forEach(k => { const v = String(o[k] || "").trim(); if (v && (all || (oldH && v === String(oldH[k] || "").trim()))) { o[k] = ""; n++; } }); return o; });
+    if (n) changed.push([cid, Object.assign({}, c, { loot, updated: new Date().toISOString() })]); });
+  for (const [cid, doc] of changed) await S.db.doc("entries/" + cid).set(doc);
+  return changed.length;
+}
 // ----- Harvested parts: items in the "Harvested part" category, shown as small cards -----
 const isHarvestCat = c => /^(harvested part|material)$/i.test(String(c || "").trim());
 const isHarvest = e => !!(e && e.type === "item" && e.item && isHarvestCat(e.item.category));

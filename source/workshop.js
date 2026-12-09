@@ -246,6 +246,8 @@ function wsAction(a, el) {
   else if (a === "wssel") { I.sel = el.dataset.id; I.side = "l"; I.turn = 1; window.scrollTo(0, 0); render(); }
   else if (a === "wscat") { I.side = I.sel && isMagical(S.entries.get(I.sel) || {}) && !benchWide() ? "r" : "l"; I.sel = null; I.turn = -1; render(); }
   else if (a === "wsstep") wsStep(Number(el.dataset.v), true);
+  else if (a === "wsfollow") { const pid = el.dataset.id, p = S.entries.get(pid), n = [...S.entries.values()].filter(c => c.type === "creature" && (c.loot || []).some(r => r.ref === pid && LOOT_KEYS.some(k => String(r[k] || "").trim()))).length;
+    confirmBox(`Use ${p ? p.title : "this part"}'s DC, amount and weight on ${n} creature${n === 1 ? "" : "s"}? What's typed on them for it is cleared.`, "Use the part's").then(yes => { if (yes) safeWrite(async () => { await lootFollowPart(pid, null, true); }, "Every creature uses the part's now"); }); }
   else if (a === "wscsel") { I.csel = I.csel === el.dataset.k && !benchWide() ? null : el.dataset.k; render(); if (!benchWide() && I.csel) setTimeout(() => { const c = document.getElementById("cratecard"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30); }
   else if (a === "wsvsel") { I.vsel = el.dataset.id; I.vside = "l"; I.vlist = false; render(); }
   else if (a === "wsvstep") { const i = VEH_ORDER.indexOf(I.vsel) + Number(el.dataset.v); if (VEH_ORDER[i]) { I.vsel = VEH_ORDER[i]; I.vside = "l"; render(); } }
@@ -387,7 +389,7 @@ function crateCardHtml(p) {
   const own = e ? costText((e.item || {}).stats) : "", def = partBase(e, p.name), cost = def ? gpText(def) + " a pound" : own;
   const lore = e && (e.item || {}).lore ? `<p class="ccflav">${esc(e.item.lore)}</p>` : "", note = e ? harvestBody(e) : "";
   const src = p.src.map(({ cid, c, r }) => {
-    const ref = hRef(cid, rowKey(r), 3), m = matFx(ref), bonus = m ? matLines(Object.assign({}, m, { dur: mdNum((r.fx || {}).dur) })).join(" · ") : "";
+    r = lootEff(r); const ref = hRef(cid, rowKey(r), 3), m = matFx(ref), bonus = m ? matLines(Object.assign({}, m, { dur: mdNum((r.fx || {}).dur) })).join(" · ") : "";
     const traits = String(r.note || "").split("\n").map(x => x.replace(/^[•\-*]\s*/, "").trim()).filter(Boolean).join(" ");
     return `<div class="ccsrc"><a href="#entry-${esc(cid)}">${esc(c.title)} ${esc(String(r.n || "").trim() || p.name)}</a><span class="ccbn">${esc(bonus || "—")}</span>
       <em>${esc([traits, (r.val ? r.val : gpText(partPrice(c, r, S.entries.get(r.ref)).each)) + " each", r.dc ? "DC " + r.dc : "", r.qty ? "Available " + evalQty(r.qty, creatureSizeNum(c)) : ""].filter(Boolean).join(" · "))}</em></div>`; }).join("");
@@ -397,7 +399,7 @@ function crateCardHtml(p) {
     ${lore}${note ? `<div class="ccnote">${md(note, { entryId: p.id, noEmbed: true })}</div>` : ""}
     <div class="cchd">Found on <span>${p.src.length}</span></div>
     ${src || `<p class="ccnone">No creature's harvest table lists it yet.</p>`}
-    ${canEdit && p.id ? `<div class="ccacts"><button class="btn ghost small" data-act="edit" data-id="${esc(p.id)}">Edit</button>${S.assets ? `<button class="btn ghost small" data-act="portrait" data-id="${esc(p.id)}">${e.image ? "Replace picture" : "Add a picture"}</button>` : ""}<button class="btn ghost small tpdel" data-act="del" data-id="${esc(p.id)}">Delete</button></div>` : ""}
+    ${canEdit && p.id ? `<div class="ccacts"><button class="btn ghost small" data-act="edit" data-id="${esc(p.id)}">Edit</button>${p.src.some(({ c }) => (c.loot || []).some(r => r.ref === p.id && LOOT_KEYS.some(k => String(r[k] || "").trim()))) ? `<button class="btn ghost small" data-act="wsfollow" data-id="${esc(p.id)}" title="Clear the DC, amount and weight typed on each creature, so they all use this part's">Use these on every creature</button>` : ""}${S.assets ? `<button class="btn ghost small" data-act="portrait" data-id="${esc(p.id)}">${e.image ? "Replace picture" : "Add a picture"}</button>` : ""}<button class="btn ghost small tpdel" data-act="del" data-id="${esc(p.id)}">Delete</button></div>` : ""}
   </div>`;
 }
 function wsPartsCrateHtml(D) {
