@@ -2668,16 +2668,17 @@ tr.broken td { opacity: .6; }
 .psed { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 @media (max-width: 640px) { .psed { grid-template-columns: 1fr; } }
 .pscol { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.psgrid { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; min-height: 160px; max-height: 320px; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.psgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 6px; min-height: 160px; max-height: 320px; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 .psset { border: 2px dashed var(--brass-dim); background: color-mix(in srgb, var(--brass) 5%, var(--bg)); }
 .psdrop.over { border-color: var(--brass); background: color-mix(in srgb, var(--brass) 14%, var(--bg)); }
-.psempty { margin: auto; color: var(--muted); font-style: italic; }
-.pschip { display: inline-flex; align-items: center; gap: 6px; background: var(--parch); color: var(--parch-ink); border: 1px solid rgba(90,60,25,.4); border-radius: 8px; padding: 4px 8px; cursor: grab; user-select: none; font-size: .9rem; }
+.psempty { grid-column: 1 / -1; align-self: center; text-align: center; margin: auto; color: var(--muted); font-style: italic; }
+.pschip { display: flex; min-width: 0; align-items: center; gap: 6px; background: var(--parch); color: var(--parch-ink); border: 1px solid rgba(90,60,25,.4); border-radius: 8px; padding: 4px 8px; cursor: grab; user-select: none; font-size: .9rem; }
+@media (max-width: 640px) { .psed .pschip { gap: 4px; padding: 4px 6px; } .psed .pschip .psname { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; line-height: 1.15; } .psed .pschip .psdc { font-size: .62rem; } }
 .pschip:hover, .pschip:focus { outline: 2px solid var(--brass); outline-offset: 1px; }
 .pschip.dragging { opacity: .4; }
 .psico { color: rgba(90,60,25,.6); } .psico img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; vertical-align: middle; }
-.psname { font-family: "IM Fell English", Georgia, serif; color: #6b1a12; }
-.psdc { font: 600 .68rem var(--ui); color: rgba(60,40,20,.7); }
+.psname { font-family: "IM Fell English", Georgia, serif; color: #6b1a12; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.psdc { font: 600 .68rem var(--ui); color: rgba(60,40,20,.7); flex: none; } .pschip .psico, .pschip .psx { flex: none; }
 .psx { background: none; border: 0; color: rgba(60,40,20,.6); cursor: pointer; padding: 0 2px; }
 .lootsugs { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 10px; }
 .lootsug { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--panel); }
