@@ -588,6 +588,7 @@ function render() {
   if (S.offline) banner = `<div class="banner bad">Your saved lore can't load in this view. Open the codex on claude.ai while signed in to read and save entries.</div>`;
   else if (S.slow) banner = `<div class="banner">Still reaching your saved lore. What you see may be out of date.</div>`;
   let html;
+  if (r.v === "entry" && (S.entries.get(r.id) || {}).type === "creature" && typeof benchGoTo === "function") { benchGoTo(r.id); location.replace("#bestiary"); return; }
   if (r.v === "entry") html = viewEntry(r.id);
   else if (r.v === "tag") html = viewTag(r.slug);
   else if (r.v === "town") html = viewTown(r.i);
@@ -1067,11 +1068,8 @@ function entryCard(id, e) {
 }
 
 // ----- Entry -----
-function viewEntry(id) {
-  const e = S.entries.get(id);
-  if (!e) return S.loaded.entries ? `<div class="empty">That entry no longer exists. <a href="#library">Back to the library</a></div>` : loadingOr(false);
-  const t = TYPE[e.type] || TYPE.general;
-  const town = e.townId != null ? S.townById.get(e.townId) : null;
+// Connected lore (entries sharing this one's tags or their parents) and the entries that [[link]] to it.
+function entryRelHtml(id, e) {
   const own = e.tags || [];
 
   // Connected lore: for each own tag, then each ancestor (once), knowledge entries + fellow subjects.
@@ -1095,7 +1093,16 @@ function viewEntry(id) {
   }).join("");
 
   const title = (e.title || "").toLowerCase();
-  const backlinks = title ? [...S.entries.entries()].filter(([oid, o]) => oid !== id && (o.body || "").toLowerCase().includes("[[" + title)) : [];
+  const backlinks = title ? [...S.entries.entries()].filter(([oid, o]) => oid !== id && (!READONLY || !o.hidden) && (o.body || "").toLowerCase().includes("[[" + title)) : [];
+  return { sections, openAttr, backlinks, n: totalKnowledge };
+}
+function viewEntry(id) {
+  const e = S.entries.get(id);
+  if (!e) return S.loaded.entries ? `<div class="empty">That entry no longer exists. <a href="#library">Back to the library</a></div>` : loadingOr(false);
+  const t = TYPE[e.type] || TYPE.general;
+  const town = e.townId != null ? S.townById.get(e.townId) : null;
+  const own = e.tags || [];
+  const { sections, openAttr, backlinks } = entryRelHtml(id, e);
 
   const back = e.type === "creature" ? ["bestiary", "Bestiary"] : e.type === "item" ? ["items", "Items"] : e.type === "spell" ? ["spells", "Spells"] : ["library", "Library"];
   return `<article class="entry${e.statblock && e.type === "creature" ? " wide" : ""}">
@@ -2458,7 +2465,7 @@ document.addEventListener("click", async ev => {
   else if (a === "del") {
     const e = S.entries.get(el.dataset.id);
     if (await confirmBox(`Delete “${e.title}”? This can't be undone.`, "Delete entry")) {
-      if (await safeWrite(() => S.db.doc("entries/" + el.dataset.id).delete(), "Entry deleted")) location.hash = "library";
+      if (await safeWrite(() => S.db.doc("entries/" + el.dataset.id).delete(), "Entry deleted")) { if (e.type === "creature") { S.beast.sel = null; if (location.hash === "#bestiary") render(); else location.hash = "bestiary"; } else location.hash = "library"; }
     }
   }
   else if (a === "deltag") {

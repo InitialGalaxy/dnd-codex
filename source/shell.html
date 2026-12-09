@@ -1199,6 +1199,13 @@ body.benchmode main { max-width: none; padding: 0; }
 .tpimg.empty { padding: 30px; border: 1px dashed rgba(90,60,20,.4); border-radius: 8px; text-align: center; }
 .tpage .prose { max-width: none; }
 .tpnone { color: var(--muted); font-style: italic; font-family: var(--body); }
+.tprel { margin-top: 18px; border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent); padding-top: 10px; display: grid; gap: 8px; }
+details.tprelbox > summary { cursor: pointer; font-family: var(--display); font-size: 1.05rem; }
+details.tprelbox > summary span { font: 600 .75rem var(--ui); opacity: .65; margin-left: 4px; }
+details.tprelbox .rel h3 { font-size: .95rem; margin: 10px 0 4px; }
+.tpment { margin: 0; } .tpment > span { font: 700 .7rem var(--ui); letter-spacing: .1em; text-transform: uppercase; opacity: .7; margin-right: 6px; }
+.tprel .source, .tprel .inbooks { margin: 0; }
+.tpacts .tpdel { color: #b3402f; }
 .tpage .statblock { background: transparent; box-shadow: none; border-top: 0; padding: 0; }
 .tpsb { margin-bottom: 12px; }
 .tcover { display: none; left: calc(50% + 11px); top: 30px; right: 22px; bottom: 18px; inset: 30px 22px 18px calc(50% + 0px); transform-origin: left center; backface-visibility: hidden; z-index: 4; border-radius: 0 9px 9px 0; }

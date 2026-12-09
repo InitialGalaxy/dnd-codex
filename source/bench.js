@@ -114,11 +114,12 @@ function benchTomeHtml(D, t) {
       <span class="scs">${sb ? `CR ${esc(firstWord(sb.cr) || "—")} · AC ${esc(firstWord(sb.ac) || "—")} · HP ${esc(firstWord(sb.hp) || "—")}` : c.body ? "Lore only" : "Not written yet"}</span></button>`; }).join("");
   const left = e ? `<div class="tphead"><h2${isBossCreature(e) ? ` class="bosstitle"` : isUniqueCreature(e) ? ` class="uqtitle"` : ""}>${esc(e.title)}${rankPills(e)}</h2>
       <div class="tags">${(e.tags || []).map(s => tagChip(s)).join("")}</div>
-      <div class="tpacts"><a class="btn ghost small" href="#entry-${esc(sel)}">Full page →</a>${!READONLY ? (e.fromBook && S.books.get(e.fromBook) ? `<button class="btn ghost small" data-act="editinbook" data-id="${esc(sel)}">Edit in the book</button>` : `<button class="btn ghost small" data-act="edit" data-id="${esc(sel)}">Edit</button>`) : ""}</div></div>
+      <div class="tpacts">${!READONLY ? (e.fromBook && S.books.get(e.fromBook) ? `<button class="btn ghost small" data-act="editinbook" data-id="${esc(sel)}">Edit in the book</button>` : `<button class="btn ghost small" data-act="edit" data-id="${esc(sel)}">Edit</button>`) + `<button class="btn ghost small tpdel" data-act="del" data-id="${esc(sel)}">Delete</button>` : ""}</div></div>
     ${e.image ? `<div class="tpimg">${imageHtml(e.image, e.title, sel)}</div>` : !READONLY && S.assets ? `<div class="tpimg empty"><button class="btn ghost small" data-act="portrait" data-id="${esc(sel)}">Add a picture</button></div>` : ""}
     ${e.body && e.body.trim() ? `<div class="prose">${md(e.body, { entryId: sel })}</div>` : `<p class="tpnone">No lore written yet.</p>`}
     ${bhCardHtml(e)}
-    ${lootHtml(e.loot, "Harvest table", creatureSizeNum(e))}` : `<p class="tpnone">${list.length ? "" : "No creatures here match."}</p>`;
+    ${lootHtml(e.loot, "Harvest table", creatureSizeNum(e))}
+    ${benchRelHtml(sel, e)}` : `<p class="tpnone">${list.length ? "" : "No creatures here match."}</p>`;
   const right = e ? (e.statblock ? `<div class="tpsb">${statBlockHtml(e.statblock, e.title, "core")}</div>${e.statblock.features ? featuresHtml(e.statblock, sel) : ""}` : `<p class="tpnone">No stat block yet.</p>`)
     + ssEntryHtml(sel, e) + (typeof fxCreatureHtml === "function" && !READONLY ? fxCreatureHtml(sel, e) : "") : "";
   return `<section class="bench open${wide ? "" : " narrow"}">
@@ -225,3 +226,22 @@ document.addEventListener("keydown", ev => { if (ev.key === "Escape" && route().
   document.addEventListener("touchend", ev => { if (x0 == null) return; const t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const want = dx < 0 ? "r" : "l"; if ((S.beast.page === "r" ? "r" : "l") !== want) { S.beast.page = want; S.beast.turn = want === "r" ? 1 : -1; render(); } } }, { passive: true });
 })();
+
+// Connected lore and "Mentioned in" at the foot of a creature's left page, folded away.
+function benchRelHtml(id, e) {
+  const R = entryRelHtml(id, e), src = sourceLine(e) + inBooksLine(id);
+  if (!R.sections && !R.backlinks.length && !src.trim()) return "";
+  return `<div class="tprel">
+    ${R.sections ? `<details class="tprelbox"><summary>Connected lore <span>${R.n}</span></summary>${R.sections}</details>` : ""}
+    ${R.backlinks.length ? `<p class="tpment"><span>Mentioned in</span> ${R.backlinks.map(([oid, o]) => `<a href="#entry-${oid}" class="flink">${esc(o.title)}</a>`).join("")}</p>` : ""}
+    ${src}</div>`;
+}
+// Open the bestiary book that holds this creature, on its page (every link to a creature comes here).
+function benchGoTo(id) {
+  const e = S.entries.get(id); if (!e) return;
+  const B = S.beast; let D = benchData();
+  if (!D.pass([id, e])) { S.filter = { types: new Set(), tags: new Set(), q: "", mode: S.filter.mode }; Object.assign(B, { sbOnly: 0, mat: 0, lore: 0, track: 0, book: "", rank: "" }); D = benchData(); }
+  const t = D.tomes.find(x => x.all.some(([cid]) => cid === id));
+  B.tome = t ? t.key : null; B.sel = id; B.page = "l"; B.listOpen = false; B.anim = null;
+  window.scrollTo(0, 0);
+}
