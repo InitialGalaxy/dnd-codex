@@ -84,7 +84,9 @@ function hvDraw() {
     const img = x.img && /^(https?:\/\/|\/_blob\/|images\/|data:image\/)/i.test(x.img) ? `<img src="${esc(x.img)}" alt="">` : `<span>${lock && st.cap != null ? "🔒" : "✦"}</span>`;
     return `<button type="button" class="hvtile${lock ? " lock" : out ? " out" : ""}" data-hvk="${esc(x.key)}"${lock || out ? " disabled" : ""}><span class="hvimg">${img}</span><span class="hvn">${esc(x.name)}</span><span class="hvm">DC ${x.dc || "—"} · ${x.left} left${x.wt ? `<br>${esc(x.wt)}` : ""}</span></button>`;
   }).join("") || `<p class="hvink">Nothing is written down for what this creature yields.</p>`;
-  $("#hv-got").innerHTML = HV.cut.map((x, i) => `<div class="hvtal"><span class="hvno">${i + 1}.</span><span class="hvink">${esc(x.name)}</span>${starsHtml(x.q)}<span class="hvink hvq${x.q}">${QUAL[x.q].n}</span></div>`).join("") || `<p class="hvink hvempty">Tap a part above to carve it.</p>`;
+  // The same part at the same quality shares a line: "Owlbear Bones ×2".
+  const tally = []; HV.cut.forEach(x => { const t = tally.find(y => y.name === x.name && y.q === x.q); if (t) t.n++; else tally.push({ name: x.name, q: x.q, n: 1 }); });
+  $("#hv-got").innerHTML = tally.map((x, i) => `<div class="hvtal"><span class="hvno">${i + 1}.</span><span class="hvink">${esc(x.name)}${x.n > 1 ? ` <b class="hvx2">×${x.n}</b>` : ""}</span>${starsHtml(x.q)}<span class="hvink hvq${x.q}">${QUAL[x.q].n}</span></div>`).join("") || `<p class="hvink hvempty">Tap a part above to carve it.</p>`;
 }
 async function hvCarve(key) {
   const st = hvState(); if (!st) return;

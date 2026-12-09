@@ -2261,6 +2261,7 @@ tr.broken td { opacity: .6; }
 .hvm { font-size: 12px; color: #7a6650; line-height: 1.3; }
 .hvtal { display: grid; grid-template-columns: 22px minmax(0, 1fr) 78px 74px; column-gap: 6px; align-items: baseline; font-size: 16px; padding: 3px 0; }
 .hvno { color: #7a6650; font-size: 14px; }
+.hvx2 { font: 600 15px "IM Fell English", Georgia, serif; font-style: normal; color: #6e1b14; margin-left: 4px; }
 .hvtal .qstars { font-size: 13px; } .hvtal .qstars .qoff { color: #d6c49c; }
 .hvq1 { color: #8d7a66 !important; } .hvq2 { color: #7d7f86 !important; } .hvq3 { color: #5f646e !important; } .hvq4 { color: #a77b1f !important; } .hvq5 { color: #7a45c4 !important; }
 .hvtal .qstars.q3 { color: #5f646e; } .hvtal .qstars.q4 { color: #a77b1f; }
@@ -8926,7 +8927,9 @@ function hvDraw() {
     const img = x.img && /^(https?:\/\/|\/_blob\/|images\/|data:image\/)/i.test(x.img) ? `<img src="${esc(x.img)}" alt="">` : `<span>${lock && st.cap != null ? "🔒" : "✦"}</span>`;
     return `<button type="button" class="hvtile${lock ? " lock" : out ? " out" : ""}" data-hvk="${esc(x.key)}"${lock || out ? " disabled" : ""}><span class="hvimg">${img}</span><span class="hvn">${esc(x.name)}</span><span class="hvm">DC ${x.dc || "—"} · ${x.left} left${x.wt ? `<br>${esc(x.wt)}` : ""}</span></button>`;
   }).join("") || `<p class="hvink">Nothing is written down for what this creature yields.</p>`;
-  $("#hv-got").innerHTML = HV.cut.map((x, i) => `<div class="hvtal"><span class="hvno">${i + 1}.</span><span class="hvink">${esc(x.name)}</span>${starsHtml(x.q)}<span class="hvink hvq${x.q}">${QUAL[x.q].n}</span></div>`).join("") || `<p class="hvink hvempty">Tap a part above to carve it.</p>`;
+  // The same part at the same quality shares a line: "Owlbear Bones ×2".
+  const tally = []; HV.cut.forEach(x => { const t = tally.find(y => y.name === x.name && y.q === x.q); if (t) t.n++; else tally.push({ name: x.name, q: x.q, n: 1 }); });
+  $("#hv-got").innerHTML = tally.map((x, i) => `<div class="hvtal"><span class="hvno">${i + 1}.</span><span class="hvink">${esc(x.name)}${x.n > 1 ? ` <b class="hvx2">×${x.n}</b>` : ""}</span>${starsHtml(x.q)}<span class="hvink hvq${x.q}">${QUAL[x.q].n}</span></div>`).join("") || `<p class="hvink hvempty">Tap a part above to carve it.</p>`;
 }
 async function hvCarve(key) {
   const st = hvState(); if (!st) return;
