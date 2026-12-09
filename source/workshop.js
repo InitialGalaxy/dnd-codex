@@ -91,7 +91,8 @@ function wsPlansHtml(D) {
 function viewItems() {
   if (!S.loaded.entries && !S.offline) return loadingOr(false);
   const D = wsData(), I = S.items;
-  if (I.open === "materials" || I.open === "vehicles") return wsListHtml(D);
+  if (I.open === "vehicles") return wsVehHtml(D);
+  if (I.open === "materials") return wsCrateHtml(D);
   if (I.open) { const c = I.open === "found" ? { key: "found", title: "Found", color: "#9a7a3a", all: D.found } : D.cats.find(x => x.key === I.open); if (c) return wsCatalogueHtml(D, c); I.open = null; }
   const narrow = !benchWide();
   return `<section class="bench ws${narrow ? " narrow" : ""}${D.filtering ? " filtering" : ""}">
@@ -216,7 +217,7 @@ function wsFit() {
 }
 function wsAfter() {
   if (route().v !== "items") return;
-  document.body.classList.toggle("benchmode", !(S.items.open === "materials" || S.items.open === "vehicles"));
+  document.body.classList.toggle("benchmode", S.items.open !== "materials");
   wsFit();
   const I = S.items;
   if (WS_KEEP.key === (I.open || "") && !I.anim) ["wsll", "wslr"].forEach(id => { const el = document.getElementById(id); if (el && WS_KEEP[id]) el.scrollTop = WS_KEEP[id]; });
@@ -241,6 +242,11 @@ function wsAction(a, el) {
   else if (a === "wssel") { I.sel = el.dataset.id; I.side = "l"; I.turn = 1; window.scrollTo(0, 0); render(); }
   else if (a === "wscat") { I.side = I.sel && isMagical(S.entries.get(I.sel) || {}) && !benchWide() ? "r" : "l"; I.sel = null; I.turn = -1; render(); }
   else if (a === "wsstep") wsStep(Number(el.dataset.v), true);
+  else if (a === "wscsel") { I.csel = I.csel === el.dataset.k && !benchWide() ? null : el.dataset.k; render(); if (!benchWide() && I.csel) setTimeout(() => { const c = document.getElementById("cratecard"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30); }
+  else if (a === "wsvsel") { I.vsel = el.dataset.id; I.vside = "l"; I.vlist = false; render(); }
+  else if (a === "wsvstep") { const i = VEH_ORDER.indexOf(I.vsel) + Number(el.dataset.v); if (VEH_ORDER[i]) { I.vsel = VEH_ORDER[i]; I.vside = "l"; render(); } }
+  else if (a === "wsvflip") { I.vside = I.vside === "r" ? "l" : "r"; render(); }
+  else if (a === "wsvlist") { I.vlist = !I.vlist; render(); }
   else if (a === "wsflip") { I.side = I.side === "r" ? "l" : "r"; I.turn = I.side === "r" ? 1 : -1; render(); }
   else if (a === "wsclear") { I.q = ""; I.magic = ""; I.rarity = ""; I.holder = ""; render(); }
   else return false;
@@ -299,8 +305,115 @@ function wsItemPages(id, e) {
 
 // Every link to a weapon, armour or other catalogued item opens its catalogue on the item's page.
 function wsGoTo(id) {
-  const e = S.entries.get(id); if (!e || e.type !== "item" || isHarvest(e) || isVehicle(e)) return false;
-  const I = S.items, k = itemKind(e); if (!WS_CATS.some(c => c.key === k)) return false;
+  const e = S.entries.get(id); if (!e || e.type !== "item") return false;
+  const I = S.items;
+  if (isVehicle(e)) { Object.assign(I, { q: "", open: "vehicles", vsel: id, vside: "l", vlist: false, anim: null }); window.scrollTo(0, 0); return true; }
+  if (isHarvest(e)) { Object.assign(I, { q: "", open: "materials", csel: id, anim: null }); window.scrollTo(0, 0); return true; }
+  const k = itemKind(e); if (!WS_CATS.some(c => c.key === k)) return false;
   Object.assign(I, { q: "", magic: "", rarity: "", holder: "", qL: "", qR: "", open: k, sel: id, side: "l", anim: null, turn: 0 });
   window.scrollTo(0, 0); return true;
+}
+
+// ----- Vehicles: plans pinned to the workshop wall -----
+// The chosen vehicle's plan is a sheet of vellum pinned to the wall: its picture, lore and numbers on the left half,
+// the decks, fuel and turning circle on the right. The other plans stand rolled in a rack beside it.
+// On a phone the sheet shows one half at a time (Plan / Details), and the rack slides in from the edge.
+let VEH_ORDER = [];
+function wsVehHtml(D) {
+  const I = S.items, wide = benchWide(), q = String(I.q || "").trim().toLowerCase();
+  const list = D.vehs.filter(([, e]) => itemMatchesQ(e, q)).sort((a, b) => byName(a[1].title, b[1].title));
+  VEH_ORDER = list.map(([id]) => id);
+  if (!list.some(([id]) => id === I.vsel)) I.vsel = (list[0] || [])[0] || null;
+  const at = list.findIndex(([id]) => id === I.vsel), pick = list[at], side = I.vside === "r" ? "r" : "l";
+  const rolls = list.map(([id, e]) => `<button type="button" class="vroll${id === I.vsel ? " on" : ""}" data-act="wsvsel" data-id="${esc(id)}"><i class="ve l"></i><span class="vrn">${esc(e.title)}<small>${esc(vehModeOf(e.item.category))} · ${esc(String((vehOf(e) || {}).hull || "—"))} hull</small></span><i class="ve r"></i></button>`).join("");
+  let sheet = `<p class="tpnone">No vehicles yet.</p>`;
+  if (pick) {
+    const [id, e] = pick, it = e.item || {}, r = slugify(it.rarity || ""), canEdit = !READONLY && S.db;
+    const meta = it.category != null ? buildItemLine(it) : "";
+    const img = e.image ? `<div class="vimg">${imageHtml(e.image, e.title, id)}</div>` : canEdit && S.assets ? `<div class="vimg"><button class="btn ghost small" data-act="portrait" data-id="${esc(id)}">Add a picture</button></div>` : "";
+    const lore = it.lore ? `<div class="flavour">${md(it.lore, { entryId: id })}</div>` : canEdit ? `<div class="iimg"><button class="btn ghost small" data-act="addlore" data-id="${esc(id)}">Add lore</button></div>` : "";
+    const st = vehStatHtml(e), cut = st.indexOf('<div class="vehsect">');
+    const stats = cut > 0 ? st.slice(0, cut) : "", rest = cut > 0 ? st.slice(cut) : st;
+    const shut = h => h + "</div>".repeat(Math.max(0, (h.match(/<div\b/g) || []).length - (h.match(/<\/div>/g) || []).length));
+    sheet = `<div class="itempage vsheet rar-${r}">
+      <header class="vhead"><h2 class="ititle">${esc(e.title)}</h2><p class="isub">${esc(meta)}${it.holder ? ` · Held by ${esc(it.holder)}` : ""}</p>
+        ${it.magical === false ? `<p class="irar"><span class="rar mundane">Mundane</span></p>` : it.rarity ? `<p class="irar"><span class="rar r-${r}">${esc(it.rarity)}</span></p>` : ""}
+        ${canEdit ? `<div class="tpacts wsacts"><button class="btn ghost small" data-act="edit" data-id="${esc(id)}">Edit</button><button class="btn ghost small tpdel" data-act="del" data-id="${esc(id)}">Delete</button></div>` : ""}</header>
+      <div class="vcols${wide ? "" : " p-" + side}">
+        <div class="vcol l">${img}${lore}${shut(stats)}</div>
+        <div class="vcol r">${shut(rest)}</div>
+      </div></div>`;
+  }
+  const pv = list[at - 1], nx = list[at + 1];
+  return `<section class="bench open vehopen${wide ? "" : " narrow"}">
+    <div class="benchtop"><div class="vehwrap${I.vlist ? " listopen" : ""}">
+      <div class="vehwall">
+        <button type="button" class="tclose" data-act="wsclose">✕ <span>Back to the workshop</span></button>
+        <div class="vellum"><i class="vtack a"></i><i class="vtack b"></i><i class="vtack c"></i><i class="vtack d"></i>${sheet}
+          ${wide || !pick ? "" : `<button type="button" class="tflip" data-act="wsvflip">${side === "l" ? "Details ›" : "‹ Plan"}</button>`}</div>
+        ${pick && wide ? `<nav class="tnav vnav">${pv ? `<button type="button" class="tnavb p" data-act="wsvstep" data-v="-1">‹ View ${esc(pv[1].title)}</button>` : "<span></span>"}<span class="tnavc">Plan ${at + 1} of ${list.length}</span>${nx ? `<button type="button" class="tnavb n" data-act="wsvstep" data-v="1">View ${esc(nx[1].title)} ›</button>` : "<span></span>"}</nav>` : ""}
+      </div>
+      <aside class="vrack" aria-label="Vehicle plans">
+        <label class="vsearch"><span class="sr">Search plans</span><input id="itemq" type="search" placeholder="Search plans" value="${esc(I.q || "")}" autocomplete="off"></label>
+        <div class="vrolls">${rolls || `<p class="tpnone">No plans match.</p>`}</div>
+        ${READONLY ? "" : `<button type="button" class="btn ghost small vnew" data-act="new" data-type="item">+ Draw up a new plan</button>`}
+      </aside>
+      ${wide ? "" : `<button type="button" class="tltab" data-act="wsvlist">${I.vlist ? "✕" : `Plans (${list.length})`}</button>`}
+    </div></div>
+  </section>`;
+}
+
+// ----- Materials: the parts crate under the bench -----
+// An open crate seen from above, a compartment for each part (a harvested-part item, or a material a creature's
+// harvest table names without one), tied with a parchment tag. Choosing one shows its card: harvest DC, weight,
+// base value, and every creature it comes from, with that creature's value, traits and crafting bonus.
+function crateParts(D) {
+  const map = new Map();
+  D.parts.forEach(([id, e]) => map.set(id, { key: id, id, e, name: e.title, src: [] }));
+  S.entries.forEach((c, cid) => { if (c.type !== "creature" || (READONLY && c.hidden)) return;
+    (c.loot || []).forEach(r => { const n = String(r.n || "").trim(); if (!n) return;
+      let k = r.ref && map.has(r.ref) ? r.ref : null;
+      if (!k) { const hit = [...map.values()].find(p => p.name.toLowerCase() === n.toLowerCase()); k = hit ? hit.key : "n=" + n.toLowerCase(); }
+      if (!map.has(k)) map.set(k, { key: k, id: null, e: null, name: n.replace(/^./, x => x.toUpperCase()), src: [] });
+      map.get(k).src.push({ cid, c, r }); }); });
+  return [...map.values()].sort((a, b) => byName(a.name, b.name));
+}
+function crateCardHtml(p) {
+  const e = p.e, h = e ? harvestOf(e) : {}, first = (p.src[0] || {}).r || {}, canEdit = !READONLY && S.db;
+  const cost = e ? costText((e.item || {}).stats) : "";
+  const lore = e && (e.item || {}).lore ? `<p class="ccflav">${esc(e.item.lore)}</p>` : "", note = e ? harvestBody(e) : "";
+  const src = p.src.map(({ cid, c, r }) => {
+    const ref = hRef(cid, rowKey(r), 3), m = matFx(ref), bonus = m ? matLines(Object.assign({}, m, { dur: mdNum((r.fx || {}).dur) })).join(" · ") : "";
+    const traits = String(r.note || "").split("\n").map(x => x.replace(/^[•\-*]\s*/, "").trim()).filter(Boolean).join(" ");
+    return `<div class="ccsrc"><a href="#entry-${esc(cid)}">${esc(c.title)} ${esc(p.name)}</a><span class="ccbn">${esc(bonus || "—")}</span>
+      <em>${esc([traits, r.val ? r.val + " each" : "", r.dc ? "DC " + r.dc : "", r.qty ? "Available " + evalHarvest(r.qty, creatureSizeNum(c)) : ""].filter(Boolean).join(" · "))}</em></div>`; }).join("");
+  return `<div class="cratecard" id="cratecard">
+    <div class="cchead"><div>${e && e.image ? `<img class="ccimg" src="${esc(e.image)}" alt="">` : ""}</div><div><h3>${esc(p.name)}</h3><p class="ccsub">Harvested part${e ? "" : " · named on a creature only"}</p></div></div>
+    <div class="ccfacts"><div><span>Harvest DC</span>${esc(h.dc || first.dc || "—")}</div><div><span>Weight</span>${esc(h.wt || first.wt || "—")}</div><div><span>Base value</span>${esc(cost || "—")}</div></div>
+    ${lore}${note ? `<div class="ccnote">${md(note, { entryId: p.id, noEmbed: true })}</div>` : ""}
+    <div class="cchd">Found on <span>${p.src.length}</span></div>
+    ${src || `<p class="ccnone">No creature's harvest table lists it yet.</p>`}
+    ${canEdit && p.id ? `<div class="ccacts"><button class="btn ghost small" data-act="edit" data-id="${esc(p.id)}">Edit</button>${S.assets ? `<button class="btn ghost small" data-act="portrait" data-id="${esc(p.id)}">${e.image ? "Replace picture" : "Add a picture"}</button>` : ""}<button class="btn ghost small tpdel" data-act="del" data-id="${esc(p.id)}">Delete</button></div>` : ""}
+  </div>`;
+}
+function wsCrateHtml(D) {
+  const I = S.items, wide = benchWide(), q = String(I.q || "").trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
+  const all = crateParts(D), list = all.filter(p => words.every(w => (p.name + " " + p.src.map(s => s.c.title).join(" ")).toLowerCase().includes(w)));
+  if (wide && !list.some(p => p.key === I.csel)) I.csel = (list[0] || {}).key || null;
+  const sel = list.find(p => p.key === I.csel);
+  const bays = list.map(p => `<button type="button" class="bay${p.key === I.csel ? " on" : ""}" data-act="wscsel" data-k="${esc(p.key)}">
+      <span class="bayin">${p.e && p.e.image ? `<img src="${esc(p.e.image)}" alt="">` : `<i aria-hidden="true">✦</i>`}</span>
+      <span class="btag"><b>${esc(p.name)}</b><small>${p.src.length ? `${p.src.length} creature${p.src.length === 1 ? "" : "s"}` : "none yet"}</small></span></button>`).join("");
+  return `<section class="crateview${wide ? "" : " narrow"}">
+    <p class="cback"><button class="btn ghost small" data-act="wsclose">← Back to the workshop</button></p>
+    <div class="cratewrap">
+      <div class="crate">
+        <div class="cslat"><b>Parts crate</b><span class="ccount">${list.length === all.length ? all.length : list.length + " of " + all.length}</span>
+          <label class="csearch"><span class="sr">Search parts</span><input id="itemq" type="search" placeholder="Search parts or creatures" value="${esc(I.q || "")}" autocomplete="off"></label>
+          ${READONLY ? "" : `<button class="btn small cnew" data-act="newharvest">+ New part</button>`}</div>
+        <div class="bays">${bays || `<p class="ccnone light">${all.length ? "No parts match." : "The crate is empty. Add a harvested part, or give a creature a harvest table."}</p>`}</div>
+      </div>
+      ${sel ? crateCardHtml(sel) : wide ? "" : ""}
+    </div>
+  </section>`;
 }
