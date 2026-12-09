@@ -1428,6 +1428,32 @@ button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
 .cchart:hover { transform: rotate(0) translateY(-1px); background: #fbf2dc; }
 .ccbars { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; padding: 0 2px; border-left: 1px solid #6e1b14; border-bottom: 1px solid #6e1b14; }
 .ccbars i { width: 3px; background: #6e1b14; } .ccbars i:nth-child(1) { height: 5px; } .ccbars i:nth-child(2) { height: 9px; } .ccbars i:nth-child(3) { height: 7px; } .ccbars i:nth-child(4) { height: 14px; }
+/* Part sets as rolled shopping lists */
+.cscroll { display: inline-flex; align-items: center; gap: 7px; }
+.ccroll { width: 16px; height: 11px; border-radius: 6px; background: linear-gradient(#f3e7cc, #c9b48a 60%, #a8864a); box-shadow: inset 0 -2px 0 #7a5a2a; }
+.mbox.psbox { width: min(560px, 96vw); }
+.psrolls { display: grid; gap: 14px; padding: 4px 2px 8px; }
+.psnone { color: #e9d8b2; font-family: "IM Fell English", Georgia, serif; }
+.psrhead { width: 100%; display: grid; grid-template-columns: 18px 1fr auto 18px; align-items: center; gap: 10px; height: 46px; padding: 0; border: 0; cursor: pointer; border-radius: 4px; position: relative; z-index: 1;
+  background: linear-gradient(#e9d8b2, #f6ecd2 30%, #e3cfa3 70%, #b89a64); box-shadow: 0 5px 10px #0009, inset 0 1px 0 #fff8; color: #2b1d10; font-family: "IM Fell English", Georgia, serif; text-align: left; }
+.psrend.l, .psrend.r { align-self: stretch; border-radius: 9px; background: linear-gradient(90deg, #8a6a3a, #e9d8b2 45%, #8a6a3a); box-shadow: 0 0 0 1px #5a381c55; }
+.psrtitle { font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .psrn { font-style: italic; font-size: 14px; color: #6b5a44; }
+.psrbody { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .55s cubic-bezier(.3,.7,.3,1); }
+.psroll.open .psrbody { grid-template-rows: 1fr; }
+.psrin { overflow: hidden; min-height: 0; }
+.psrpaper { margin: 0 10px; padding: 12px 18px 14px 30px; color: #2b1d10; font-family: "IM Fell English", Georgia, serif; transition: transform .55s cubic-bezier(.3,.7,.3,1);
+  background: repeating-linear-gradient(transparent 0 31px, #d9c9a4 31px 32px) 0 12px, linear-gradient(90deg, transparent 20px, #c0533f66 20px 21px, transparent 21px), #f3e7cc; box-shadow: inset 0 8px 8px -6px #0005; }
+.psroll:not(.open) .psrpaper { transform: translateY(-40%); }
+.psrsuits { margin: 0 0 6px; font-style: italic; color: #6e1b14; font-size: 15px; }
+.psrlist { list-style: none; margin: 0; padding: 0; }
+.psrlist button { width: 100%; display: grid; grid-template-columns: 14px auto 1fr auto; gap: 10px; align-items: center; height: 32px; background: none; border: 0; padding: 0; color: inherit; font: 18px "IM Fell English", Georgia, serif; cursor: pointer; text-align: left; }
+.psrlist button:hover .psrname { color: #6e1b14; text-decoration: underline; }
+.psrbox { width: 12px; height: 12px; border: 1.5px solid #6e1b14; border-radius: 2px; transform: rotate(-4deg); }
+.psrdots { border-bottom: 2px dotted #a8957a; margin-top: 10px; } .psrdc { font-size: 14px; color: #6b5a44; }
+.psrempty { font-style: italic; color: #6b5a44; line-height: 32px; }
+.psracts { margin-top: 10px; text-align: right; } .psracts .btn { background: #fbf5e6; color: #6e1b14; border-color: #a8864a; }
+.psrend.bottom { height: 16px; margin: 0 4px; border-radius: 8px; background: linear-gradient(#8a6a3a, #f3e7cc 45%, #8a6a3a); box-shadow: 0 4px 8px #0009; }
+@media (prefers-reduced-motion: reduce) { .psrbody, .psrpaper { transition: none; } }
 /* The default-field ledgers: three ledger books stacked */
 .mbox.hcbox { width: min(820px, 96vw); max-width: none; background: #2a1a0e; border-color: #5a381c; }
 .hctop { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; } .hctop h2 { margin: 0; color: #f1dfb6; font-family: "IM Fell English SC", Georgia, serif; }
@@ -8732,6 +8758,33 @@ document.addEventListener("click", ev => {
   const s = t.dataset.pstag, k = draftTags.indexOf(s);
   if (k >= 0) draftTags.splice(k, 1); else draftTags.push(s);
   drawDraftTags();
+});
+
+// ----- The part sets, as rolled-up shopping lists (from the parts crate) -----
+function psScrollsHtml() {
+  const sets = [...S.entries].filter(([, e]) => e.type === "partset" && !(e.hidden && !amGM())).sort((a, b) => byName(a[1].title, b[1].title));
+  if (!sets.length) return `<p class="psnone">No part sets yet. Make one with “+ Part set” on the crate.</p>`;
+  return sets.map(([id, e]) => {
+    const parts = (((e.partset || {}).parts) || []).map(pid => [pid, S.entries.get(pid)]).filter(([, p]) => p);
+    const suits = (e.tags || []).map(tagName).join(", ");
+    return `<div class="psroll">
+      <button type="button" class="psrhead" data-psunroll="${esc(id)}" aria-expanded="false"><span class="psrend l"></span><span class="psrtitle">${esc(e.title)}</span><span class="psrn">${parts.length} part${parts.length === 1 ? "" : "s"}</span><span class="psrend r"></span></button>
+      <div class="psrbody"><div class="psrin"><div class="psrpaper">
+        ${suits ? `<p class="psrsuits">For ${esc(suits)}</p>` : ""}
+        <ul class="psrlist">${parts.map(([pid, p]) => { const h = harvestOf(p); return `<li><button type="button" data-pspick="${esc(pid)}"><span class="psrbox"></span><span class="psrname">${esc(p.title)}</span><span class="psrdots"></span><span class="psrdc">${h.dc ? "DC " + esc(h.dc) : ""}</span></button></li>`; }).join("") || `<li class="psrempty">Nothing on this list yet.</li>`}</ul>
+        <div class="psracts"><button type="button" class="btn ghost small" data-psedit="${esc(id)}">Edit this set</button></div>
+      </div><div class="psrend bottom"></div></div></div></div>`;
+  }).join("");
+}
+function openPartSets() {
+  openModal(`<div class="hcmodal"><div class="hctop"><h2>Part sets</h2><button class="iconbtn" data-act="closemodal" aria-label="Close">✕</button></div><div class="psrolls">${psScrollsHtml()}</div></div>`, m => m.querySelector(".mbox").classList.add("hcbox", "psbox"));
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest && ev.target.closest("[data-psunroll],[data-pspick],[data-psedit]"); if (!b) return;
+  ev.preventDefault();
+  if (b.dataset.psunroll) { const r = b.closest(".psroll"), open = !r.classList.contains("open"); r.classList.toggle("open", open); b.setAttribute("aria-expanded", open); return; }
+  if (b.dataset.psedit) { closeModal(); openEditor(b.dataset.psedit); return; }
+  if (b.dataset.pspick) { closeModal(); S.items.csel = b.dataset.pspick; render(); setTimeout(() => { const c = document.getElementById("cratecard") || document.querySelector(".bay.on"); if (c) c.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60); }
 });
 
 // ---------- Materials, quality and durability ----------
@@ -23188,6 +23241,7 @@ function wsAction(a, el) {
   if (a === "wsopen") { const r = el.getBoundingClientRect(), v = el.dataset.v; I.anim = v === "materials" || v === "vehicles" ? null : { x: r.left, y: r.top, w: r.width, h: r.height }; I.open = v; I.side = "l"; I.qL = I.qR = ""; window.scrollTo(0, 0); render(); }
   else if (a === "wsclose") { I.open = null; I.sel = null; render(); }
   else if (a === "wshcfg") openHarvestCfg();
+  else if (a === "wspsets") openPartSets();
   else if (a === "wssel") { I.sel = el.dataset.id; I.side = "l"; I.turn = 1; window.scrollTo(0, 0); render(); }
   else if (a === "wscat") { I.side = I.sel && isMagical(S.entries.get(I.sel) || {}) && !benchWide() ? "r" : "l"; I.sel = null; I.turn = -1; render(); }
   else if (a === "wsstep") wsStep(Number(el.dataset.v), true);
@@ -23359,7 +23413,7 @@ function wsPartsCrateHtml(D) {
       <div class="crate">
         <div class="cslat"><b>Parts crate</b><span class="ccount">${list.length === all.length ? all.length : list.length + " of " + all.length}</span>
           <label class="csearch"><span class="sr">Search parts</span><input id="itemq" type="search" placeholder="Search parts or creatures" value="${esc(I.q || "")}" autocomplete="off"></label>
-          ${READONLY ? "" : `<button class="btn small cnew" data-act="newharvest">+ New part</button><button class="btn small cnew" data-act="newpartset" title="A list of parts that suits a kind of creature">+ Part set</button><button type="button" class="cchart" data-act="wshcfg" title="Sizes, base values and price modifiers"><span class="ccbars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Edit default fields</span></button>`}</div>
+          ${READONLY ? "" : `<button class="btn small cnew" data-act="newharvest">+ New part</button><button class="btn small cnew" data-act="newpartset" title="A list of parts that suits a kind of creature">+ Part set</button><button type="button" class="btn small cnew cscroll" data-act="wspsets" title="See every part set"><span class="ccroll" aria-hidden="true"></span>Part sets</button><button type="button" class="cchart" data-act="wshcfg" title="Sizes, base values and price modifiers"><span class="ccbars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Edit default fields</span></button>`}</div>
         <div class="bays">${bays || `<p class="ccnone light">${all.length ? "No parts match." : "The crate is empty. Add a harvested part, or give a creature a harvest table."}</p>`}</div>
       </div>
       ${sel ? `<div class="cbench${WS_SEEN.c !== sel.key ? " pull" : ""}" id="cratecard"><div class="cbpart" aria-hidden="true">${sel.e && sel.e.image ? `<img src="${esc(sel.e.image)}" alt="">` : "✦"}</div>${crateCardHtml(sel)}</div>` : wide ? `<div class="cbench empty"><p>Pick a part from the crate.</p></div>` : ""}

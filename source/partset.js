@@ -116,3 +116,30 @@ document.addEventListener("click", ev => {
   if (k >= 0) draftTags.splice(k, 1); else draftTags.push(s);
   drawDraftTags();
 });
+
+// ----- The part sets, as rolled-up shopping lists (from the parts crate) -----
+function psScrollsHtml() {
+  const sets = [...S.entries].filter(([, e]) => e.type === "partset" && !(e.hidden && !amGM())).sort((a, b) => byName(a[1].title, b[1].title));
+  if (!sets.length) return `<p class="psnone">No part sets yet. Make one with “+ Part set” on the crate.</p>`;
+  return sets.map(([id, e]) => {
+    const parts = (((e.partset || {}).parts) || []).map(pid => [pid, S.entries.get(pid)]).filter(([, p]) => p);
+    const suits = (e.tags || []).map(tagName).join(", ");
+    return `<div class="psroll">
+      <button type="button" class="psrhead" data-psunroll="${esc(id)}" aria-expanded="false"><span class="psrend l"></span><span class="psrtitle">${esc(e.title)}</span><span class="psrn">${parts.length} part${parts.length === 1 ? "" : "s"}</span><span class="psrend r"></span></button>
+      <div class="psrbody"><div class="psrin"><div class="psrpaper">
+        ${suits ? `<p class="psrsuits">For ${esc(suits)}</p>` : ""}
+        <ul class="psrlist">${parts.map(([pid, p]) => { const h = harvestOf(p); return `<li><button type="button" data-pspick="${esc(pid)}"><span class="psrbox"></span><span class="psrname">${esc(p.title)}</span><span class="psrdots"></span><span class="psrdc">${h.dc ? "DC " + esc(h.dc) : ""}</span></button></li>`; }).join("") || `<li class="psrempty">Nothing on this list yet.</li>`}</ul>
+        <div class="psracts"><button type="button" class="btn ghost small" data-psedit="${esc(id)}">Edit this set</button></div>
+      </div><div class="psrend bottom"></div></div></div></div>`;
+  }).join("");
+}
+function openPartSets() {
+  openModal(`<div class="hcmodal"><div class="hctop"><h2>Part sets</h2><button class="iconbtn" data-act="closemodal" aria-label="Close">✕</button></div><div class="psrolls">${psScrollsHtml()}</div></div>`, m => m.querySelector(".mbox").classList.add("hcbox", "psbox"));
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest && ev.target.closest("[data-psunroll],[data-pspick],[data-psedit]"); if (!b) return;
+  ev.preventDefault();
+  if (b.dataset.psunroll) { const r = b.closest(".psroll"), open = !r.classList.contains("open"); r.classList.toggle("open", open); b.setAttribute("aria-expanded", open); return; }
+  if (b.dataset.psedit) { closeModal(); openEditor(b.dataset.psedit); return; }
+  if (b.dataset.pspick) { closeModal(); S.items.csel = b.dataset.pspick; render(); setTimeout(() => { const c = document.getElementById("cratecard") || document.querySelector(".bay.on"); if (c) c.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60); }
+});
