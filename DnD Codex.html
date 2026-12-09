@@ -2241,7 +2241,7 @@ details.ifeat[open] > summary { margin-bottom: 8px; }
 .mprow.on { border-color: var(--brass); } .mpn { flex: 1; min-width: 0; } .mpfx { font-size: .8rem; color: #8fc06b; text-align: right; }
 .itmats { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .itmat { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); font-size: .85rem; } .itmat small { color: #8fc06b; }
 .lootrow .ltmat { grid-column: 1 / -1; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
-.ltmat > summary { cursor: pointer; font-size: .82rem; color: var(--muted); }
+.ltmat > summary { cursor: pointer; font-size: .82rem; color: var(--muted); } .ltbrief { color: #8fc06b; font-size: .78rem; margin-left: 4px; }
 .ltmgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 8px 0 4px; align-items: start; } .ltmgrid label { display: grid; gap: 3px; font-size: .8rem; } .ltmgrid .wide { grid-column: 1 / -1; } .ltel { display: flex; gap: 4px; } .ltel input { width: 70px; }
 tr.broken td { opacity: .6; }
 .vgo.vharv { transform: translate(-50%, -50%); z-index: 3; }
@@ -2541,7 +2541,10 @@ tr.broken td { opacity: .6; }
 .lootstats div { display: flex; flex-direction: column; }
 .lootstats dt { font: 600 .58rem var(--ui); letter-spacing: .08em; text-transform: uppercase; color: rgba(60,40,20,.7); }
 .lootstats dd { margin: 0; font: 600 .98rem var(--ui); }
-.lootrowhead, .lootrow { display: grid; grid-template-columns: 1.8fr .6fr 1fr 1.1fr 1.6fr auto auto auto; gap: 6px; align-items: start; }
+.lootrowhead, .lootrow { display: grid; grid-template-columns: 1.8fr .6fr 1fr 1.1fr auto; gap: 6px; align-items: start; }
+.ltacts { display: flex; gap: 2px; align-items: center; justify-content: flex-end; }
+.ltbtn { width: 30px; height: 30px; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); border-radius: 6px; cursor: pointer; font-size: .9rem; }
+.ltbtn:hover { color: var(--text); border-color: var(--brass-dim); } .ltbtn.del:hover { color: #e57a6a; border-color: #8a3a2e; }
 .ltcell { display: flex; flex-direction: column; min-width: 0; } .ltcell small { font: .72rem var(--ui); color: var(--brass); min-height: 1em; padding: 2px 2px 0; }
 .sizecfg { margin: 4px 0 10px; } .sizecfg summary { cursor: pointer; font: 600 .85rem var(--ui); color: var(--brass); } .sizecfg input.mini { width: 60px; }
 .lootrowhead { font: 600 .7rem var(--ui); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 6px 0 2px; }
@@ -2552,10 +2555,19 @@ tr.broken td { opacity: .6; }
 .ltfold:hover { background: color-mix(in srgb, var(--brass) 14%, transparent); }
 .ltsum { display: none; font: .82rem var(--ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lootrow .ltl { display: none; font: 600 .68rem var(--ui); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 3px 2px; }
-.lootrow.shut { padding: 2px 0; } .lootrow.shut > :not(.lthead) { display: none !important; }
-.lootrow.shut .lthead { grid-column: 1 / -1; } .lootrow.shut .lt-n { flex: 0 1 auto; max-width: 55%; border-color: transparent; background: transparent; font-weight: 600; } .lootrow.shut .ltsum { display: block; flex: 1; }
+.lootrow.shut { padding: 2px 0; } .lootrow.shut > :not(.lthead):not(.ltacts) { display: none !important; }
+.lootrow.shut .lthead { grid-column: 1 / -2; } .lootrow.shut .lt-n { flex: 0 1 auto; max-width: 55%; border-color: transparent; background: transparent; font-weight: 600; } .lootrow.shut .ltsum { display: block; flex: 1; }
 .ltfoldall { margin: 0 0 6px; font-size: .85rem; } .ltfoldall .linkbtn { font-size: .85rem; }
-@media (max-width: 640px) { .lootrowhead { display: none; } .lootrow { grid-template-columns: 1fr 1fr 1fr; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .lootrow .lthead, .lootrow .ltimgc { grid-column: 1 / -1; } .lootrow .ltl { display: block; } }
+@media (max-width: 640px) {
+  .lootrowhead { display: none; }
+  .lootrow { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) minmax(0, 1.2fr) auto; grid-template-areas: "head head head acts" "dc qty wt wt" "mat mat mat mat"; gap: 4px 6px; padding: 6px 0 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+  .lootrow .lthead { grid-area: head; } .lootrow .ltacts { grid-area: acts; } .lootrow .ltdc { grid-area: dc; } .lootrow .ltqty { grid-area: qty; } .lootrow .ltwt { grid-area: wt; } .lootrow .ltmat { grid-area: mat; }
+  .lootrow .ltl { display: block; font-size: .62rem; margin-bottom: 2px; }
+  .lootrow input[type="text"] { padding: 6px 8px; font-size: .95rem; height: 34px; }
+  .lootrow .ltcell small { font-size: .68rem; padding-top: 1px; }
+  .lootrow .ltmat { padding: 4px 8px; } .lootrow .ltmat > summary { font-size: .8rem; }
+  .lootrow.shut { grid-template-areas: "head head head acts"; } .lootrow.shut .ltacts { display: flex !important; }
+}
 
 .islot.harvest { background: var(--parch) !important; color: var(--parch-ink) !important; border-color: rgba(90,60,25,.45) !important; }
 .islot.harvest .iname { font-family: "IM Fell English", Georgia, serif; color: #6b1a12; }
@@ -8383,7 +8395,7 @@ function lootHtml(items, title, size) {
   items = (items || []).filter(i => (i.n || "").trim());
   if (!items.length) return "";
   return `<div class="loot">${title ? `<h3 class="loottitle">${esc(title)}</h3>` : ""}<div class="lootgrid">${items.map(i => `<div class="lootitem">
-      <div class="lootimg">${!i.img && i.ref && S.entries.has(i.ref) && S.entries.get(i.ref).image ? `<img src="${esc(S.entries.get(i.ref).image)}" alt="" loading="lazy">` : i.img && /^(https?:\/\/|\/_blob\/|images\/|data:image\/)/i.test(i.img) ? `<img src="${esc(i.img)}" alt="" loading="lazy">` : `<span aria-hidden="true">✦</span>`}</div>
+      <div class="lootimg">${i.ref && S.entries.has(i.ref) && S.entries.get(i.ref).image ? `<img src="${esc(S.entries.get(i.ref).image)}" alt="" loading="lazy">` : i.img && /^(https?:\/\/|\/_blob\/|images\/|data:image\/)/i.test(i.img) ? `<img src="${esc(i.img)}" alt="" loading="lazy">` : `<span aria-hidden="true">✦</span>`}</div>
       <div class="lootname">${(() => { const hit = i.ref && S.entries.has(i.ref) ? [i.ref] : [...S.entries].find(([, e]) => e.type === "item" && String(e.title).toLowerCase() === String(i.n).toLowerCase()); return hit && !READONLY ? `<a href="#entry-${esc(hit[0])}">${esc(i.n)}</a>` : esc(i.n); })()}</div>
       <dl class="lootstats"><div><dt>DC</dt><dd>${esc(i.dc || "—")}</dd></div><div><dt>Available</dt><dd${hasFormula(i.qty) ? ` title="${esc(i.qty)}"` : ""}>${esc((size != null && size !== "" ? evalHarvest(i.qty, size) : i.qty) || "—")}</dd></div><div><dt>Weight</dt><dd${hasFormula(i.wt) ? ` title="${esc(i.wt)}"` : ""}>${esc((size != null && size !== "" ? evalHarvest(i.wt, size) : i.wt) || "—")}</dd></div></dl>
     </div>`).join("")}</div></div>`;
@@ -8391,13 +8403,16 @@ function lootHtml(items, title, size) {
 // Editor rows for a creature's harvest table.
 function lootRow(i) {
   i = i || {};
+  // The picture comes from the part itself (Items → Harvested parts), not from each creature; an old picture link
+  // typed on a row is kept as it was, out of sight.
   return `<div class="lootrow"${i.ref ? ` data-ref="${esc(i.ref)}"` : ""}>
     <div class="lthead"><button type="button" class="ltfold" data-act="ltfold" aria-expanded="true" title="Fold this part away" aria-label="Fold this part">▾</button><input type="text" class="lt-n" value="${esc(i.n || "")}" placeholder="Material, e.g. Pelt" aria-label="Material"><span class="ltsum"></span></div>
-    <label class="ltcell"><span class="ltl">Harvest DC</span><input type="text" class="lt-dc" value="${esc(i.dc || "")}" placeholder="DC" aria-label="Harvest DC" inputmode="numeric"></label>
-    <div class="ltcell"><span class="ltl">Amount</span><input type="text" class="lt-qty" value="${esc(i.qty || "")}" placeholder="2 or 1 × size" aria-label="Amount available"><small class="lt-qcalc"></small></div>
-    <div class="ltcell"><span class="ltl">Weight</span><input type="text" class="lt-wt" value="${esc(i.wt || "")}" placeholder="10 lb × size" aria-label="Weight"><small class="lt-wcalc"></small></div>
-    <label class="ltcell ltimgc"><span class="ltl">Picture link</span><input type="text" class="lt-img" value="${esc(i.img || "")}" placeholder="Image link (optional)" aria-label="Image"></label>
-    ${S.assets ? `<button type="button" class="btn ghost small" data-act="lootimg" title="Upload an image">🖼</button>` : ""}<button type="button" class="btn ghost small" data-act="lootreset" title="Go back to the part's formula" style="display:none">↺</button><button type="button" class="btn ghost small" data-act="lootdel" title="Remove" aria-label="Remove">✕</button>${lootMatHtml(i)}</div>`;
+    <label class="ltcell ltdc"><span class="ltl">DC</span><input type="text" class="lt-dc" value="${esc(i.dc || "")}" placeholder="DC" aria-label="Harvest DC" inputmode="numeric"></label>
+    <div class="ltcell ltqty"><span class="ltl">Amount</span><input type="text" class="lt-qty" value="${esc(i.qty || "")}" placeholder="2 or 1 × size" aria-label="Amount available"><small class="lt-qcalc"></small></div>
+    <div class="ltcell ltwt"><span class="ltl">Weight</span><input type="text" class="lt-wt" value="${esc(i.wt || "")}" placeholder="10 lb × size" aria-label="Weight"><small class="lt-wcalc"></small></div>
+    <input type="hidden" class="lt-img" value="${esc(i.img || "")}">
+    <div class="ltacts"><button type="button" class="ltbtn" data-act="lootreset" title="Go back to the part's formula" aria-label="Go back to the part's formula" style="display:none">↺</button><button type="button" class="ltbtn del" data-act="lootdel" title="Remove this part" aria-label="Remove this part">✕</button></div>
+    ${lootMatHtml(i)}</div>`;
 }
 function lootFields(e) {
   return `<p class="muted small">What can be butchered from this creature. Shows as loot cards under its stat block. Numbers you change here only affect this creature.</p>
@@ -8408,7 +8423,7 @@ function lootFields(e) {
     <div id="loot-suggest" class="lootsugs"></div>
     <div class="frow tight"><label class="grow"><span class="sr">Add a harvested part</span><input id="loot-addname" type="text" list="loot-partlist" placeholder="Add any harvested part by name…" autocomplete="off"></label><button type="button" class="btn ghost small" data-act="lootaddname">Add</button></div>
     <datalist id="loot-partlist"></datalist>
-    <div class="lootrowhead"><span>Material</span><span>Harvest DC</span><span>Amount</span><span>Weight</span><span>Image</span><span></span><span></span><span></span></div>
+    <div class="lootrowhead"><span>Material</span><span>Harvest DC</span><span>Amount</span><span>Weight</span><span></span></div>
     <p class="ltfoldall"><button type="button" class="linkbtn" data-act="ltfoldall" data-v="1">Fold all</button> · <button type="button" class="linkbtn" data-act="ltfoldall" data-v="0">Open all</button></p>
     <div id="loot-rows">${(e.loot || []).map(lootRow).join("")}</div>
     <button type="button" class="btn ghost small" data-act="lootadd">+ Add a custom material</button>`;
@@ -8864,7 +8879,8 @@ const EL_TYPES = ["acid", "cold", "fire", "force", "lightning", "necrotic", "poi
 function lootMatHtml(i) {
   const f = i.fx || {};
   const n = (cls, v, ph, lab) => `<label><span>${lab}</span><input type="text" inputmode="numeric" class="${cls}" value="${esc(v == null ? "" : v)}" placeholder="${ph}"></label>`;
-  return `<details class="ltmat"${i.val || i.note || Object.values(f).some(Boolean) ? " open" : ""}><summary>Value, traits and crafting bonuses</summary>
+  const brief = [i.val || "", i.note ? "traits" : "", ...matLines({ dur: mdNum(f.dur), hit: mdNum(f.hit), dmg: mdNum(f.dmg), el: f.el || "", elt: f.elt || "", custom: f.custom ? "ability" : "" })].filter(Boolean).join(" · ");
+  return `<details class="ltmat"><summary>Value, traits and crafting bonuses${brief ? ` <small class="ltbrief">${esc(brief)}</small>` : ""}</summary>
     <div class="ltmgrid">
       <label><span>Value each</span><input type="text" class="lt-val" value="${esc(i.val || "")}" placeholder="8 gp"></label>
       <label class="wide"><span>Species traits <small class="muted">one per line</small></span><textarea class="lt-note" rows="2" placeholder="Dense and heavy; prized for hafts">${esc(i.note || "")}</textarea></label>

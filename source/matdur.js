@@ -195,7 +195,8 @@ const EL_TYPES = ["acid", "cold", "fire", "force", "lightning", "necrotic", "poi
 function lootMatHtml(i) {
   const f = i.fx || {};
   const n = (cls, v, ph, lab) => `<label><span>${lab}</span><input type="text" inputmode="numeric" class="${cls}" value="${esc(v == null ? "" : v)}" placeholder="${ph}"></label>`;
-  return `<details class="ltmat"${i.val || i.note || Object.values(f).some(Boolean) ? " open" : ""}><summary>Value, traits and crafting bonuses</summary>
+  const brief = [i.val || "", i.note ? "traits" : "", ...matLines({ dur: mdNum(f.dur), hit: mdNum(f.hit), dmg: mdNum(f.dmg), el: f.el || "", elt: f.elt || "", custom: f.custom ? "ability" : "" })].filter(Boolean).join(" · ");
+  return `<details class="ltmat"><summary>Value, traits and crafting bonuses${brief ? ` <small class="ltbrief">${esc(brief)}</small>` : ""}</summary>
     <div class="ltmgrid">
       <label><span>Value each</span><input type="text" class="lt-val" value="${esc(i.val || "")}" placeholder="8 gp"></label>
       <label class="wide"><span>Species traits <small class="muted">one per line</small></span><textarea class="lt-note" rows="2" placeholder="Dense and heavy; prized for hafts">${esc(i.note || "")}</textarea></label>

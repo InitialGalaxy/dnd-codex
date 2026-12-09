@@ -14,7 +14,7 @@ function lootHtml(items, title, size) {
   items = (items || []).filter(i => (i.n || "").trim());
   if (!items.length) return "";
   return `<div class="loot">${title ? `<h3 class="loottitle">${esc(title)}</h3>` : ""}<div class="lootgrid">${items.map(i => `<div class="lootitem">
-      <div class="lootimg">${!i.img && i.ref && S.entries.has(i.ref) && S.entries.get(i.ref).image ? `<img src="${esc(S.entries.get(i.ref).image)}" alt="" loading="lazy">` : i.img && /^(https?:\/\/|\/_blob\/|images\/|data:image\/)/i.test(i.img) ? `<img src="${esc(i.img)}" alt="" loading="lazy">` : `<span aria-hidden="true">✦</span>`}</div>
+      <div class="lootimg">${i.ref && S.entries.has(i.ref) && S.entries.get(i.ref).image ? `<img src="${esc(S.entries.get(i.ref).image)}" alt="" loading="lazy">` : i.img && /^(https?:\/\/|\/_blob\/|images\/|data:image\/)/i.test(i.img) ? `<img src="${esc(i.img)}" alt="" loading="lazy">` : `<span aria-hidden="true">✦</span>`}</div>
       <div class="lootname">${(() => { const hit = i.ref && S.entries.has(i.ref) ? [i.ref] : [...S.entries].find(([, e]) => e.type === "item" && String(e.title).toLowerCase() === String(i.n).toLowerCase()); return hit && !READONLY ? `<a href="#entry-${esc(hit[0])}">${esc(i.n)}</a>` : esc(i.n); })()}</div>
       <dl class="lootstats"><div><dt>DC</dt><dd>${esc(i.dc || "—")}</dd></div><div><dt>Available</dt><dd${hasFormula(i.qty) ? ` title="${esc(i.qty)}"` : ""}>${esc((size != null && size !== "" ? evalHarvest(i.qty, size) : i.qty) || "—")}</dd></div><div><dt>Weight</dt><dd${hasFormula(i.wt) ? ` title="${esc(i.wt)}"` : ""}>${esc((size != null && size !== "" ? evalHarvest(i.wt, size) : i.wt) || "—")}</dd></div></dl>
     </div>`).join("")}</div></div>`;
@@ -22,13 +22,16 @@ function lootHtml(items, title, size) {
 // Editor rows for a creature's harvest table.
 function lootRow(i) {
   i = i || {};
+  // The picture comes from the part itself (Items → Harvested parts), not from each creature; an old picture link
+  // typed on a row is kept as it was, out of sight.
   return `<div class="lootrow"${i.ref ? ` data-ref="${esc(i.ref)}"` : ""}>
     <div class="lthead"><button type="button" class="ltfold" data-act="ltfold" aria-expanded="true" title="Fold this part away" aria-label="Fold this part">▾</button><input type="text" class="lt-n" value="${esc(i.n || "")}" placeholder="Material, e.g. Pelt" aria-label="Material"><span class="ltsum"></span></div>
-    <label class="ltcell"><span class="ltl">Harvest DC</span><input type="text" class="lt-dc" value="${esc(i.dc || "")}" placeholder="DC" aria-label="Harvest DC" inputmode="numeric"></label>
-    <div class="ltcell"><span class="ltl">Amount</span><input type="text" class="lt-qty" value="${esc(i.qty || "")}" placeholder="2 or 1 × size" aria-label="Amount available"><small class="lt-qcalc"></small></div>
-    <div class="ltcell"><span class="ltl">Weight</span><input type="text" class="lt-wt" value="${esc(i.wt || "")}" placeholder="10 lb × size" aria-label="Weight"><small class="lt-wcalc"></small></div>
-    <label class="ltcell ltimgc"><span class="ltl">Picture link</span><input type="text" class="lt-img" value="${esc(i.img || "")}" placeholder="Image link (optional)" aria-label="Image"></label>
-    ${S.assets ? `<button type="button" class="btn ghost small" data-act="lootimg" title="Upload an image">🖼</button>` : ""}<button type="button" class="btn ghost small" data-act="lootreset" title="Go back to the part's formula" style="display:none">↺</button><button type="button" class="btn ghost small" data-act="lootdel" title="Remove" aria-label="Remove">✕</button>${lootMatHtml(i)}</div>`;
+    <label class="ltcell ltdc"><span class="ltl">DC</span><input type="text" class="lt-dc" value="${esc(i.dc || "")}" placeholder="DC" aria-label="Harvest DC" inputmode="numeric"></label>
+    <div class="ltcell ltqty"><span class="ltl">Amount</span><input type="text" class="lt-qty" value="${esc(i.qty || "")}" placeholder="2 or 1 × size" aria-label="Amount available"><small class="lt-qcalc"></small></div>
+    <div class="ltcell ltwt"><span class="ltl">Weight</span><input type="text" class="lt-wt" value="${esc(i.wt || "")}" placeholder="10 lb × size" aria-label="Weight"><small class="lt-wcalc"></small></div>
+    <input type="hidden" class="lt-img" value="${esc(i.img || "")}">
+    <div class="ltacts"><button type="button" class="ltbtn" data-act="lootreset" title="Go back to the part's formula" aria-label="Go back to the part's formula" style="display:none">↺</button><button type="button" class="ltbtn del" data-act="lootdel" title="Remove this part" aria-label="Remove this part">✕</button></div>
+    ${lootMatHtml(i)}</div>`;
 }
 function lootFields(e) {
   return `<p class="muted small">What can be butchered from this creature. Shows as loot cards under its stat block. Numbers you change here only affect this creature.</p>
@@ -39,7 +42,7 @@ function lootFields(e) {
     <div id="loot-suggest" class="lootsugs"></div>
     <div class="frow tight"><label class="grow"><span class="sr">Add a harvested part</span><input id="loot-addname" type="text" list="loot-partlist" placeholder="Add any harvested part by name…" autocomplete="off"></label><button type="button" class="btn ghost small" data-act="lootaddname">Add</button></div>
     <datalist id="loot-partlist"></datalist>
-    <div class="lootrowhead"><span>Material</span><span>Harvest DC</span><span>Amount</span><span>Weight</span><span>Image</span><span></span><span></span><span></span></div>
+    <div class="lootrowhead"><span>Material</span><span>Harvest DC</span><span>Amount</span><span>Weight</span><span></span></div>
     <p class="ltfoldall"><button type="button" class="linkbtn" data-act="ltfoldall" data-v="1">Fold all</button> · <button type="button" class="linkbtn" data-act="ltfoldall" data-v="0">Open all</button></p>
     <div id="loot-rows">${(e.loot || []).map(lootRow).join("")}</div>
     <button type="button" class="btn ghost small" data-act="lootadd">+ Add a custom material</button>`;
