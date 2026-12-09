@@ -886,7 +886,7 @@ function vWire(view) {
   view.addEventListener("pointerdown", ev => {
     if (ev.target.closest(".vzoom,.vptools,.vturns,.vquests,.vfloors,.vdecktabs,.vwsedge")) return;
     const dm = ev.target.closest("button.vdoor"); if (dm) { ev.preventDefault(); ev.stopPropagation(); vDoorClick(dm.dataset.door); return; }
-    const go = ev.target.closest(".vgo button"); if (go) { ev.preventDefault(); ev.stopPropagation(); if (go.dataset.deck != null) vShipGoDeck(go.dataset.tok, Number(go.dataset.deck)); else if (go.dataset.mount) vRideOn(go.dataset.tok, go.dataset.mount); else if (go.dataset.dismount) vDismount(go.dataset.tok); else vGoLevel(go.dataset.tok, Number(go.dataset.lvl)); return; }
+    const go = ev.target.closest(".vgo button"); if (go) { ev.preventDefault(); ev.stopPropagation(); if (go.dataset.harvest) openHarvest(go.dataset.harvest, go.dataset.tok); else if (go.dataset.deck != null) vShipGoDeck(go.dataset.tok, Number(go.dataset.deck)); else if (go.dataset.mount) vRideOn(go.dataset.tok, go.dataset.mount); else if (go.dataset.dismount) vDismount(go.dataset.tok); else vGoLevel(go.dataset.tok, Number(go.dataset.lvl)); return; }
     view.focus({ preventScroll: true });
     // A new touch's first finger means no others are down: forget any whose lifting was missed (they'd make every
     // later tap look like a second finger, stuck pinch-zooming).
@@ -2741,7 +2741,7 @@ function vGoHtml(p, toks) {
         : `<span class="vgonote">${esc(vTokName(m))} is too small to carry you</span>`; }).join("");
     } else if (t.mount && VTT.sel && VTT.sel.kind === "tok" && VTT.sel.id === id) btns = `<button data-tok="${esc(id)}" data-dismount="1" title="${esc(vTokName(t))} gets off">⤵ Dismount</button>`;
     if (!btns) return "";
-    return `<div class="vgo" style="left:${(t.x + s) * C + 6}px;top:${t.y * C}px">${btns}</div>`; }).join("")}</div>`;
+    return `<div class="vgo" style="left:${(t.x + s) * C + 6}px;top:${t.y * C}px">${btns}</div>`; }).join("")}${hvGoHtml(toks)}</div>`;
 }
 function vGoLevel(id, n) {
   const t = S.vttTokens.get(id); if (!t || !(vCanEdit() || (PLAYER && vPlayerTok(t)))) return;

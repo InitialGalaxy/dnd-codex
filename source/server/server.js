@@ -142,7 +142,7 @@ function playerVehicleWrite(p, old, doc) {
   if (doc.pilot !== old.pilot && !playerAboard(doc.pilot, id)) return false;
   return typeof doc.x === "number" && typeof doc.y === "number" && isFinite(doc.x) && isFinite(doc.y) && vttVisible(old.page);
 }
-const PLAYER_TOKEN_KEYS = ["x", "y", "fly", "lvl", "conds", "light", "mount", "mountAt", "pilot", "vres", "ship", "sx", "sy", "deck", "rot", "mv"];
+const PLAYER_TOKEN_KEYS = ["harvest", "x", "y", "fly", "lvl", "conds", "light", "mount", "mountAt", "pilot", "vres", "ship", "sx", "sy", "deck", "rot", "mv"];
 // A ship's doors: players open and close the ones that aren't locked or secret; nothing else in its map changes.
 function shipDoorMerge(oldInt, newInt) {
   if (!oldInt || !newInt || !Array.isArray(newInt.walls)) return oldInt;
@@ -156,9 +156,20 @@ function playerAtHelm(id) {
   return Object.entries(docs).some(([k, q]) => { if (!k.startsWith("vtttokens/") || !q || q.ship !== id || !q.owner || !docs["characters/" + q.owner] || docs["characters/" + q.owner].hidden) return false;
     const s = Math.max(1, Number(q.size) || 1) / 2, cx = Math.floor((Number(q.sx) || 0) + s), cy = Math.floor((Number(q.sy) || 0) + s); return helm.some(h => h[0] === cx && h[1] === cy && (Number(h[2]) || 0) === (Number(q.deck) || 0)); });
 }
+// Players butchering a dead creature: only its harvest record (mutilation and what's been taken) changes.
+function playerHarvest(old, doc) {
+  if (old.owner || !(Number(old.hpMax) > 0) || !(Number(old.hp) <= 0) || !vttVisible(old.page)) return false;
+  const keys = new Set([...Object.keys(old), ...Object.keys(doc)]);
+  for (const k of keys) if (k !== "harvest" && JSON.stringify(old[k]) !== JSON.stringify(doc[k])) return false;
+  const h = doc.harvest; if (!h || typeof h !== "object" || Array.isArray(h) || JSON.stringify(h).length > 4000) return false;
+  if (!(Number.isInteger(h.mut) && h.mut >= -10 && h.mut <= 100)) return false;
+  const t = h.took; if (!t || typeof t !== "object" || Array.isArray(t) || Object.keys(t).length > 60) return false;
+  return Object.entries(t).every(([k, v]) => k.length < 120 && Number.isInteger(v) && v >= 0 && v < 10000);
+}
 function playerTokenMove(p, doc) {
   if (!/^vtttokens\/[A-Za-z0-9_.-]+$/.test(p)) return false;
   const old = docs[p]; if (!old || old.layer === "gm" || !doc) return false;
+  if (doc.harvest !== undefined && JSON.stringify(doc.harvest) !== JSON.stringify(old.harvest)) return playerHarvest(old, doc);
   if (!old.owner || !docs["characters/" + old.owner] || docs["characters/" + old.owner].hidden) return playerVehicleWrite(p, old, doc);
   const keys = new Set([...Object.keys(old), ...Object.keys(doc)]);
   for (const k of keys) if (k !== "x" && k !== "y" && k !== "fly" && k !== "lvl" && k !== "conds" && k !== "light" && k !== "mount" && k !== "mountAt" && k !== "pilot" && k !== "vres" && k !== "ship" && k !== "sx" && k !== "sy" && k !== "deck" && JSON.stringify(old[k]) !== JSON.stringify(doc[k])) return false;

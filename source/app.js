@@ -2293,7 +2293,7 @@ document.addEventListener("click", async ev => {
   if (/^ws/.test(a) && wsAction(a, el)) return;
   if (/^rd/.test(a) && rdAction(a, el)) return;
   if (/^srd(group|open|copy)$/.test(a)) { if (READONLY && a === "srdcopy") return; await srdAction(a, el); return; }
-  if (/^(inv(kind|pick|add|new|slot|close|qty|rm|rows|take1|split|dup|give|giveto|dur|repair|durset|unbreak|mats|matapply|matrm|q|from|custom)|paygo|payundo)$/.test(a)) { if (READONLY && !PLAYER) return; await invAction(a, el); return; }
+  if (/^(inv(kind|pick|add|new|slot|close|qty|rm|rows|take1|split|dup|give|giveto|dur|repair|durset|unbreak|mats|matapply|matrm|q|from|custom|grade)|paygo|payundo)$/.test(a)) { if (READONLY && !PLAYER) return; await invAction(a, el); return; }
   if (/^(enc(new|dup|del|add|party|next|prev|end|roll|to)|cb(pick|rm|hp|cond))$/.test(a)) { encAction(a, el); return; }
   if (/^(smadd|smrm|smrefresh|smhp|smtoggle|smslot|smgive|smgiveback|smdrop|smuse|smires|smiresbar|smirespip|smnew|smedit|smsave|smabil|smabilsave|smabiledit|smabildel|smtok|smrsedit|smrsadd|smrsdel|smrsadj|smrspip|smrsbar|newchar|srdfill|clsapply|cladd|clrm|featrm|spadj|spcast|spadd|cdrink|cuneq|cuseac|cview|cedit|ctab|chp|cinsp|cdeath|chd|cres|cresadj|cresbar|cires|ciresadj|ciresbar|csave|cskill|crest|clistadd|clistdel|charimg|chartok|cdel)$/.test(a)) { if (READONLY && !PLAYER && a !== "ctab" && a !== "cview") return; await charAction(a, el, ev); return; }
   if (a === "sbf") { SBS[el.dataset.k] = el.dataset.v; render(); return; }

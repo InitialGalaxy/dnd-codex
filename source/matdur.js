@@ -44,7 +44,7 @@ function hInfo(ref, fallbackName) {
 // The creature parts in the codex: one per harvest row, at the creature's usual quality.
 function creatureParts() {
   const out = [];
-  S.entries.forEach((e, id) => { if (e.type !== "creature" || e.hidden && !amGM()) return; (e.loot || []).forEach(r => { if (!String(r.n || "").trim()) return; out.push({ ref: hRef(id, rowKey(r), r.q || 3), cr: e, crId: id, row: r }); }); });
+  S.entries.forEach((e, id) => { if (e.type !== "creature" || e.hidden && !amGM()) return; (e.loot || []).forEach(r => { if (!String(r.n || "").trim()) return; out.push({ ref: hRef(id, rowKey(r), 3), cr: e, crId: id, row: r }); }); });
   return out.sort((a, b) => byName(a.cr.title, b.cr.title) || byName(a.row.n, b.row.n));
 }
 // What one material adds to an item. Quality adds durability on its own (4★ +1, 5★ +2).
@@ -168,7 +168,7 @@ function matPickRows(c) {
     const on = MATS.pick[ref + (packK != null ? "@" + packK : "")];
     return `<label class="mprow${on ? " on" : ""}"><input type="checkbox" data-mpick="${esc(ref)}"${packK != null ? ` data-mk="${esc(packK)}"` : ""}${on ? " checked" : ""}><span class="mpn">${esc(h.name)} ${starsHtml(h.q)}${extra || ""}</span><span class="mpfx">${esc(matLines(m).join(" · ") || "No bonus yet")}</span></label>`; };
   const pack = inPack.map(x => row(x.ref, ` <small class="muted">×${x.qty} in pack</small>`, x.k)).join("");
-  return `${pack ? `<h3 class="fgh">In ${esc(c.name)}'s pack</h3>${pack}` : ""}<h3 class="fgh">All creature parts <small class="muted">at their usual quality</small></h3>${all.map(x => row(x.ref)).join("") || `<p class="muted small">No creatures have harvest rows yet.</p>`}`;
+  return `${pack ? `<h3 class="fgh">In ${esc(c.name)}'s pack</h3>${pack}` : ""}<h3 class="fgh">All creature parts <small class="muted">added at Common quality</small></h3>${all.map(x => row(x.ref)).join("") || `<p class="muted small">No creatures have harvest rows yet.</p>`}`;
 }
 function openMatPicker(c, k) {
   MATS.q = ""; MATS.pick = {}; MATS.use = false;
@@ -195,9 +195,8 @@ const EL_TYPES = ["acid", "cold", "fire", "force", "lightning", "necrotic", "poi
 function lootMatHtml(i) {
   const f = i.fx || {};
   const n = (cls, v, ph, lab) => `<label><span>${lab}</span><input type="number" class="${cls}" value="${esc(v == null ? "" : v)}" placeholder="${ph}" step="1"></label>`;
-  return `<details class="ltmat"${i.q || i.val || i.note || Object.values(f).some(Boolean) ? " open" : ""}><summary>Quality, traits and crafting bonuses</summary>
+  return `<details class="ltmat"${i.val || i.note || Object.values(f).some(Boolean) ? " open" : ""}><summary>Value, traits and crafting bonuses</summary>
     <div class="ltmgrid">
-      <label><span>Usual quality</span><select class="lt-q">${[1, 2, 3, 4, 5].map(q => `<option value="${q}"${(Number(i.q) || 3) === q ? " selected" : ""}>${"★".repeat(q)} ${QUAL[q].n}</option>`).join("")}</select></label>
       <label><span>Value each</span><input type="text" class="lt-val" value="${esc(i.val || "")}" placeholder="8 gp"></label>
       <label class="wide"><span>Species traits <small class="muted">one per line</small></span><textarea class="lt-note" rows="2" placeholder="Dense and heavy; prized for hafts">${esc(i.note || "")}</textarea></label>
       ${n("lt-fdur", f.dur, "+0", "Durability")}${n("lt-fhit", f.hit, "+0", "To hit")}${n("lt-fdmg", f.dmg, "+0", "Damage")}
@@ -208,8 +207,7 @@ function lootMatHtml(i) {
 function readLootMat(r) {
   const g = c => { const x = r.querySelector("." + c); return x ? x.value.trim() : ""; };
   const out = {}, fx = {};
-  if (!r.querySelector(".lt-q")) return out;
-  const q = Number(g("lt-q")); if (q && q !== 3) out.q = q;
+  if (!r.querySelector(".lt-val")) return out;
   if (g("lt-val")) out.val = g("lt-val");
   if (g("lt-note")) out.note = r.querySelector(".lt-note").value.trim();
   [["dur", "lt-fdur"], ["hit", "lt-fhit"], ["dmg", "lt-fdmg"]].forEach(([k, c]) => { const v = mdNum(g(c)); if (v) fx[k] = v; });

@@ -213,7 +213,7 @@ function invGridHtml(c, id) {
         <button class="btn ghost small" data-act="invgive" title="Give it to another player character">Give to…</button>${amGM() && !isHarvest(r.e) && r.src !== "gone" ? `<button class="btn ghost small matbtn" data-act="invmats" title="Work creature parts into this one item">+ Materials</button>` : ""}<button class="btn ghost small" data-act="invrm">Remove</button>` : ""}
         ${r.id ? `<a class="btn ghost small" href="#entry-${esc(r.id)}">Open in codex</a>` : ""}
         <button class="iconbtn" data-act="invclose" aria-label="Close">✕</button></div>
-      ${isHarvest(r.e) ? `<div class="invcard">${partCardHtml(sel.ref, sel)}</div>${amGM() ? partGmHtml(sel) : ""}` : r.src === "custom" ? `<p class="muted small">A quick item with just a name. Make it a codex Item to give it stats, uses and a description.</p>` : r.src === "gone" ? `<p class="muted small">This item was deleted from the codex. Its slot keeps the name.</p>` : `<div class="invcard">${itemPageHtml(r.id || "", r.e, { slot: sel, inv: true, ctl: durCtlHtml(r.e, sel, P) }).replace(/<div class="iimg"><button[^>]*data-act="(addlore|portrait)"[^>]*>[^<]*<\/button><\/div>/g, "")}</div>`}
+      ${isHarvest(r.e) ? `<div class="invcard">${partCardHtml(sel.ref, sel)}</div>${amGM() ? partGmHtml(sel) : ""}` : hvIsTool(r.e) ? `${hvGradeHtml(sel)}<div class="invcard">${itemPageHtml(r.id || "", r.e, { slot: sel, inv: true }).replace(/<div class="iimg"><button[^>]*data-act="(addlore|portrait)"[^>]*>[^<]*<\/button><\/div>/g, "")}</div>` : r.src === "custom" ? `<p class="muted small">A quick item with just a name. Make it a codex Item to give it stats, uses and a description.</p>` : r.src === "gone" ? `<p class="muted small">This item was deleted from the codex. Its slot keeps the name.</p>` : `<div class="invcard">${itemPageHtml(r.id || "", r.e, { slot: sel, inv: true, ctl: durCtlHtml(r.e, sel, P) }).replace(/<div class="iimg"><button[^>]*data-act="(addlore|portrait)"[^>]*>[^<]*<\/button><\/div>/g, "")}</div>`}
       ${P ? `<p class="muted small">Tap an empty slot to move it there, or drag it.</p>` : ""}
     </div>`;
   }
@@ -276,7 +276,7 @@ async function invAction(a, el) {
     if (!ok) { toast(`${tc.name}'s pack is full.`, "bad"); return true; }
     charChange(id, x => { const iv = invOf(x), slots = Object.assign({}, iv.slots); if (n >= have) delete slots[k]; else slots[k] = Object.assign({}, slots[k], { qty: have - n }); x.inv = Object.assign({}, iv, x.inv, { slots }); });
     if (n >= have) INV.sel = null; closeModal(); toast(`Gave ${n > 1 ? n + " × " : ""}${r.name} to ${tc.name}`); return true; }
-  if (/^inv(dur|repair|durset|unbreak|mats|matapply|matrm|q)$/.test(a)) {
+  if (/^inv(dur|repair|durset|unbreak|mats|matapply|matrm|q|grade)$/.test(a)) {
     const k = a === "invmatapply" ? el.dataset.v : INV.sel, s = k != null && invOf(c).slots[k]; if (!s) { closeModal(); return true; }
     const r = invResolve(s.ref, s.name), d = durOf(r.e, s), gm = amGM();
     const setSlot = fn => charChange(id, x => { const v = invOf(x), t = v.slots[k]; if (!t) return; fn(t, v); x.inv = v; });
@@ -288,6 +288,7 @@ async function invAction(a, el) {
     if (a === "invdurset") { if (!d) return true; const ans = await vAsk("Set durability", `Durability now (0 to ${d.max}, or −1 for broken)`, String(d.cur), "Set"); if (ans == null || ans === "") return true;
       const n = Math.round(Number(String(ans).replace("−", "-"))); if (!isFinite(n) || n < -1 || n > d.max) { toast(`Pick a number from −1 to ${d.max}.`, "bad"); return true; }
       setSlot(t => { if (n >= d.max) delete t.dur; else t.dur = n; }); return true; }
+    if (a === "invgrade") { const g = Number(el.dataset.v); setSlot(t => { if (g === 1) delete t.grade; else t.grade = g; }); return true; }
     if (a === "invunbreak") { setSlot(t => { if (t.unbreak) delete t.unbreak; else t.unbreak = true; }); return true; }
     if (a === "invq") { const p = hParse(s.ref); if (!p) return true; const ref = hRef(p.crId, p.key, el.dataset.v); setSlot(t => { t.ref = ref; t.name = (hInfo(ref) || {}).name || t.name; }); return true; }
     if (a === "invmats") { openMatPicker(c, k); return true; }
