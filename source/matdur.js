@@ -11,8 +11,9 @@ const qDur = q => (q >= 5 ? 2 : q >= 4 ? 1 : 0);
 const starsHtml = q => `<span class="qstars q${q}" aria-label="${q} of 5 stars, ${QUAL[q].n}">${"★".repeat(q)}<span class="qoff">${"★".repeat(5 - q)}</span></span>`;
 const amGM = () => !READONLY && !(typeof PLAYER !== "undefined" && PLAYER);
 const rowKey = r => r.ref ? r.ref : "n=" + String(r.n || "").trim().toLowerCase();
-function hRef(crId, key, q) { return `h:${crId}|${key}|${qClamp(q)}`; }
-function hParse(ref) { const m = String(ref || "").match(/^h:([^|]*)\|([^|]*)\|(\d)$/); return m ? { crId: m[1], key: m[2], q: qClamp(m[3]) } : null; }
+// A part that holds a resource (a monster core's spell points) gets its own tag ("|#a1b2c3") so each one keeps its own charge.
+function hRef(crId, key, q, tag) { return `h:${crId}|${key}|${qClamp(q)}${tag ? "|" + tag : ""}`; }
+function hParse(ref) { const m = String(ref || "").match(/^h:([^|]*)\|([^|]*)\|(\d)(?:\|(#\w+))?$/); return m ? { crId: m[1], key: m[2], q: qClamp(m[3]), tag: m[4] || "" } : null; }
 function parseGp(s) {
   const t = String(s || "").trim().toLowerCase(); if (!t) return 0;
   const n = parseFloat(t.replace(",", ".")); if (!isFinite(n)) return 0;
@@ -146,7 +147,7 @@ function partCardHtml(ref, slot) {
       <h3>${esc(h.name)}</h3><p class="pcsub">${sub}</p>
       ${stars ? `<div class="pcstars">${stars}</div><div class="pcq">${qn}</div>` : ""}
       <div class="pcgrid"><div><span>Amount</span><strong>×${qty}</strong></div><div><span>Weight</span><strong>${wtEach}</strong>${wtTot ? `<small>${wtTot}</small>` : ""}</div><div><span>Value</span><strong>${gpText(h.value)}</strong>${valTot ? `<small>${valTot}</small>` : ""}</div></div>
-      ${traits}${craft}
+      ${traits}${craft}${hResCardHtml(ref, slot)}
     </div>
     <div class="pcB">
       <div class="pcico">${h.image && /^(https?:\/\/|\/_blob\/|images\/|data:image\/)/i.test(h.image) ? `<img src="${esc(h.image)}" alt="">` : "✦"}</div>
@@ -323,8 +324,8 @@ function hcLedgersHtml() {
       ${sizeCfgHtml().replace("<details class=\"sizecfg\"", "<details class=\"sizecfg\" open")}
       <h4 class="lgsub">Base value of each part <small>what the same part of a deer fetches, per piece</small></h4>
       <div class="hcbase">${parts.map(([k, n]) => { const p = [...S.entries.values()].find(e => isHarvest(e) && e.title.trim().toLowerCase() === k), def = (p && parseGp(((p.item || {}).stats || {}).cost)) || PART_BASE[k] || "";
-        return `<label class="hcbrow"><span>${esc(n)}</span>${hcIn("base." + k, (H.base || {})[k], def === "" ? "special" : def)}<small>gp</small></label>`; }).join("")}</div>
-      <p class="muted small">Blank uses the greyed number. 1 sp is 0.1 gp, 1 cp is 0.01 gp. Monster cores and the magic organs are left for you to price.</p></div></section>
+        return `<label class="hcbrow"><span>${esc(n)}</span>${hcIn("base." + k, (H.base || {})[k], def)}<small>gp</small></label>`; }).join("")}</div>
+      <p class="muted small">Every material in the codex is listed here, new ones too. Blank uses the greyed number; a box with no grey number has no price until you give it one. 1 sp is 0.1 gp, 1 cp is 0.01 gp.</p></div></section>
     <section class="ledger l2"><div class="lghead"><h3>II · Cost modifiers</h3></div><div class="lgpage">${hcModsHtml("mods.", H.mods)}</div></section>
     <section class="ledger l3"><div class="lghead"><h3>III · Per-material overrides</h3></div><div class="lgpage">
       <p class="muted small">A material uses the modifiers above, except for any box filled in on its own row here.</p>
@@ -332,8 +333,9 @@ function hcLedgersHtml() {
         const set = [o.crStep != null && o.crStep !== "" ? "CR" : "", Object.keys(o.rarity || {}).length ? "rarity" : "", Object.keys(o.trait || {}).length ? "bonuses" : "", Object.keys(o.qual || {}).length ? "quality" : ""].filter(Boolean).join(" · ");
         return `<div class="hcover${open ? " open" : ""}"><div class="hcohead"><button type="button" class="ltfold" data-hcfold="${esc(k)}" aria-expanded="${open}">${open ? "▾" : "▸"}</button><b>${esc(n)}</b><small>${esc(set || "nothing set yet")}</small><button type="button" class="ltbtn del" data-hcdel="${esc(k)}" aria-label="Remove the override for ${esc(n)}">✕</button></div>
           ${open ? `<div class="hcobody">${hcModsHtml("over." + k + ".", o, genOf)}</div>` : ""}</div>`; }).join("") || `<p class="muted small">No overrides yet.</p>`}
-      <div class="frow tight"><select id="hc-addsel"><option value="">Choose a material…</option>${left.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join("")}</select><button type="button" class="btn ghost small" data-hcadd="1">+ Add an override</button></div>
-    </div></section></div>`;
+      <div class="frow tight hcaddrow"><select id="hc-addsel"><option value="">Choose a material…</option>${left.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join("")}</select><button type="button" class="btn ghost small" data-hcadd="1">+ Add an override</button></div>
+    </div></section>
+    <section class="ledger l4"><div class="lghead"><h3>IV · Materials with resources</h3></div><div class="lgpage">${hcResHtml(parts)}</div></section></div>`;
 }
 function openHarvestCfg() {
   openModal(`<div class="hcmodal"><div class="hctop"><h2>Default fields</h2><button class="iconbtn" data-act="closemodal" aria-label="Close">✕</button></div><div id="hc-body">${hcLedgersHtml()}</div></div>`, m => m.querySelector(".mbox").classList.add("hcbox"));
@@ -349,15 +351,74 @@ function hcSave(path, raw) {
   S.harvestCfg = H;
   clearTimeout(HC_T); HC_T = setTimeout(() => safeWrite(() => S.db.doc("settings/harvest").set(S.harvestCfg), "Saved"), 500);
 }
-document.addEventListener("change", ev => { const t = ev.target; if (t.dataset && t.dataset.hc) { hcSave(t.dataset.hc, t.value); if (t.dataset.hc.startsWith("over.")) setTimeout(hcRedraw, 0); } });
+document.addEventListener("change", ev => { const t = ev.target; if (t.dataset && t.dataset.hct) { hcSaveText(t.dataset.hct, t.value); setTimeout(hcRedraw, 0); return; } if (t.dataset && t.dataset.hc) { hcSave(t.dataset.hc, t.value); if (/^(over|res)\./.test(t.dataset.hc)) setTimeout(hcRedraw, 0); } });
 document.addEventListener("click", ev => {
-  const b = ev.target.closest && ev.target.closest("[data-hcfold],[data-hcdel],[data-hcadd]"); if (!b) return;
+  const b = ev.target.closest && ev.target.closest("[data-hcfold],[data-hcdel],[data-hcadd],[data-hcradd],[data-hcrdel]"); if (!b) return;
   ev.preventDefault();
   if (b.dataset.hcfold) { const k = b.dataset.hcfold; if (HCL.open.has(k)) HCL.open.delete(k); else HCL.open.add(k); hcRedraw(); return; }
   const H = JSON.parse(JSON.stringify(S.harvestCfg || {})); H.over = H.over || {};
+  if (b.dataset.hcradd || b.dataset.hcrdel) {
+    H.res = Array.isArray(H.res) ? H.res : [];
+    if (b.dataset.hcrdel) H.res.splice(Number(b.dataset.hcrdel), 1);
+    else { const k = ($("#hc-ressel") || {}).value; if (!k) { toast("Choose a material first.", "bad"); return; } H.res.push({ k, name: "Spell points", perCR: 1 }); }
+    S.harvestCfg = H; safeWrite(() => S.db.doc("settings/harvest").set(H), "Saved"); hcRedraw(); return;
+  }
   if (b.dataset.hcdel) { delete H.over[b.dataset.hcdel]; HCL.open.delete(b.dataset.hcdel); }
   else { const k = ($("#hc-addsel") || {}).value; if (!k) { toast("Choose a material first.", "bad"); return; } H.over[k] = H.over[k] || {}; HCL.open.add(k); }
   S.harvestCfg = H; safeWrite(() => S.db.doc("settings/harvest").set(H), "Saved"); hcRedraw();
 });
 // The creature being edited, so each harvest row can show the price it works out to.
 let LOOT_CR = null;
+
+// ----- Materials with resources (ledger IV) -----
+// settings/harvest.res = [{ k: "<material, lower case>", name, flat, perCR, qual: { 1..5 } }]
+// A part of that material holds (flat + perCR × the creature's CR) × its quality's number, rounded down.
+// It never refills: equipped in a consumable slot it shows as a bar on the sheet, and stays empty once spent.
+const RES_QDEF = { 1: 0.5, 2: 0.75, 3: 1, 4: 1.25, 5: 1.5 };
+const hcResRows = () => Array.isArray((S.harvestCfg || {}).res) ? S.harvestCfg.res : [];
+function hResAmount(row, cr, q) {
+  const flat = hcNum(row.flat) || 0, per = hcNum(row.perCR); const qm = hcNum((row.qual || {})[q]);
+  const n = (flat + (per == null ? 1 : per) * (Math.max(0, cr) || 0)) * (qm == null ? RES_QDEF[q] : qm);
+  return Math.max(0, Math.floor(n + 1e-9));
+}
+// The resource lines a pack part carries (same shape as an item's resource lines).
+function hResLines(ref) {
+  const h = hInfo(ref); if (!h) return [];
+  const key = String(h.partName || "").trim().toLowerCase(), cr = h.cr ? (typeof crNum === "function" ? crNum((h.cr.statblock || {}).cr) : parseFloat((h.cr.statblock || {}).cr)) || 0 : 0;
+  return hcResRows().filter(r => r && r.k === key && String(r.name || "").trim()).map(r => { const max = hResAmount(r, cr, h.q);
+    return { name: String(r.name).trim(), max, style: max > 12 ? "slider" : "box", color: r.color || "#7f6bd1", reset: "none", hpart: 1 }; }).filter(r => r.max > 0);
+}
+const hHasRes = ref => String(ref || "").startsWith("h:") && hResLines(ref).length > 0;
+// A fresh tag for a resource-holding part, so two cores from the same creature don't share one charge.
+function hTagged(ref) { const p = hParse(ref); if (!p || p.tag || !hHasRes(ref)) return ref; return hRef(p.crId, p.key, p.q, "#" + Math.random().toString(36).slice(2, 8)); }
+// Charge left: kept on the pack slot itself (slot.charge), so it goes with the part when it's handed over.
+function hSlotKey(c, ref) { const sl = invOf(c).slots; return Object.keys(sl).find(k => sl[k] && sl[k].ref === ref); }
+function hChargeGet(c, ref, k, r) { const key = hSlotKey(c, ref), v = key != null ? ((invOf(c).slots[key].charge) || [])[k] : null; return v == null ? r.max : Math.max(0, Math.min(r.max, Number(v) || 0)); }
+function hChargeSet(x, ref, k, r, v) {
+  const inv = invOf(x), key = hSlotKey(x, ref); if (key == null) return;
+  const slots = Object.assign({}, inv.slots), s = Object.assign({}, slots[key]), a = (s.charge || []).slice(); a[k] = Math.max(0, Math.min(r.max, Math.round(v))); s.charge = a; slots[key] = s;
+  x.inv = Object.assign({}, inv, x.inv, { slots });
+}
+function hResCardHtml(ref, slot) {
+  const lines = hResLines(ref); if (!lines.length) return "";
+  return `<div class="pcres">${lines.map((r, k) => { const have = slot && slot.charge && slot.charge[k] != null ? Math.max(0, Math.min(r.max, Number(slot.charge[k]) || 0)) : r.max;
+    return `<div class="pcresrow"><span>${esc(r.name)}</span><div class="rbar mini" style="--rc:${resColor(r.color)}"><i style="width:${r.max ? have / r.max * 100 : 0}%"></i></div><b>${have}/${r.max}</b></div>`; }).join("")}
+    <p class="muted small">Never refills. Put it in a consumable slot to draw on it from the sheet; it keeps its value once empty.</p></div>`;
+}
+function hcResHtml(parts) {
+  const rows = hcResRows(), nameOf = k => (parts.find(([x]) => x === k) || [k, k])[1];
+  const qm = (r, q) => hcNum((r.qual || {})[q]) == null ? RES_QDEF[q] : hcNum(r.qual[q]);
+  return `<p class="muted small">A part of these materials holds a resource: (starts at + per CR × the creature's CR) × its quality, rounded down. It never refills and shows on the sheet while it sits in a consumable slot.</p>
+    ${rows.map((r, i) => { const ex = [5, 10, 15].map(cr => `CR ${cr}: ${hResAmount(r, cr, 1)}–${hResAmount(r, cr, 5)}`).join(" · ");
+      return `<div class="hcres"><div class="hcohead"><b>${esc(nameOf(r.k))}</b><input type="text" class="hcname" data-hct="res.${i}.name" value="${esc(r.name || "")}" placeholder="Resource name" aria-label="Resource name"><button type="button" class="ltbtn del" data-hcrdel="${i}" aria-label="Remove">✕</button></div>
+        <div class="hcrow"><label class="hcf"><span>Starts at</span><span class="hcv">${hcIn(`res.${i}.flat`, r.flat, 0)}</span></label><label class="hcf"><span>Per CR</span><span class="hcv">${hcIn(`res.${i}.perCR`, r.perCR, 1)}</span></label>
+          ${[1, 2, 3, 4, 5].map(q => `<label class="hcf"><span>${QUAL[q].n}</span><span class="hcv">${hcIn(`res.${i}.qual.${q}`, (r.qual || {})[q], RES_QDEF[q])}<small>×</small></span></label>`).join("")}</div>
+        <p class="hcex">${esc(ex)} <small>(Crude to Exquisite)</small></p></div>`; }).join("") || `<p class="muted small">No materials hold a resource yet.</p>`}
+    <div class="frow tight hcaddrow"><select id="hc-ressel"><option value="">Choose a material…</option>${parts.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join("")}</select><button type="button" class="btn ghost small" data-hcradd="1">+ Add a resource</button></div>`;
+}
+function hcSaveText(path, raw) {
+  const H = JSON.parse(JSON.stringify(S.harvestCfg || {})), keys = path.split("."), last = keys.pop();
+  let o = H; keys.forEach(k => { o[k] = o[k] && typeof o[k] === "object" ? o[k] : {}; o = o[k]; });
+  o[last] = String(raw).trim().slice(0, 40); S.harvestCfg = H;
+  safeWrite(() => S.db.doc("settings/harvest").set(H), "Saved");
+}

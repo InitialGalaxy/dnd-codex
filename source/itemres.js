@@ -87,12 +87,12 @@ function itemResPreviewHtml(it) {
 }
 // ----- On a character -----
 function itemResStart(r, c) { return resIsCounter(r) || /empty/.test(r.reset || "") ? 0 : resMax(r, c); }
-function itemResHave(c, ref, k, r) { const v = ((c.itemRes || {})[ref] || [])[k]; if (v == null) return itemResStart(r, c); const n = Math.max(0, Number(v) || 0); return resIsCounter(r) ? n : Math.min(resMax(r, c), n); }
-function itemResSet(x, ref, k, r, v) { x.itemRes = Object.assign({}, x.itemRes); const a = (x.itemRes[ref] || []).slice(); a[k] = Math.max(0, resIsCounter(r) ? Math.round(v) : Math.min(resMax(r, x), v)); x.itemRes[ref] = a; }
+function itemResHave(c, ref, k, r) { if (r && r.hpart) return hChargeGet(c, ref, k, r); const v = ((c.itemRes || {})[ref] || [])[k]; if (v == null) return itemResStart(r, c); const n = Math.max(0, Number(v) || 0); return resIsCounter(r) ? n : Math.min(resMax(r, c), n); }
+function itemResSet(x, ref, k, r, v) { if (r && r.hpart) return hChargeSet(x, ref, k, r, v); x.itemRes = Object.assign({}, x.itemRes); const a = (x.itemRes[ref] || []).slice(); a[k] = Math.max(0, resIsCounter(r) ? Math.round(v) : Math.min(resMax(r, x), v)); x.itemRes[ref] = a; }
 // Equipped items (body armour and the six equipped slots; not things packed inside a storage item) that have resource lines.
 function equippedResItems(c, keys) {
   const inv = invOf(c), out = [], seen = new Set();
-  (keys || ["ar", ...EQ_KEYS]).forEach(k => {
+  (keys || ["ar", ...EQ_KEYS, ...POT_KEYS]).forEach(k => {
     const s = inv.slots[k]; if (!s || seen.has(s.ref)) return; seen.add(s.ref);
     const r = invResolve(s.ref, s.name);
     if (((r.e.item || {}).res || []).some(resValid)) out.push({ ref: s.ref, name: r.name, id: r.id, lines: r.e.item.res });

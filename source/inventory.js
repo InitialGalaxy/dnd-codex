@@ -42,7 +42,7 @@ function invResolve(ref, name) {
   if (ref && ref.startsWith("e:")) { const id = ref.slice(2), e = S.entries.get(id); if (e) return { ref, id, e, name: e.title, src: "codex" }; }
   if (ref && ref.startsWith("s:")) { const x = SRD_BY_ID.get(ref.slice(2)); if (x) return { ref, e: srdEntry(x), name: x.title, src: "srd", bundle: srdBundle(x) }; }
   // A quick custom item that isn't in the codex: just a name ("n:Flare").
-  if (ref && ref.startsWith("h:")) { const h = hInfo(ref, name); if (h) return { ref, id: h.cr ? h.crId : "", e: { title: h.name, type: "item", image: h.image, body: "", item: { category: "Harvested part", magical: false, stats: { cost: h.value ? h.value + " gp" : "" } } }, name: h.name, src: "part", h }; }
+  if (ref && ref.startsWith("h:")) { const h = hInfo(ref, name); if (h) return { ref, id: h.cr ? h.crId : "", e: { title: h.name, type: "item", image: h.image, body: "", item: Object.assign({ category: "Harvested part", magical: false, stats: { cost: h.value ? h.value + " gp" : "" } }, hHasRes(ref) ? { res: hResLines(ref) } : {}), tags: hHasRes(ref) ? ["consumable"] : [] }, name: h.name, src: "part", h }; }
   if (ref && ref.startsWith("n:")) { const nm = ref.slice(2); return { ref, e: { title: nm, type: "item", body: "", item: { category: "", magical: false } }, name: nm, src: "custom" }; }
   return { ref, e: { title: name || "Unknown item", type: "item", item: {} }, name: name || "Unknown item", src: "gone" };
 }
@@ -52,7 +52,7 @@ const INV_ICON = { weapon: "⚔", armour: "🛡", item: "◆" };
 // Weapons, armour, shields and consumables each take their own slot so they can be equipped, used or handed
 // to a summon one at a time. Ammunition, coins-like gear, materials and other odds and ends still stack.
 function invStackable(ref, name) {
-  if (String(ref || "").startsWith("h:")) return true;
+  if (String(ref || "").startsWith("h:")) return !hHasRes(ref);
   const r = invResolve(ref, name), e = r.e || {}, it = e.item || {};
   if (/ammunition|\barrows?\b|\bbolts?\b|sling bullets?|blowgun needles?/i.test((it.category || "") + " " + r.name)) return true;
   if (invKind(e) !== "item") return false;
@@ -64,13 +64,14 @@ function invFreeOrGrow(x) {
   const v = invOf(x); x.inv = Object.assign({}, v, { rows: v.rows + 1 }); return invFreeGrid(x);
 }
 function invPlace(c, slot, ref, qty) {
+  const tagIt = typeof hTagged === "function" && String(ref || "").startsWith("h:") && hHasRes(ref); if (tagIt) ref = hTagged(ref);
   const inv = invOf(c), slots = Object.assign({}, inv.slots), r = invResolve(ref), stack = invStackable(ref);
   const cur = slots[slot];
   if (cur && cur.ref === ref && stack) cur.qty = (Number(cur.qty) || 1) + qty;
   else if (!cur) slots[slot] = { ref, qty: stack ? qty : 1, name: r.name };
   else return false;
   c.inv = { cols: inv.cols, rows: inv.rows, slots };
-  if (!stack) for (let i = 1; i < qty; i++) { const g = invFreeOrGrow(c); c.inv.slots[g] = { ref, qty: 1, name: r.name }; }
+  if (!stack) for (let i = 1; i < qty; i++) { const g = invFreeOrGrow(c); c.inv.slots[g] = { ref: tagIt ? hTagged(hRef(hParse(ref).crId, hParse(ref).key, hParse(ref).q)) : ref, qty: 1, name: r.name }; }
   return true;
 }
 // Break up stacks of things that no longer stack (from before this rule, or added some other way).
@@ -290,7 +291,7 @@ async function invAction(a, el) {
       setSlot(t => { if (n >= d.max) delete t.dur; else t.dur = n; }); return true; }
     if (a === "invgrade") { const g = Number(el.dataset.v); setSlot(t => { if (g === 1) delete t.grade; else t.grade = g; }); return true; }
     if (a === "invunbreak") { setSlot(t => { if (t.unbreak) delete t.unbreak; else t.unbreak = true; }); return true; }
-    if (a === "invq") { const p = hParse(s.ref); if (!p) return true; const ref = hRef(p.crId, p.key, el.dataset.v); setSlot(t => { t.ref = ref; t.name = (hInfo(ref) || {}).name || t.name; }); return true; }
+    if (a === "invq") { const p = hParse(s.ref); if (!p) return true; const ref = hRef(p.crId, p.key, el.dataset.v, p.tag); setSlot(t => { t.ref = ref; t.name = (hInfo(ref) || {}).name || t.name; }); return true; }
     if (a === "invmats") { openMatPicker(c, k); return true; }
     if (a === "invmatrm") { setSlot(t => { t.mats = (t.mats || []).filter((_, i) => i !== Number(el.dataset.v)); if (!t.mats.length) delete t.mats; }); openMatPicker(S.chars.get(id), k); return true; }
     if (a === "invmatapply") {
