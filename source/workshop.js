@@ -241,6 +241,7 @@ function wsAction(a, el) {
   const I = S.items;
   if (a === "wsopen") { const r = el.getBoundingClientRect(), v = el.dataset.v; I.anim = v === "materials" || v === "vehicles" ? null : { x: r.left, y: r.top, w: r.width, h: r.height }; I.open = v; I.side = "l"; I.qL = I.qR = ""; window.scrollTo(0, 0); render(); }
   else if (a === "wsclose") { I.open = null; I.sel = null; render(); }
+  else if (a === "wshcfg") openHarvestCfg();
   else if (a === "wssel") { I.sel = el.dataset.id; I.side = "l"; I.turn = 1; window.scrollTo(0, 0); render(); }
   else if (a === "wscat") { I.side = I.sel && isMagical(S.entries.get(I.sel) || {}) && !benchWide() ? "r" : "l"; I.sel = null; I.turn = -1; render(); }
   else if (a === "wsstep") wsStep(Number(el.dataset.v), true);
@@ -412,7 +413,7 @@ function wsPartsCrateHtml(D) {
       <div class="crate">
         <div class="cslat"><b>Parts crate</b><span class="ccount">${list.length === all.length ? all.length : list.length + " of " + all.length}</span>
           <label class="csearch"><span class="sr">Search parts</span><input id="itemq" type="search" placeholder="Search parts or creatures" value="${esc(I.q || "")}" autocomplete="off"></label>
-          ${READONLY ? "" : `<button class="btn small cnew" data-act="newharvest">+ New part</button>`}</div>
+          ${READONLY ? "" : `<button class="btn small cnew" data-act="newharvest">+ New part</button><button type="button" class="cchart" data-act="wshcfg" title="Sizes, base values and price modifiers"><span class="ccbars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Edit default fields</span></button>`}</div>
         <div class="bays">${bays || `<p class="ccnone light">${all.length ? "No parts match." : "The crate is empty. Add a harvested part, or give a creature a harvest table."}</p>`}</div>
       </div>
       ${sel ? `<div class="cbench${WS_SEEN.c !== sel.key ? " pull" : ""}" id="cratecard"><div class="cbpart" aria-hidden="true">${sel.e && sel.e.image ? `<img src="${esc(sel.e.image)}" alt="">` : "✦"}</div>${crateCardHtml(sel)}</div>` : wide ? `<div class="cbench empty"><p>Pick a part from the crate.</p></div>` : ""}

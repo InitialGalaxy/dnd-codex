@@ -39,7 +39,7 @@ function hInfo(ref, fallbackName) {
   const each = (row && row.val ? parseGp(row.val) : 0) || (cr && row ? partPrice(cr, row, part).each : partBase(part, partName));
   const ph = part ? harvestOf(part) : {}, wtExpr = (row && row.wt) || ph.wt || "";
   const wt = cr && typeof evalHarvest === "function" ? evalHarvest(wtExpr, creatureSizeNum(cr)) : wtExpr;
-  return { p, q: p.q, cr, crId: p.crId, row, part, partId, partName, name, fx, traits, value: each * QUAL[p.q].m, wt: String(wt || "").trim(), image: (part && part.image) || (row && row.img) || "" };
+  return { p, q: p.q, cr, crId: p.crId, row, part, partId, partName, name, fx, traits, value: each * qualMult(p.q, partName), wt: String(wt || "").trim(), image: (part && part.image) || (row && row.img) || "" };
 }
 // The creature parts in the codex: one per harvest row, at the creature's usual quality.
 function creatureParts() {
@@ -257,29 +257,107 @@ const PART_BASE = { "raw meat": 0.1, "meat": 0.1, "pelt": 0.05, "hide": 0.05, "s
   "tusks": 0.5, "tusk": 0.5, "claw": 0.05, "claws": 0.05, "talon": 0.05, "talons": 0.05, "fangs": 0.03, "teeth": 0.03, "skull": 0.05, "brain": 0.02,
   "eyes": 0.01, "heart": 0.03, "liver": 0.02, "feathers": 0.03, "spines": 0.03, "stingers": 0.04, "sinew": 0.02, "hooves": 0.01 };
 function partBase(part, name) {
+  const key = String((part && part.title) || name || "").trim().toLowerCase(), led = ((S.harvestCfg || {}).base || {})[key];
+  if (led != null && led !== "" && isFinite(Number(led))) return Number(led);
   const own = parseGp(((part || {}).item || {}).stats && part.item.stats.cost); if (own) return own;
-  return PART_BASE[String((part && part.title) || name || "").trim().toLowerCase()] || 0;
+  return PART_BASE[key] || 0;
 }
-// Danger: the value doubles every 2½ CR (CR 0 ×1, CR 5 ×4, CR 10 ×16, CR 20 ×256).
-const crMult = cr => { const n = typeof crNum === "function" ? crNum(cr) : parseFloat(cr); return n > 0 ? Math.pow(2, n / 2.5) : 1; };
-// How hard the creature is to find.
-const CR_RARITY = [["common", "Common", 1], ["uncommon", "Uncommon", 1.25], ["rare", "Rare", 1.5], ["veryrare", "Very rare", 1.75], ["legendary", "Legendary", 2]];
-const rarityMult = r => (CR_RARITY.find(x => x[0] === r) || CR_RARITY[0])[2];
-// Crafting bonuses add a flat amount: +1 durability 2 sp; to hit or damage +1 1 gp, +2 4 gp, +3 15 gp;
-// elemental damage per die d4 5 sp, d6 1 gp, d8 2 gp, d10 3 gp, d12 4 gp; a custom ability 2 gp.
-function traitPremium(fx) {
-  fx = fx || {}; let t = 0;
-  const step = v => { v = Math.abs(mdNum(v)); return v >= 3 ? 15 * Math.pow(4, v - 3) : [0, 1, 4][v]; };
-  t += Math.max(0, mdNum(fx.dur)) * 0.2 + step(fx.hit) + step(fx.dmg);
-  const m = String(fx.el || "").match(/(\d*)\s*d\s*(\d+)/i); if (m) t += (Number(m[1]) || 1) * ({ 4: 0.5, 6: 1, 8: 2, 10: 3, 12: 4 }[m[2]] || 1);
-  if (String(fx.custom || "").trim()) t += 2;
+// ----- Cost modifiers: the general ledger, and per-material rows that override any of them -----
+const CR_RARITY = [["common", "Common"], ["uncommon", "Uncommon"], ["rare", "Rare"], ["veryrare", "Very rare"], ["legendary", "Legendary"]];
+const MOD_DEF = { crStep: 2.5, rarity: { common: 1, uncommon: 1.25, rare: 1.5, veryrare: 1.75, legendary: 2 },
+  trait: { dur: 0.2, hit1: 1, hit2: 4, hit3: 15, d4: 0.5, d6: 1, d8: 2, d10: 3, d12: 4, custom: 2 }, qual: { 1: 0.3, 2: 0.7, 3: 1, 4: 1.5, 5: 2 } };
+const hcNum = v => v != null && v !== "" && isFinite(Number(v)) ? Number(v) : null;
+// The modifier to use for a material: its own row if it sets one, else the general ledger, else the built-in default.
+function modOf(name, group, key) {
+  const H = S.harvestCfg || {}, o = ((H.over || {})[String(name || "").trim().toLowerCase()]) || {}, g = H.mods || {};
+  const pick = src => group ? hcNum(((src || {})[group] || {})[key]) : hcNum((src || {})[key]);
+  const v = pick(o); if (v != null) return v;
+  const w = pick(g); if (w != null) return w;
+  return group ? MOD_DEF[group][key] : MOD_DEF[key];
+}
+// Danger: the price doubles every N CR (2.5 by default: CR 5 ×4, CR 10 ×16, CR 20 ×256).
+function crMult(cr, name) { const n = typeof crNum === "function" ? crNum(cr) : parseFloat(cr), step = modOf(name, null, "crStep") || 2.5; return n > 0 ? Math.pow(2, n / step) : 1; }
+const rarityMult = (r, name) => modOf(name, "rarity", CR_RARITY.some(x => x[0] === r) ? r : "common");
+const qualMult = (q, name) => modOf(name, "qual", String(q || 3));
+// Crafting bonuses add a flat amount (durability per +1; to hit/damage at +1/+2/+3, each step past +3 four times
+// the last; elemental damage per die; a custom ability).
+function traitPremium(fx, name) {
+  fx = fx || {}; let t = 0; const T = k => modOf(name, "trait", k);
+  const step = v => { v = Math.abs(mdNum(v)); return !v ? 0 : v === 1 ? T("hit1") : v === 2 ? T("hit2") : T("hit3") * Math.pow(4, v - 3); };
+  t += Math.max(0, mdNum(fx.dur)) * T("dur") + step(fx.hit) + step(fx.dmg);
+  const m = String(fx.el || "").match(/(\d*)\s*d\s*(\d+)/i); if (m) t += (Number(m[1]) || 1) * (["4", "6", "8", "10", "12"].includes(m[2]) ? T("d" + m[2]) : T("d6"));
+  if (String(fx.custom || "").trim()) t += T("custom");
   return t;
 }
-// Value of one part at Common quality (quality multiplies on top: Crude ×0.3, Poor ×0.7, Fine ×1.5, Exquisite ×2).
+// Value of one part at Common quality (quality multiplies on top).
 function partPrice(cr, row, part) {
-  const base = partBase(part, row && row.n), c = crMult(((cr || {}).statblock || {}).cr), r = rarityMult((cr || {}).lootRarity), t = traitPremium(row && row.fx);
+  const name = (part && part.title) || (row && row.n) || "";
+  const base = partBase(part, name), c = crMult(((cr || {}).statblock || {}).cr, name), r = rarityMult((cr || {}).lootRarity, name), t = traitPremium(row && row.fx, name);
   return { base, cr: c, rarity: r, trait: t, each: Math.round((base * c * r + t) * 100) / 100 };
 }
-
+// ----- The three ledgers: sizes and base values; cost modifiers; per-material overrides -----
+const HCL = { open: new Set() };
+function hcParts() {
+  const names = new Map();
+  S.entries.forEach(e => { if (isHarvest(e)) names.set(e.title.trim().toLowerCase(), e.title.trim()); });
+  S.entries.forEach(c => { if (c.type === "creature") (c.loot || []).forEach(r => { const n = String(r.n || "").trim(); if (n && !names.has(n.toLowerCase())) names.set(n.toLowerCase(), n.replace(/^./, x => x.toUpperCase())); }); });
+  return [...names].sort((a, b) => byName(a[1], b[1]));
+}
+const hcIn = (path, val, ph, w) => `<input type="text" inputmode="decimal" class="hcin" data-hc="${esc(path)}" value="${esc(val == null ? "" : val)}" placeholder="${esc(ph == null ? "" : ph)}"${w ? ` style="width:${w}"` : ""}>`;
+function hcModsHtml(prefix, src, general) {
+  // src: the stored numbers at this level; general: what a blank box falls back to (shown greyed)
+  const g = (grp, k) => general ? general(grp, k) : (grp ? MOD_DEF[grp][k] : MOD_DEF[k]);
+  const v = (grp, k) => grp ? ((src || {})[grp] || {})[k] : (src || {})[k];
+  const cell = (lab, grp, k, unit) => `<label class="hcf"><span>${lab}</span><span class="hcv">${hcIn(prefix + (grp ? grp + "." : "") + k, v(grp, k), g(grp, k))}${unit ? `<small>${unit}</small>` : ""}</span></label>`;
+  return `<div class="hcgrp"><h4>Danger <small>the price doubles every so many CR</small></h4><div class="hcrow">${cell("Doubles every", null, "crStep", "CR")}</div></div>
+    <div class="hcgrp"><h4>Creature rarity <small>how hard it is to find</small></h4><div class="hcrow">${CR_RARITY.map(([k, l]) => cell(l, "rarity", k, "×")).join("")}</div></div>
+    <div class="hcgrp"><h4>Crafting bonuses <small>gold added for what it gives</small></h4><div class="hcrow">${cell("Durability +1", "trait", "dur", "gp")}${cell("Hit/dmg +1", "trait", "hit1", "gp")}${cell("Hit/dmg +2", "trait", "hit2", "gp")}${cell("Hit/dmg +3", "trait", "hit3", "gp")}${["4", "6", "8", "10", "12"].map(d => cell("Each d" + d, "trait", "d" + d, "gp")).join("")}${cell("Custom ability", "trait", "custom", "gp")}</div></div>
+    <div class="hcgrp"><h4>Quality</h4><div class="hcrow">${[1, 2, 3, 4, 5].map(q => cell(QUAL[q].n, "qual", String(q), "×")).join("")}</div></div>`;
+}
+function hcLedgersHtml() {
+  const H = S.harvestCfg || {}, parts = hcParts(), over = H.over || {};
+  const genOf = (grp, k) => { const w = grp ? hcNum(((H.mods || {})[grp] || {})[k]) : hcNum((H.mods || {})[k]); return w != null ? w : grp ? MOD_DEF[grp][k] : MOD_DEF[k]; };
+  const left = parts.filter(([k]) => !over[k]);
+  return `<div class="ledgers">
+    <section class="ledger l1"><div class="lghead"><h3>I · Sizes and base values</h3></div><div class="lgpage">
+      ${sizeCfgHtml().replace("<details class=\"sizecfg\"", "<details class=\"sizecfg\" open")}
+      <h4 class="lgsub">Base value of each part <small>what the same part of a deer fetches, per piece</small></h4>
+      <div class="hcbase">${parts.map(([k, n]) => { const p = [...S.entries.values()].find(e => isHarvest(e) && e.title.trim().toLowerCase() === k), def = (p && parseGp(((p.item || {}).stats || {}).cost)) || PART_BASE[k] || "";
+        return `<label class="hcbrow"><span>${esc(n)}</span>${hcIn("base." + k, (H.base || {})[k], def === "" ? "special" : def)}<small>gp</small></label>`; }).join("")}</div>
+      <p class="muted small">Blank uses the greyed number. 1 sp is 0.1 gp, 1 cp is 0.01 gp. Monster cores and the magic organs are left for you to price.</p></div></section>
+    <section class="ledger l2"><div class="lghead"><h3>II · Cost modifiers</h3></div><div class="lgpage">${hcModsHtml("mods.", H.mods)}</div></section>
+    <section class="ledger l3"><div class="lghead"><h3>III · Per-material overrides</h3></div><div class="lgpage">
+      <p class="muted small">A material uses the modifiers above, except for any box filled in on its own row here.</p>
+      ${Object.keys(over).sort().map(k => { const n = (parts.find(([x]) => x === k) || [k, k])[1], o = over[k] || {}, open = HCL.open.has(k);
+        const set = [o.crStep != null && o.crStep !== "" ? "CR" : "", Object.keys(o.rarity || {}).length ? "rarity" : "", Object.keys(o.trait || {}).length ? "bonuses" : "", Object.keys(o.qual || {}).length ? "quality" : ""].filter(Boolean).join(" · ");
+        return `<div class="hcover${open ? " open" : ""}"><div class="hcohead"><button type="button" class="ltfold" data-hcfold="${esc(k)}" aria-expanded="${open}">${open ? "▾" : "▸"}</button><b>${esc(n)}</b><small>${esc(set || "nothing set yet")}</small><button type="button" class="ltbtn del" data-hcdel="${esc(k)}" aria-label="Remove the override for ${esc(n)}">✕</button></div>
+          ${open ? `<div class="hcobody">${hcModsHtml("over." + k + ".", o, genOf)}</div>` : ""}</div>`; }).join("") || `<p class="muted small">No overrides yet.</p>`}
+      <div class="frow tight"><select id="hc-addsel"><option value="">Choose a material…</option>${left.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join("")}</select><button type="button" class="btn ghost small" data-hcadd="1">+ Add an override</button></div>
+    </div></section></div>`;
+}
+function openHarvestCfg() {
+  openModal(`<div class="hcmodal"><div class="hctop"><h2>Default fields</h2><button class="iconbtn" data-act="closemodal" aria-label="Close">✕</button></div><div id="hc-body">${hcLedgersHtml()}</div></div>`, m => m.querySelector(".mbox").classList.add("hcbox"));
+}
+function hcRedraw() { const b = $("#hc-body"); if (!b) return; const st = b.closest(".mbox").scrollTop; b.innerHTML = hcLedgersHtml(); b.closest(".mbox").scrollTop = st; }
+// Save a box: blank removes the number (falls back to the general one or the default).
+let HC_T = null;
+function hcSave(path, raw) {
+  const H = JSON.parse(JSON.stringify(S.harvestCfg || {})), keys = path.split("."), last = keys.pop();
+  let o = H; keys.forEach(k => { o[k] = o[k] && typeof o[k] === "object" ? o[k] : {}; o = o[k]; });
+  const v = String(raw).trim().replace(",", ".");
+  if (v === "") delete o[last]; else if (isFinite(Number(v))) o[last] = Number(v); else { toast("Type a number, like 1.5", "bad"); return; }
+  S.harvestCfg = H;
+  clearTimeout(HC_T); HC_T = setTimeout(() => safeWrite(() => S.db.doc("settings/harvest").set(S.harvestCfg), "Saved"), 500);
+}
+document.addEventListener("change", ev => { const t = ev.target; if (t.dataset && t.dataset.hc) { hcSave(t.dataset.hc, t.value); if (t.dataset.hc.startsWith("over.")) setTimeout(hcRedraw, 0); } });
+document.addEventListener("click", ev => {
+  const b = ev.target.closest && ev.target.closest("[data-hcfold],[data-hcdel],[data-hcadd]"); if (!b) return;
+  ev.preventDefault();
+  if (b.dataset.hcfold) { const k = b.dataset.hcfold; if (HCL.open.has(k)) HCL.open.delete(k); else HCL.open.add(k); hcRedraw(); return; }
+  const H = JSON.parse(JSON.stringify(S.harvestCfg || {})); H.over = H.over || {};
+  if (b.dataset.hcdel) { delete H.over[b.dataset.hcdel]; HCL.open.delete(b.dataset.hcdel); }
+  else { const k = ($("#hc-addsel") || {}).value; if (!k) { toast("Choose a material first.", "bad"); return; } H.over[k] = H.over[k] || {}; HCL.open.add(k); }
+  S.harvestCfg = H; safeWrite(() => S.db.doc("settings/harvest").set(H), "Saved"); hcRedraw();
+});
 // The creature being edited, so each harvest row can show the price it works out to.
 let LOOT_CR = null;

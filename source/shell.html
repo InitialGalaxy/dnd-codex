@@ -51,6 +51,8 @@
 html, body { margin: 0; background: var(--bg); color: var(--text); }
 body { font-family: var(--ui); font-size: 16px; line-height: 1.5; min-height: 100%; }
 body.modal-open { overflow: hidden; }
+html:has(body.modal-open) { overflow: hidden; }
+.mbox { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; } .mback { touch-action: none; }
 a { color: var(--brass); text-decoration: none; }
 a:hover { text-decoration: underline; }
 :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; border-radius: 4px; }
@@ -1419,6 +1421,42 @@ button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
 .ccnone { color: #7a6650; font-style: italic; margin: 6px 0; } .ccnone.light { color: #e6cf9f; grid-column: 1 / -1; padding: 10px; }
 .ccacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .ccacts .btn.ghost { color: #6e1b14; border-color: #a8864a; }
+/* The little price chart pinned to the crate lid */
+.cchart { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px 5px 8px; background: #f3e7cc; color: #2b1d10; border: 1px solid #a8864a; border-radius: 2px; font: 14px "IM Fell English", Georgia, serif; cursor: pointer; box-shadow: 0 2px 4px #0006; transform: rotate(-1.5deg); position: relative; }
+.cchart::before { content: ""; position: absolute; top: -4px; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f2d488, #a8781e 70%); box-shadow: 0 1px 2px #0008; }
+.cchart:hover { transform: rotate(0) translateY(-1px); background: #fbf2dc; }
+.ccbars { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; padding: 0 2px; border-left: 1px solid #6e1b14; border-bottom: 1px solid #6e1b14; }
+.ccbars i { width: 3px; background: #6e1b14; } .ccbars i:nth-child(1) { height: 5px; } .ccbars i:nth-child(2) { height: 9px; } .ccbars i:nth-child(3) { height: 7px; } .ccbars i:nth-child(4) { height: 14px; }
+/* The default-field ledgers: three ledger books stacked */
+.mbox.hcbox { width: min(820px, 96vw); max-width: none; background: #2a1a0e; border-color: #5a381c; }
+.hctop { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; } .hctop h2 { margin: 0; color: #f1dfb6; font-family: "IM Fell English SC", Georgia, serif; }
+.ledgers { display: grid; gap: 14px; }
+.ledger { border-radius: 6px 10px 10px 6px; padding: 8px 8px 8px 18px; position: relative; box-shadow: 0 8px 18px #000a; }
+.ledger.l1 { background: #5c2f1c; } .ledger.l2 { background: #2f4a3a; } .ledger.l3 { background: #3a3557; }
+.ledger::before { content: ""; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: #0005; box-shadow: 4px 0 0 #ffffff14; }
+.lghead h3 { margin: 2px 4px 8px; font: 18px "IM Fell English SC", Georgia, serif; color: #f1dfb6; letter-spacing: .04em; }
+.lgpage { background: #f3e7cc; background-image: repeating-linear-gradient(transparent 0 29px, #d9c9a4 29px 30px); border-radius: 2px; padding: 12px 14px; color: #2b1d10; font-family: "IM Fell English", Georgia, serif; }
+.lgpage .muted, .lgpage .small { color: #6b5a44 !important; }
+.lgpage details.sizecfg { background: none; border: 0; padding: 0; color: #2b1d10; } .lgpage details.sizecfg > summary { color: #6e1b14; font: 16px "IM Fell English SC", Georgia, serif; }
+.lgpage input, .lgpage select { background: #fbf5e6; color: #2b1d10; border: 1px solid #c9b48a; }
+.lgpage label > span { color: #6e1b14; }
+.lgsub, .hcgrp h4 { margin: 12px 0 6px; font: 16px "IM Fell English SC", Georgia, serif; color: #6e1b14; border-bottom: 1px solid #a8864a; padding-bottom: 2px; }
+.lgsub small, .hcgrp h4 small { font: italic 13px "IM Fell English", Georgia, serif; color: #6b5a44; }
+.hcgrp:first-child h4 { margin-top: 0; }
+.hcbase { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 14px; }
+.hcbrow { display: grid; grid-template-columns: 1fr 70px auto; gap: 6px; align-items: center; } .hcbrow > span { color: #2b1d10 !important; font-size: 15px; } .hcbrow small { color: #6b5a44; }
+.hcrow { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.hcf { display: grid; gap: 2px; } .hcf > span:first-child { font: 600 .66rem var(--ui); text-transform: uppercase; letter-spacing: .06em; color: #6e1b14; }
+.hcv { display: inline-flex; align-items: center; gap: 4px; } .hcv small { color: #6b5a44; font-size: 12px; }
+.hcin { width: 64px; padding: 4px 6px; border-radius: 4px; font: 15px "IM Fell English", Georgia, serif; text-align: right; }
+.hcin::placeholder { color: #a8957a; }
+.hcover { border-bottom: 1px dotted #a8864a; padding: 4px 0; } .hcohead { display: flex; align-items: center; gap: 8px; } .hcohead b { font-weight: 400; font-size: 17px; } .hcohead small { flex: 1; color: #6b5a44; font-style: italic; }
+.hcobody { padding: 4px 0 8px 30px; animation: ain .18s ease-out; }
+.lgpage .ltbtn { background: #fbf5e6; border-color: #c9b48a; color: #6e1b14; }
+.mbox.hcbox .hcin { width: 64px !important; min-width: 0; flex: none; padding: 4px 6px; font-size: 15px; }
+.mbox.hcbox .hcv { flex-wrap: nowrap; white-space: nowrap; } .mbox.hcbox .hcf { display: grid !important; gap: 2px; margin: 0; }
+.mbox.hcbox .hcbrow { display: grid !important; margin: 0; }
+@media (max-width: 640px) { .hcrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .mbox.hcbox .hcin { width: 56px !important; } .ledger { padding-left: 14px; } .lgpage { padding: 10px; } .hcobody { padding-left: 4px; } .hcbase { grid-template-columns: 1fr; } }
 /* The bench beside the crate: the chosen part pulled out and laid on the wood, its card beside it */
 .cbench { position: sticky; top: 12px; border-radius: 10px; padding: 18px 16px 16px; background: repeating-linear-gradient(180deg, #7a5230 0 46px, #5e3e22 46px 49px), #7a5230; box-shadow: inset 0 0 0 1px #0007, inset 0 0 40px #0006, 0 14px 30px #0008; display: grid; gap: 14px; scroll-margin-top: 70px; }
 .cbench.pull { animation: cbpull .35s ease-out; }
