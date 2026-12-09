@@ -45,7 +45,6 @@ function lootFields(e) {
       <div id="loot-gargwrap" class="gargpick"${creatureSize(e) === "Gargantuan" ? "" : " hidden"}><span class="flabel">How gargantuan? <strong id="loot-gargval">${gargClamp(e.lootGarg)}</strong></span>
         <div class="gargslide"><small id="loot-garglo">${gargRange()[0]}</small><input id="loot-garg" type="range" min="${gargRange()[0]}" max="${gargRange()[1]}" step="1" value="${gargClamp(e.lootGarg)}" aria-label="Size value for this Gargantuan creature"><small id="loot-garghi">${gargRange()[1]}</small></div></div>
       <p class="muted small grow">Available and weight start as the part's formula (like “1 × size”) and work out from this size. Type a plain number to set one by hand; ↺ puts the formula back.</p></div>
-    <div class="frow tight"><label><span>How rare is this creature? <small class="muted">sets the price of its parts</small></span><select id="loot-rarity">${CR_RARITY.map(([k, l]) => `<option value="${k}"${(e.lootRarity || "common") === k ? " selected" : ""}>${l} ×${rarityMult(k)}</option>`).join("")}</select></label></div>
     <div id="loot-suggest" class="lootsugs"></div>
     <div class="frow tight"><label class="grow"><span class="sr">Add a harvested part</span><input id="loot-addname" type="text" list="loot-partlist" placeholder="Add any harvested part by name…" autocomplete="off"></label><button type="button" class="btn ghost small" data-act="lootaddname">Add</button></div>
     <datalist id="loot-partlist"></datalist>

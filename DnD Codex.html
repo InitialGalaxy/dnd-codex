@@ -8507,7 +8507,6 @@ function lootFields(e) {
       <div id="loot-gargwrap" class="gargpick"${creatureSize(e) === "Gargantuan" ? "" : " hidden"}><span class="flabel">How gargantuan? <strong id="loot-gargval">${gargClamp(e.lootGarg)}</strong></span>
         <div class="gargslide"><small id="loot-garglo">${gargRange()[0]}</small><input id="loot-garg" type="range" min="${gargRange()[0]}" max="${gargRange()[1]}" step="1" value="${gargClamp(e.lootGarg)}" aria-label="Size value for this Gargantuan creature"><small id="loot-garghi">${gargRange()[1]}</small></div></div>
       <p class="muted small grow">Available and weight start as the part's formula (like “1 × size”) and work out from this size. Type a plain number to set one by hand; ↺ puts the formula back.</p></div>
-    <div class="frow tight"><label><span>How rare is this creature? <small class="muted">sets the price of its parts</small></span><select id="loot-rarity">${CR_RARITY.map(([k, l]) => `<option value="${k}"${(e.lootRarity || "common") === k ? " selected" : ""}>${l} ×${rarityMult(k)}</option>`).join("")}</select></label></div>
     <div id="loot-suggest" class="lootsugs"></div>
     <div class="frow tight"><label class="grow"><span class="sr">Add a harvested part</span><input id="loot-addname" type="text" list="loot-partlist" placeholder="Add any harvested part by name…" autocomplete="off"></label><button type="button" class="btn ghost small" data-act="lootaddname">Add</button></div>
     <datalist id="loot-partlist"></datalist>
@@ -8838,7 +8837,7 @@ function hInfo(ref, fallbackName) {
   const name = cr ? `${cr.title} ${partName}` : fallbackName || partName;
   const fx = Object.assign({}, (row && row.fx) || {});
   const traits = String((row && row.note) || "").split("\n").map(s => s.replace(/^[•\-*]\s*/, "").trim()).filter(Boolean);
-  const each = (row && row.val ? parseGp(row.val) : 0) || (cr && row ? partPrice(cr, row, part).each : partBase(part, partName));
+  const each = (row && row.val ? parseGp(row.val) : 0) || partPrice(cr, row, part || { title: partName }).each;
   const ph = part ? harvestOf(part) : {}, wtExpr = (row && row.wt) || ph.wt || "";
   const wt = cr && typeof evalHarvest === "function" ? evalHarvest(wtExpr, creatureSizeNum(cr)) : wtExpr;
   return { p, q: p.q, cr, crId: p.crId, row, part, partId, partName, name, fx, traits, value: each * qualMult(p.q, partName), wt: String(wt || "").trim(), image: (part && part.image) || (row && row.img) || "" };
@@ -9058,11 +9057,30 @@ document.addEventListener("click", ev => {
 const PART_BASE = { "raw meat": 0.1, "meat": 0.1, "pelt": 0.05, "hide": 0.05, "scales": 0.05, "bones": 0.05, "antlers": 0.15, "horn": 0.15, "horns": 0.15,
   "tusks": 0.5, "tusk": 0.5, "claw": 0.05, "claws": 0.05, "talon": 0.05, "talons": 0.05, "fangs": 0.03, "teeth": 0.03, "skull": 0.05, "brain": 0.02,
   "eyes": 0.01, "heart": 0.03, "liver": 0.02, "feathers": 0.03, "spines": 0.03, "stingers": 0.04, "sinew": 0.02, "hooves": 0.01 };
+// Prices go by weight: the base value is per pound, times what one part weighs on this creature.
+// "2.5 lb", "1 kg", "8 oz", or a bare number (pounds).
+function lbOf(t) {
+  const s = String(t == null ? "" : t), n = parseFloat(s.replace(",", ".")); if (!isFinite(n) || n <= 0) return 0;
+  return /\bkg\b/i.test(s) ? n * 2.2046 : /\boz\b/i.test(s) ? n / 16 : n;
+}
+const MED_SIZE = () => typeof sizeVal === "function" ? Number(sizeVal("Medium")) || 1 : 1;
+// What one of this part weighs on a creature (its harvest row's weight, else the part's own), or on a Medium one.
+function partLb(cr, row, part) {
+  const expr = (row && row.wt) || (part && part.item ? harvestOf(part).wt : "") || "";
+  const size = cr && typeof creatureSizeNum === "function" ? creatureSizeNum(cr) : MED_SIZE();
+  return lbOf(typeof evalHarvest === "function" ? evalHarvest(expr, size) : expr);
+}
+// The default per pound, when the ledger has none: the part's own Cost (or the old per-piece default), spread over
+// what it weighs on a Medium creature.
+function partBaseDefault(part, name) {
+  const key = String((part && part.title) || name || "").trim().toLowerCase();
+  const piece = parseGp(((part || {}).item || {}).stats && part.item.stats.cost) || PART_BASE[key] || 0; if (!piece) return 0;
+  const lb = partLb(null, null, part); return lb > 0 ? Math.round(piece / lb * 10000) / 10000 : piece;
+}
 function partBase(part, name) {
   const key = String((part && part.title) || name || "").trim().toLowerCase(), led = ((S.harvestCfg || {}).base || {})[key];
   if (led != null && led !== "" && isFinite(Number(led))) return Number(led);
-  const own = parseGp(((part || {}).item || {}).stats && part.item.stats.cost); if (own) return own;
-  return PART_BASE[key] || 0;
+  return partBaseDefault(part, name);
 }
 // ----- Cost modifiers: the general ledger, and per-material rows that override any of them -----
 const CR_RARITY = [["common", "Common"], ["uncommon", "Uncommon"], ["rare", "Rare"], ["veryrare", "Very rare"], ["legendary", "Legendary"]];
@@ -9094,8 +9112,8 @@ function traitPremium(fx, name) {
 // Value of one part at Common quality (quality multiplies on top).
 function partPrice(cr, row, part) {
   const name = (part && part.title) || (row && row.n) || "";
-  const base = partBase(part, name), c = crMult(((cr || {}).statblock || {}).cr, name), r = rarityMult((cr || {}).lootRarity, name), t = traitPremium(row && row.fx, name);
-  return { base, cr: c, rarity: r, trait: t, each: Math.round((base * c * r + t) * 100) / 100 };
+  const base = partBase(part, name), lb = partLb(cr, row, part), c = crMult(((cr || {}).statblock || {}).cr, name), t = traitPremium(row && row.fx, name);
+  return { base, lb, cr: c, trait: t, each: Math.round((base * (lb > 0 ? lb : 1) * c + t) * 100) / 100 };
 }
 // ----- The three ledgers: sizes and base values; cost modifiers; per-material overrides -----
 const HCL = { open: new Set(), ropen: new Set() };
@@ -9112,7 +9130,6 @@ function hcModsHtml(prefix, src, general) {
   const v = (grp, k) => grp ? ((src || {})[grp] || {})[k] : (src || {})[k];
   const cell = (lab, grp, k, unit) => `<label class="hcf"><span>${lab}</span><span class="hcv">${hcIn(prefix + (grp ? grp + "." : "") + k, v(grp, k), g(grp, k))}${unit ? `<small>${unit}</small>` : ""}</span></label>`;
   return `<div class="hcgrp"><h4>Danger <small>the price doubles every so many CR</small></h4><div class="hcrow">${cell("Doubles every", null, "crStep", "CR")}</div></div>
-    <div class="hcgrp"><h4>Creature rarity <small>how hard it is to find</small></h4><div class="hcrow">${CR_RARITY.map(([k, l]) => cell(l, "rarity", k, "×")).join("")}</div></div>
     <div class="hcgrp"><h4>Crafting bonuses <small>gold added for what it gives</small></h4><div class="hcrow">${cell("Durability +1", "trait", "dur", "gp")}${cell("Hit/dmg +1", "trait", "hit1", "gp")}${cell("Hit/dmg +2", "trait", "hit2", "gp")}${cell("Hit/dmg +3", "trait", "hit3", "gp")}${["4", "6", "8", "10", "12"].map(d => cell("Each d" + d, "trait", "d" + d, "gp")).join("")}${cell("Custom ability", "trait", "custom", "gp")}</div></div>
     <div class="hcgrp"><h4>Quality</h4><div class="hcrow">${[1, 2, 3, 4, 5].map(q => cell(QUAL[q].n, "qual", String(q), "×")).join("")}</div></div>`;
 }
@@ -9123,15 +9140,15 @@ function hcLedgersHtml() {
   return `<div class="ledgers">
     <section class="ledger l1"><div class="lghead"><h3>I · Sizes and base values</h3></div><div class="lgpage">
       ${sizeCfgHtml().replace("<details class=\"sizecfg\"", "<details class=\"sizecfg\" open")}
-      <h4 class="lgsub">Base value of each part <small>what the same part of a deer fetches, per piece</small></h4>
-      <div class="hcbase">${parts.map(([k, n]) => { const p = [...S.entries.values()].find(e => isHarvest(e) && e.title.trim().toLowerCase() === k), def = (p && parseGp(((p.item || {}).stats || {}).cost)) || PART_BASE[k] || "";
-        return `<label class="hcbrow"><span>${esc(n)}</span>${hcIn("base." + k, (H.base || {})[k], def)}<small>gp</small></label>`; }).join("")}</div>
+      <h4 class="lgsub">Base value of each part <small>gold per pound: a part’s price is this × what one weighs on the creature, then × the CR curve</small></h4>
+      <div class="hcbase">${parts.map(([k, n]) => { const p = [...S.entries.values()].find(e => isHarvest(e) && e.title.trim().toLowerCase() === k), def = partBaseDefault(p, k) || "";
+        return `<label class="hcbrow"><span>${esc(n)}</span>${hcIn("base." + k, (H.base || {})[k], def)}<small>gp/lb</small></label>`; }).join("")}</div>
       <p class="muted small">Every material in the codex is listed here, new ones too. Blank uses the greyed number; a box with no grey number has no price until you give it one. 1 sp is 0.1 gp, 1 cp is 0.01 gp.</p></div></section>
     <section class="ledger l2"><div class="lghead"><h3>II · Cost modifiers</h3></div><div class="lgpage">${hcModsHtml("mods.", H.mods)}</div></section>
     <section class="ledger l3"><div class="lghead"><h3>III · Per-material overrides</h3></div><div class="lgpage">
       <p class="muted small">A material uses the modifiers above, except for any box filled in on its own row here.</p>
       ${Object.keys(over).sort().map(k => { const n = (parts.find(([x]) => x === k) || [k, k])[1], o = over[k] || {}, open = HCL.open.has(k);
-        const set = [o.crStep != null && o.crStep !== "" ? "CR" : "", Object.keys(o.rarity || {}).length ? "rarity" : "", Object.keys(o.trait || {}).length ? "bonuses" : "", Object.keys(o.qual || {}).length ? "quality" : ""].filter(Boolean).join(" · ");
+        const set = [o.crStep != null && o.crStep !== "" ? "CR" : "", Object.keys(o.trait || {}).length ? "bonuses" : "", Object.keys(o.qual || {}).length ? "quality" : ""].filter(Boolean).join(" · ");
         return `<div class="hcover${open ? " open" : ""}"><div class="hcohead"><button type="button" class="ltfold" data-hcfold="${esc(k)}" aria-expanded="${open}">${open ? "▾" : "▸"}</button><b>${esc(n)}</b><small>${esc(set || "nothing set yet")}</small><button type="button" class="ltbtn del" data-hcdel="${esc(k)}" aria-label="Remove the override for ${esc(n)}">✕</button></div>
           ${open ? `<div class="hcobody">${hcModsHtml("over." + k + ".", o, genOf)}</div>` : ""}</div>`; }).join("") || `<p class="muted small">No overrides yet.</p>`}
       <div class="frow tight hcaddrow"><select id="hc-addsel"><option value="">Choose a material…</option>${left.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join("")}</select><button type="button" class="btn ghost small" data-hcadd="1">+ Add an override</button></div>
@@ -23395,7 +23412,7 @@ function crateParts(D) {
 }
 function crateCardHtml(p) {
   const e = p.e, h = e ? harvestOf(e) : {}, first = (p.src[0] || {}).r || {}, canEdit = !READONLY && S.db;
-  const own = e ? costText((e.item || {}).stats) : "", def = partBase(e, p.name), cost = own || (def ? gpText(def) + " (deer)" : "");
+  const own = e ? costText((e.item || {}).stats) : "", def = partBase(e, p.name), cost = def ? gpText(def) + " a pound" : own;
   const lore = e && (e.item || {}).lore ? `<p class="ccflav">${esc(e.item.lore)}</p>` : "", note = e ? harvestBody(e) : "";
   const src = p.src.map(({ cid, c, r }) => {
     const ref = hRef(cid, rowKey(r), 3), m = matFx(ref), bonus = m ? matLines(Object.assign({}, m, { dur: mdNum((r.fx || {}).dur) })).join(" · ") : "";

@@ -384,7 +384,7 @@ function crateParts(D) {
 }
 function crateCardHtml(p) {
   const e = p.e, h = e ? harvestOf(e) : {}, first = (p.src[0] || {}).r || {}, canEdit = !READONLY && S.db;
-  const own = e ? costText((e.item || {}).stats) : "", def = partBase(e, p.name), cost = own || (def ? gpText(def) + " (deer)" : "");
+  const own = e ? costText((e.item || {}).stats) : "", def = partBase(e, p.name), cost = def ? gpText(def) + " a pound" : own;
   const lore = e && (e.item || {}).lore ? `<p class="ccflav">${esc(e.item.lore)}</p>` : "", note = e ? harvestBody(e) : "";
   const src = p.src.map(({ cid, c, r }) => {
     const ref = hRef(cid, rowKey(r), 3), m = matFx(ref), bonus = m ? matLines(Object.assign({}, m, { dur: mdNum((r.fx || {}).dur) })).join(" · ") : "";
