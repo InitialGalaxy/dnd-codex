@@ -1481,6 +1481,11 @@ button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
 .hcobody { padding: 4px 0 8px 30px; animation: ain .18s ease-out; }
 .lgpage .ltbtn { background: #fbf5e6; border-color: #c9b48a; color: #6e1b14; }
 .ledger.l4 { background: #4a3a1a; }
+.ledger.l5 { background: #5a2440; }
+.hcmark { display: grid; gap: 2px; }
+.hcmrow { display: grid !important; grid-template-columns: minmax(0, 1fr) auto minmax(90px, auto); gap: 10px; align-items: center; margin: 0; }
+.hcmrow > span:first-child { color: #2b1d10 !important; font-size: 16px; } .hcmrow em { color: #6b5a44; font-size: 14px; text-align: right; }
+.hcmrow:first-child > span:first-child { color: #6e1b14 !important; font-style: italic; }
 .hcres { border-bottom: 1px dotted #a8864a; padding: 4px 0; } .hcres.open { padding-bottom: 8px; } .hcres.open .hcohead { margin-bottom: 6px; } .hcres .hcohead small { flex: 1; color: #6b5a44; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .hcres .hcohead > b { flex: none !important; } .hcres.open .hcohead > b { flex: 1 !important; } .hcres .hcobody { padding-left: 30px; }
 .mbox.hcbox .hcname { width: 150px !important; flex: none; padding: 4px 6px; font: 15px "IM Fell English", Georgia, serif; } .hcres .hcohead > b { font-weight: 400; font-size: 17px; flex: 1; }
 .mbox.hcbox .hcin.hcform { width: 110px !important; text-align: left; } .hcform.bad { border-color: #b03a2e !important; } @media (max-width: 640px) { .mbox.hcbox .hcin.hcform { width: 100% !important; } }
@@ -9112,11 +9117,11 @@ function traitPremium(fx, name) {
 // Value of one part at Common quality (quality multiplies on top).
 function partPrice(cr, row, part) {
   const name = (part && part.title) || (row && row.n) || "";
-  const base = partBase(part, name), lb = partLb(cr, row, part), c = crMult(((cr || {}).statblock || {}).cr, name), t = traitPremium(row && row.fx, name);
+  const base = partBase(part, name) * (1 + markPct(cr, name) / 100), lb = partLb(cr, row, part), c = crMult(((cr || {}).statblock || {}).cr, name), t = traitPremium(row && row.fx, name);
   return { base, lb, cr: c, trait: t, each: Math.round((base * (lb > 0 ? lb : 1) * c + t) * 100) / 100 };
 }
 // ----- The three ledgers: sizes and base values; cost modifiers; per-material overrides -----
-const HCL = { open: new Set(), ropen: new Set() };
+const HCL = { open: new Set(), ropen: new Set(), mopen: new Set() };
 function hcParts() {
   const names = new Map();
   S.entries.forEach(e => { if (isHarvest(e)) names.set(e.title.trim().toLowerCase(), e.title.trim()); });
@@ -9153,7 +9158,8 @@ function hcLedgersHtml() {
           ${open ? `<div class="hcobody">${hcModsHtml("over." + k + ".", o, genOf)}</div>` : ""}</div>`; }).join("") || `<p class="muted small">No overrides yet.</p>`}
       <div class="frow tight hcaddrow"><select id="hc-addsel"><option value="">Choose a material…</option>${left.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join("")}</select><button type="button" class="btn ghost small" data-hcadd="1">+ Add an override</button></div>
     </div></section>
-    <section class="ledger l4"><div class="lghead"><h3>IV · Materials with resources</h3></div><div class="lgpage">${hcResHtml(parts)}</div></section></div>`;
+    <section class="ledger l4"><div class="lghead"><h3>IV · Materials with resources</h3></div><div class="lgpage">${hcResHtml(parts)}</div></section>
+    <section class="ledger l5"><div class="lghead"><h3>V · Creature markups</h3></div><div class="lgpage">${hcMarkHtml()}</div></section></div>`;
 }
 function openHarvestCfg() {
   openModal(`<div class="hcmodal"><div class="hctop"><h2>Default fields</h2><button class="iconbtn" data-act="closemodal" aria-label="Close">✕</button></div><div id="hc-body">${hcLedgersHtml()}</div></div>`, m => m.querySelector(".mbox").classList.add("hcbox"));
@@ -9169,13 +9175,20 @@ function hcSave(path, raw) {
   S.harvestCfg = H;
   clearTimeout(HC_T); HC_T = setTimeout(() => safeWrite(() => S.db.doc("settings/harvest").set(S.harvestCfg), "Saved"), 500);
 }
-document.addEventListener("change", ev => { const t = ev.target; if (t.dataset && t.dataset.hct) { hcSaveText(t.dataset.hct, t.value); setTimeout(hcRedraw, 0); return; } if (t.dataset && t.dataset.hc) { hcSave(t.dataset.hc, t.value); if (/^(over|res)\./.test(t.dataset.hc)) setTimeout(hcRedraw, 0); } });
+document.addEventListener("change", ev => { const t = ev.target; if (t.dataset && t.dataset.hct) { hcSaveText(t.dataset.hct, t.value); setTimeout(hcRedraw, 0); return; } if (t.dataset && t.dataset.hc) { hcSave(t.dataset.hc, t.value); if (/^(over|res|mark)\./.test(t.dataset.hc)) setTimeout(hcRedraw, 0); } });
 document.addEventListener("click", ev => {
-  const b = ev.target.closest && ev.target.closest("[data-hcfold],[data-hcdel],[data-hcadd],[data-hcradd],[data-hcrdel],[data-hcrfold]"); if (!b) return;
+  const b = ev.target.closest && ev.target.closest("[data-hcmfold],[data-hcmadd],[data-hcmdel],[data-hcfold],[data-hcdel],[data-hcadd],[data-hcradd],[data-hcrdel],[data-hcrfold]"); if (!b) return;
   ev.preventDefault();
   if (b.dataset.hcrfold != null) { const i = Number(b.dataset.hcrfold); if (HCL.ropen.has(i)) HCL.ropen.delete(i); else HCL.ropen.add(i); hcRedraw(); return; }
   if (b.dataset.hcfold) { const k = b.dataset.hcfold; if (HCL.open.has(k)) HCL.open.delete(k); else HCL.open.add(k); hcRedraw(); return; }
   const H = JSON.parse(JSON.stringify(S.harvestCfg || {})); H.over = H.over || {};
+  if (b.dataset.hcmfold) { const k = b.dataset.hcmfold; if (HCL.mopen.has(k)) HCL.mopen.delete(k); else HCL.mopen.add(k); hcRedraw(); return; }
+  if (b.dataset.hcmadd || b.dataset.hcmdel) {
+    H.mark = H.mark && typeof H.mark === "object" ? H.mark : {};
+    if (b.dataset.hcmdel) { delete H.mark[b.dataset.hcmdel]; HCL.mopen.delete(b.dataset.hcmdel); }
+    else { const k = ($("#hc-marksel") || {}).value; if (!k) { toast("Choose a creature first.", "bad"); return; } H.mark[k] = H.mark[k] || {}; HCL.mopen.add(k); }
+    S.harvestCfg = H; safeWrite(() => S.db.doc("settings/harvest").set(H), "Saved"); hcRedraw(); return;
+  }
   if (b.dataset.hcradd || b.dataset.hcrdel) {
     H.res = Array.isArray(H.res) ? H.res : [];
     if (b.dataset.hcrdel) { H.res.splice(Number(b.dataset.hcrdel), 1); HCL.ropen.clear(); }
@@ -9255,6 +9268,37 @@ function hcSaveText(path, raw) {
   if (last === "f" && String(raw).trim() && hResEval(raw, 10) == null) { toast("That sum doesn't work. Use CR, numbers, + − × ÷ and brackets, like CR-5.", "bad"); return; }
   o[last] = String(raw).trim().slice(0, 40); if (last === "f") delete o.perCR; S.harvestCfg = H;
   safeWrite(() => S.db.doc("settings/harvest").set(H), "Saved");
+}
+
+// ----- Ledger V: a creature can push the base gold-per-pound of its parts up (or down) by a percentage -----
+// settings/harvest.mark = { "<creature id>": { "*": 20, "<part, lower case>": 50 } }; a part's own box beats "*".
+const markKey = n => String(n || "").trim().toLowerCase().replace(/\./g, "");
+const CR_IDS = new WeakMap();
+function creatureIdOf(cr) {
+  if (!cr || typeof cr !== "object") return "";
+  if (cr.id && S.entries.get(cr.id) === cr) return cr.id;
+  if (CR_IDS.has(cr)) return CR_IDS.get(cr);
+  const hit = [...S.entries].find(([, e]) => e === cr); const id = hit ? hit[0] : ""; if (id) CR_IDS.set(cr, id); return id;
+}
+function markPct(cr, name) {
+  const m = ((S.harvestCfg || {}).mark || {})[creatureIdOf(cr)]; if (!m) return 0;
+  const own = hcNum(m[markKey(name)]); if (own != null) return own;
+  return hcNum(m["*"]) || 0;
+}
+function hcMarkHtml() {
+  const mark = (S.harvestCfg || {}).mark || {};
+  const crs = [...S.entries].filter(([, e]) => e.type === "creature" && (e.loot || []).some(r => String(r.n || "").trim())).sort((a, b) => byName(a[1].title, b[1].title));
+  const rows = Object.keys(mark).filter(id => S.entries.has(id)).sort((a, b) => byName(S.entries.get(a).title, S.entries.get(b).title));
+  return `<p class="muted small">Raise (or, with a minus, lower) the base gold per pound of a creature's parts by a percentage. A box on a part beats the "All its parts" box.</p>
+    ${rows.map(id => { const c = S.entries.get(id), m = mark[id] || {}, open = HCL.mopen.has(id);
+      const loot = (c.loot || []).filter(r => String(r.n || "").trim());
+      const set = Object.entries(m).filter(([, v]) => hcNum(v) != null).map(([k, v]) => `${k === "*" ? "all" : (loot.find(r => markKey(r.n) === k) || { n: k }).n} ${hcNum(v) > 0 ? "+" : ""}${hcNum(v)}%`).join(" · ");
+      const head = `<div class="hcohead"><button type="button" class="ltfold" data-hcmfold="${esc(id)}" aria-expanded="${open}">${open ? "▾" : "▸"}</button><b>${esc(c.title)}</b><small>${esc(set || "nothing set yet")}</small><button type="button" class="ltbtn del" data-hcmdel="${esc(id)}" aria-label="Remove the markup for ${esc(c.title)}">✕</button></div>`;
+      if (!open) return `<div class="hcres">${head}</div>`;
+      const line = (lab, k, r) => { const price = r ? gpText(partPrice(c, r, r.ref ? S.entries.get(r.ref) : [...S.entries.values()].find(e => isHarvest(e) && e.title.trim().toLowerCase() === String(r.n).trim().toLowerCase())).each) : "";
+        return `<label class="hcmrow"><span>${esc(lab)}</span><span class="hcv">${hcIn(`mark.${id}.${k}`, m[k], k === "*" ? 0 : (hcNum(m["*"]) || 0))}<small>%</small></span><em>${r && !r.val ? esc(price) + " each" : r && r.val ? "own value: " + esc(r.val) : ""}</em></label>`; };
+      return `<div class="hcres open">${head}<div class="hcobody hcmark">${line("All its parts", "*", null)}${loot.map(r => line(r.n, markKey(r.n), r)).join("")}</div></div>`; }).join("") || `<p class="muted small">No creature markups yet.</p>`}
+    <div class="frow tight hcaddrow"><select id="hc-marksel"><option value="">Choose a creature…</option>${crs.filter(([id]) => !mark[id]).map(([id, e]) => `<option value="${esc(id)}">${esc(e.title)}</option>`).join("")}</select><button type="button" class="btn ghost small" data-hcmadd="1">+ Add a creature</button></div>`;
 }
 
 // ---------- Butchering a dead creature on the tabletop (A Merchant's Guide to Deadly Monsters) ----------
