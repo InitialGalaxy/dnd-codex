@@ -322,7 +322,7 @@ const HCL = { open: new Set(), ropen: new Set(), mopen: new Set() };
 function hcParts() {
   const names = new Map();
   S.entries.forEach(e => { if (isHarvest(e)) names.set(e.title.trim().toLowerCase(), e.title.trim()); });
-  S.entries.forEach(c => { if (c.type === "creature") (c.loot || []).forEach(r => { const n = String(r.n || "").trim(); if (n && !names.has(n.toLowerCase())) names.set(n.toLowerCase(), n.replace(/^./, x => x.toUpperCase())); }); });
+  S.entries.forEach(c => { if (c.type === "creature") (c.loot || []).forEach(r => { const n = String(r.n || "").trim(); if (r.ref && S.entries.has(r.ref)) return; /* a renamed part is still its linked part */ if (n && !names.has(n.toLowerCase())) names.set(n.toLowerCase(), n.replace(/^./, x => x.toUpperCase())); }); });
   return [...names].sort((a, b) => byName(a[1], b[1]));
 }
 const hcIn = (path, val, ph, w) => `<input type="text" inputmode="decimal" class="hcin" data-hc="${esc(path)}" value="${esc(val == null ? "" : val)}" placeholder="${esc(ph == null ? "" : ph)}"${w ? ` style="width:${w}"` : ""}>`;
