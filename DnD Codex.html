@@ -1457,6 +1457,7 @@ button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
 .ledger.l4 { background: #4a3a1a; }
 .hcres { border-bottom: 1px dotted #a8864a; padding: 6px 0 8px; } .hcres .hcohead { margin-bottom: 6px; }
 .mbox.hcbox .hcname { width: 150px !important; flex: none; padding: 4px 6px; font: 15px "IM Fell English", Georgia, serif; } .hcres .hcohead > b { font-weight: 400; font-size: 17px; flex: 1; }
+.mbox.hcbox .hcin.hcform { width: 110px !important; text-align: left; } .hcform.bad { border-color: #b03a2e !important; } @media (max-width: 640px) { .mbox.hcbox .hcin.hcform { width: 100% !important; } }
 .hclook { margin-top: 8px; } .hclook select { padding: 4px 6px; max-width: 200px; } .hclook input[type=color] { width: 44px; height: 32px; padding: 2px; border-radius: 4px; }
 .hcex { margin: 6px 0 0; font-size: 14px; color: #2b1d10; } .hcex small { color: #6b5a44; font-style: italic; }
 .hcaddrow { margin-top: 10px; align-items: center; } .hcaddrow select { max-width: 220px; }
@@ -9094,7 +9095,7 @@ document.addEventListener("click", ev => {
   if (b.dataset.hcradd || b.dataset.hcrdel) {
     H.res = Array.isArray(H.res) ? H.res : [];
     if (b.dataset.hcrdel) H.res.splice(Number(b.dataset.hcrdel), 1);
-    else { const k = ($("#hc-ressel") || {}).value; if (!k) { toast("Choose a material first.", "bad"); return; } H.res.push({ k, name: "Spell points", perCR: 1 }); }
+    else { const k = ($("#hc-ressel") || {}).value; if (!k) { toast("Choose a material first.", "bad"); return; } H.res.push({ k, name: "Spell points" }); }
     S.harvestCfg = H; safeWrite(() => S.db.doc("settings/harvest").set(H), "Saved"); hcRedraw(); return;
   }
   if (b.dataset.hcdel) { delete H.over[b.dataset.hcdel]; HCL.open.delete(b.dataset.hcdel); }
@@ -9110,9 +9111,17 @@ let LOOT_CR = null;
 // It never refills: equipped in a consumable slot it shows as a bar on the sheet, and stays empty once spent.
 const RES_QDEF = { 1: 0.5, 2: 0.75, 3: 1, 4: 1.25, 5: 1.5 };
 const hcResRows = () => Array.isArray((S.harvestCfg || {}).res) ? S.harvestCfg.res : [];
+// The CR part is a small sum: "CR", "CR-5", "2*CR", "(CR-5)/2", "max(CR-5,1)"… Below 0 counts as 0.
+function hResFormula(row) { const f = String(row.f || "").trim(); if (f) return f; const per = hcNum(row.perCR); return per == null || per === 1 ? "CR" : per + "*CR"; }
+function hResEval(f, cr) {
+  const t = String(f || "CR").toLowerCase().replace(/\s+/g, "");
+  if (!/^(cr|min|max|floor|ceil|round|[\d.+\-*/(),^])*$/.test(t)) return null;
+  const js = t.replace(/\bcr\b/g, "(" + (Number(cr) || 0) + ")").replace(/\b(min|max|floor|ceil|round)\(/g, "Math.$1(").replace(/\^/g, "**");
+  try { const v = Function('"use strict";return (' + js + ")")(); return isFinite(v) ? v : null; } catch (e) { return null; }
+}
 function hResAmount(row, cr, q) {
-  const flat = hcNum(row.flat) || 0, per = hcNum(row.perCR); const qm = hcNum((row.qual || {})[q]);
-  const n = (flat + (per == null ? 1 : per) * (Math.max(0, cr) || 0)) * (qm == null ? RES_QDEF[q] : qm);
+  const flat = hcNum(row.flat) || 0, qm = hcNum((row.qual || {})[q]), part = hResEval(hResFormula(row), Math.max(0, cr) || 0);
+  const n = (flat + Math.max(0, part || 0)) * (qm == null ? RES_QDEF[q] : qm);
   return Math.max(0, Math.floor(n + 1e-9));
 }
 // The resource lines a pack part carries (same shape as an item's resource lines).
@@ -9143,10 +9152,10 @@ function hResCardHtml(ref, slot) {
 function hcResHtml(parts) {
   const rows = hcResRows(), nameOf = k => (parts.find(([x]) => x === k) || [k, k])[1];
   const qm = (r, q) => hcNum((r.qual || {})[q]) == null ? RES_QDEF[q] : hcNum(r.qual[q]);
-  return `<p class="muted small">A part of these materials holds a resource: (starts at + per CR × the creature's CR) × its quality, rounded down. It shows on the sheet while it sits in a consumable slot.</p>
-    ${rows.map((r, i) => { const ex = [5, 10, 15].map(cr => `CR ${cr}: ${hResAmount(r, cr, 1)}–${hResAmount(r, cr, 5)}`).join(" · ");
+  return `<p class="muted small">A part of these materials holds a resource: (starts at + the CR sum) × its quality, rounded down, never below 0. The CR sum can be CR, CR-5, 2*CR, (CR-5)/2, max(CR-5,1)… and anything that comes out below 0 counts as 0. It shows on the sheet while it sits in a consumable slot.</p>
+    ${rows.map((r, i) => { const ex = [3, 6, 10, 15].map(cr => `CR ${cr}: ${hResAmount(r, cr, 1)}–${hResAmount(r, cr, 5)}`).join(" · ");
       return `<div class="hcres"><div class="hcohead"><b>${esc(nameOf(r.k))}</b><input type="text" class="hcname" data-hct="res.${i}.name" value="${esc(r.name || "")}" placeholder="Resource name" aria-label="Resource name"><button type="button" class="ltbtn del" data-hcrdel="${i}" aria-label="Remove">✕</button></div>
-        <div class="hcrow"><label class="hcf"><span>Starts at</span><span class="hcv">${hcIn(`res.${i}.flat`, r.flat, 0)}</span></label><label class="hcf"><span>Per CR</span><span class="hcv">${hcIn(`res.${i}.perCR`, r.perCR, 1)}</span></label>
+        <div class="hcrow"><label class="hcf"><span>Starts at</span><span class="hcv">${hcIn(`res.${i}.flat`, r.flat, 0)}</span></label><label class="hcf hcfx"><span>CR sum</span><span class="hcv"><input type="text" class="hcin hcform${hResEval(hResFormula(r), 10) == null ? " bad" : ""}" data-hct="res.${i}.f" value="${esc(r.f || (hcNum(r.perCR) != null && hcNum(r.perCR) !== 1 ? hResFormula(r) : ""))}" placeholder="CR" autocapitalize="characters" spellcheck="false"></span></label>
           ${[1, 2, 3, 4, 5].map(q => `<label class="hcf"><span>${QUAL[q].n}</span><span class="hcv">${hcIn(`res.${i}.qual.${q}`, (r.qual || {})[q], RES_QDEF[q])}<small>×</small></span></label>`).join("")}</div>
         <div class="hcrow hclook"><label class="hcf"><span>Shown as</span><select data-hct="res.${i}.style"><option value="">Auto (slider past 12)</option>${[["box", "Boxes"], ["slider", "Slider"]].map(([v, l]) => `<option value="${v}"${r.style === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
           <label class="hcf"><span>Colour</span><input type="color" data-hct="res.${i}.color" value="${esc(resColor(r.color || "#7f6bd1"))}"></label>
@@ -9157,7 +9166,8 @@ function hcResHtml(parts) {
 function hcSaveText(path, raw) {
   const H = JSON.parse(JSON.stringify(S.harvestCfg || {})), keys = path.split("."), last = keys.pop();
   let o = H; keys.forEach(k => { o[k] = o[k] && typeof o[k] === "object" ? o[k] : {}; o = o[k]; });
-  o[last] = String(raw).trim().slice(0, 40); S.harvestCfg = H;
+  if (last === "f" && String(raw).trim() && hResEval(raw, 10) == null) { toast("That sum doesn't work. Use CR, numbers, + − × ÷ and brackets, like CR-5.", "bad"); return; }
+  o[last] = String(raw).trim().slice(0, 40); if (last === "f") delete o.perCR; S.harvestCfg = H;
   safeWrite(() => S.db.doc("settings/harvest").set(H), "Saved");
 }
 
