@@ -2508,6 +2508,14 @@ tr.broken td { opacity: .6; }
 .lootimg img { width: 100%; height: 100%; object-fit: cover; }
 .lootname a { color: inherit; text-decoration: none; border-bottom: 1px dotted rgba(107,26,18,.5); }
 .lootgrid.one { grid-template-columns: minmax(0, 340px); }
+/* In a bestiary book page, and in a part set, the harvest cards sit three to a row, made compact to fit */
+.tpage .lootgrid, .lootgrid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+:is(.tpage, .lootgrid.three) .lootitem { padding: 8px 7px 7px; border-radius: 8px; }
+:is(.tpage, .lootgrid.three) .lootimg { width: 44px; height: 44px; margin-bottom: 4px; font-size: 1.1rem; }
+:is(.tpage, .lootgrid.three) .lootname { font-size: .95rem; line-height: 1.15; margin-bottom: 4px; overflow-wrap: anywhere; }
+:is(.tpage, .lootgrid.three) .lootstats { grid-template-columns: 1fr; gap: 1px; padding-top: 4px; }
+:is(.tpage, .lootgrid.three) .lootstats div { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 4px; }
+:is(.tpage, .lootgrid.three) .lootnote { font-size: .85rem; } :is(.tpage, .lootgrid.three) .lootstats dt { font-size: .58rem; } :is(.tpage, .lootgrid.three) .lootstats dd { font-size: .82rem; text-align: right; white-space: nowrap; margin-left: auto; }
 .lootgrid.wide { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); align-items: start; }
 .lootitem.big { padding: 20px; } .lootitem.big .lootimg { width: 110px; height: 110px; font-size: 2.4rem; } .lootitem.big .lootname { font-size: 1.6rem; }
 .lootnote { text-align: left; border-top: 1px solid rgba(90,60,25,.3); margin-top: 10px; padding-top: 8px; font-family: var(--body); font-size: 1rem; }

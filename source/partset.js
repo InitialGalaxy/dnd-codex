@@ -54,7 +54,7 @@ function partsetHtml(id, e) {
   const tags = e.tags || [];
   const fits = tags.length ? [...S.entries].filter(([, c]) => c.type === "creature" && (c.tags || []).some(t => tags.includes(t) || ancestors(t).some(a => tags.includes(a)))).length : 0;
   return `<p class="muted">${ids.length} part${ids.length === 1 ? "" : "s"}${tags.length ? ` · suggested for ${fits} creature${fits === 1 ? "" : "s"} tagged ${tags.map(t => esc(tagName(t))).join(" or ")}` : " · add a tag so creatures can find this set"}</p>
-    ${ids.length ? `<div class="loot"><div class="lootgrid wide">${ids.map(x => harvestCardHtml(x, S.entries.get(x), "full")).join("")}</div></div>` : `<p class="muted">No parts in this set yet.</p>`}`;
+    ${ids.length ? `<div class="loot"><div class="lootgrid three">${ids.map(x => harvestCardHtml(x, S.entries.get(x), "full")).join("")}</div></div>` : `<p class="muted">No parts in this set yet.</p>`}`;
 }
 
 // ----- In the creature editor: suggestions from matching part sets -----
