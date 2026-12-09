@@ -290,7 +290,7 @@ function genTown(o) {
   const gateNear = (x, y) => gates.some(g => Math.hypot(g.x + g.w / 2 - x, g.y + g.h / 2 - y) < 28);
   const streetOf = (x, y) => streets.find(st => { for (let t = 0; t < st.tEnd; t += 1) { const [sx, sy] = st.cellAt(t, st.cAt(t)); if (Math.abs(sx - x) + Math.abs(sy - y) < 5) return true; } return false; });
   let slot = 0;
-  // Every town has a Guild branch on the market. Magic (Dryrones): every town a relay post and a transponder shop; bigger
+  // Every town has a Guild branch on the market. Magic (Conquest): every town a relay post and a transponder shop; bigger
   // towns an adaptor and core shop; the large ones a bleed tower by the wall. Each tried first on the first plot of
   // its kind of street it will fit.
   const guild = [["guildbranch", ["market", "main", "gate", "lane"], (o.size === "large" ? ["large", "large", "large", "medium", "medium", "medium"] : o.size === "small" ? [] : ["medium", "medium", "medium"]).concat(["small", "small", "small"])]]; // every town has the Guild (other plans of it if the first won't fit)

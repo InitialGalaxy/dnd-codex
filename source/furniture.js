@@ -510,7 +510,7 @@ const GEN_FURN_ROOMS = (() => {
 const GEN_FURN_CITY_KIND = { living: "city:Parlour", bed: "city:Chamber", kitchen: "city:Kitchen", store: "city:Storage", cellar: "Cellar", office: "Office", hall: "city:Feast hall", library: "city:Study",
   temple: "city:Chapel", sanctum: "city:Chantry chapel", ward: "city:Infirmary hall", cell: "city:Cell", work: "city:Workshop", vault: "Vault", bath: "city:Bath hall", furnace: "city:Furnace room",
   forge: "city:Melting house", lab: "city:Assay room", loft: "city:Hoist loft", market: "city:Trade hall", meet: "city:Chapter house", shop: "city:Shop", tower: "city:Tower base" };
-// Magical fittings (Dryrones): crystals glow cyan (relay and transponder), violet (stored mana); wards are gold geometric sequences, layered as stronger magic is.
+// Magical fittings (Conquest): crystals glow cyan (relay and transponder), violet (stored mana); wards are gold geometric sequences, layered as stronger magic is.
 const gfGlow = (x, y, r, c) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${c}" opacity=".22"/>`;
 const gfGem = (x, y, s, c) => `<path d="M${x} ${y - s}L${x + s * 0.62} ${y}L${x} ${y + s}L${x - s * 0.62} ${y}Z" fill="${c}" stroke="${GENF_INK}" stroke-width="1.5"/><path d="M${x} ${y - s}L${x + s * 0.22} ${y}L${x} ${y + s}" fill="rgba(255,255,255,.35)"/>`;
 const GFC = { cyan: "#7fd8e8", violet: "#a58be0", gold: "#e8c66a", core: "#c0503a" };
@@ -583,7 +583,7 @@ GEN_FURN.push(
     "guildhall:Wardens' quarters": [["bed", 2, 4], ["chest", 1, 3], ["weaponrack", 0, 1, 0.5]],
   }; Object.keys(R).filter(k => k.startsWith("guildbranch:")).forEach(k => { const c = "guildhall:" + k.slice(12); if (!R[c]) R[c] = R[k]; }); // the same rooms as a branch
   Object.assign(GEN_FURN_ROOMS, R); })();
-// ----- Castle (Dryrones): a learned noble's household. Lift, waystone, imbuement, wards, and the comforts built into the stone.
+// ----- Castle (Conquest): a learned noble's household. Lift, waystone, imbuement, wards, and the comforts built into the stone.
 // A sequence of polygons nested in one another (a ward, a spell's pattern), in a colour.
 const gfSeq = (cx, cy, R, rot, from, to, col, op) => { let d = "", r = R; for (let k = from; k <= to; k++) { const pts = Array.from({ length: k }, (_, i) => { const a = rot + i * 2 * Math.PI / k - Math.PI / 2; return `${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r).toFixed(1)}`; }).join(" ");
   d += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="none" stroke="${col}" stroke-width=".7" opacity="${op}"/><polygon points="${pts}" fill="none" stroke="${col}" stroke-width="1" stroke-linejoin="round" opacity="${op}"/>`; r *= Math.cos(Math.PI / k); } return d; };

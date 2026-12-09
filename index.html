@@ -16122,7 +16122,7 @@ const GEN_CITY = [
 const GEN_SAINTS = ["St Michael", "St Anne", "St Catherine", "St Nicholas", "All Saints", "the Holy Cross", "St Thomas", "St John", "St Mary", "St Andrew", "St Margaret", "St George"];
 const GEN_SHOPS = ["Mercer's shop", "Draper's shop", "Goldsmith's shop", "Cook-shop", "Chandler's shop", "Haberdasher's shop", "Spicer's shop", "Cordwainer's shop", "Bookseller's shop", "Glover's shop", "Shop"];
 GEN_BUILDINGS.push(...GEN_CITY);
-// ===== Magic in the towns (Dryrones) =====
+// ===== Magic in the towns (Conquest) =====
 // Mana comes from thought, and what a body can't hold seeps out as natural mana; a crowded place builds it up, and too much
 // brings a mana disaster. So the larger towns keep a bleed tower: it draws the excess off, stores it, and feeds the wards on
 // the walls and the lamps along the main streets. Transponders (thought-speaking crystals) reach across a town; a relay post
@@ -16179,7 +16179,7 @@ const GEN_MAGIC = [
 ];
 GEN_BUILDINGS.push(...GEN_MAGIC);
 
-// ===== Castles (Dryrones) =====
+// ===== Castles (Conquest) =====
 // A lord's keep: the great hall range (kitchen, buttery and pantry, the screens passage in from the forebuilding, the hall),
 // then the keep proper, three or four storeys: the guard hall and the lord's officers below; the great chamber, the lord's
 // and lady's rooms and the council chamber; the study, the magical workshop, the library and the ward room (every noble has
@@ -16235,7 +16235,7 @@ const GEN_CASTLE = [
 ];
 GEN_BUILDINGS.push(...GEN_CASTLE);
 
-// ===== The walled castle (Dryrones): a courtyard castle =====
+// ===== The walled castle (Conquest): a courtyard castle =====
 // The curtain wall (solid masonry, a square thick under the ranges built against it, two where it stands bare with a
 // wall-walk on top), a round tower at each corner with a spiral stair, guard rooms and a ward chamber at the top, a
 // gatehouse on the front with its gate passage, porter's lodge and guardroom (the portcullis winch above), and the ranges
@@ -17715,7 +17715,7 @@ const GEN_FURN_ROOMS = (() => {
 const GEN_FURN_CITY_KIND = { living: "city:Parlour", bed: "city:Chamber", kitchen: "city:Kitchen", store: "city:Storage", cellar: "Cellar", office: "Office", hall: "city:Feast hall", library: "city:Study",
   temple: "city:Chapel", sanctum: "city:Chantry chapel", ward: "city:Infirmary hall", cell: "city:Cell", work: "city:Workshop", vault: "Vault", bath: "city:Bath hall", furnace: "city:Furnace room",
   forge: "city:Melting house", lab: "city:Assay room", loft: "city:Hoist loft", market: "city:Trade hall", meet: "city:Chapter house", shop: "city:Shop", tower: "city:Tower base" };
-// Magical fittings (Dryrones): crystals glow cyan (relay and transponder), violet (stored mana); wards are gold geometric sequences, layered as stronger magic is.
+// Magical fittings (Conquest): crystals glow cyan (relay and transponder), violet (stored mana); wards are gold geometric sequences, layered as stronger magic is.
 const gfGlow = (x, y, r, c) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${c}" opacity=".22"/>`;
 const gfGem = (x, y, s, c) => `<path d="M${x} ${y - s}L${x + s * 0.62} ${y}L${x} ${y + s}L${x - s * 0.62} ${y}Z" fill="${c}" stroke="${GENF_INK}" stroke-width="1.5"/><path d="M${x} ${y - s}L${x + s * 0.22} ${y}L${x} ${y + s}" fill="rgba(255,255,255,.35)"/>`;
 const GFC = { cyan: "#7fd8e8", violet: "#a58be0", gold: "#e8c66a", core: "#c0503a" };
@@ -17788,7 +17788,7 @@ GEN_FURN.push(
     "guildhall:Wardens' quarters": [["bed", 2, 4], ["chest", 1, 3], ["weaponrack", 0, 1, 0.5]],
   }; Object.keys(R).filter(k => k.startsWith("guildbranch:")).forEach(k => { const c = "guildhall:" + k.slice(12); if (!R[c]) R[c] = R[k]; }); // the same rooms as a branch
   Object.assign(GEN_FURN_ROOMS, R); })();
-// ----- Castle (Dryrones): a learned noble's household. Lift, waystone, imbuement, wards, and the comforts built into the stone.
+// ----- Castle (Conquest): a learned noble's household. Lift, waystone, imbuement, wards, and the comforts built into the stone.
 // A sequence of polygons nested in one another (a ward, a spell's pattern), in a colour.
 const gfSeq = (cx, cy, R, rot, from, to, col, op) => { let d = "", r = R; for (let k = from; k <= to; k++) { const pts = Array.from({ length: k }, (_, i) => { const a = rot + i * 2 * Math.PI / k - Math.PI / 2; return `${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r).toFixed(1)}`; }).join(" ");
   d += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="none" stroke="${col}" stroke-width=".7" opacity="${op}"/><polygon points="${pts}" fill="none" stroke="${col}" stroke-width="1" stroke-linejoin="round" opacity="${op}"/>`; r *= Math.cos(Math.PI / k); } return d; };
@@ -18252,7 +18252,7 @@ const GEN_ROOM_TYPE_INFO = {
   "castle:Retainers' hall": "Where the lord's retainers and men-at-arms eat and gather, apart from the household's great hall.",
   "castle:Retainers' chamber": "Beds for the lord's retainers.",
   "castle:Corridor": "The passage along the range upstairs, the rooms opening off it.",
-  // The keep (Dryrones castles)
+  // The keep (Conquest castles)
   "keep:Forebuilding": "The keep's entrance: a covered stair and guard post in front of the door, so the way in can be held.",
   "keep:Screens passage": "The cross-passage at the low end of the great hall, behind its screen: the way in from the forebuilding, with the kitchen, buttery and pantry off it.",
   "keep:Great hall": "The banquet hall: the lord's high table on the dais at the far end, long tables down the room for the household and guests, banners of the family's arms. Feasts, audiences and the lord's justice.",
@@ -18309,7 +18309,7 @@ const GEN_ROOM_TYPE_INFO = {
   "temple:Nave": "Where the townsfolk stand or sit for worship, looking towards the altar at the far end.",
 };
 const GEN_ROOM_INFO = [
-  // The Guild and magic (Dryrones)
+  // The Guild and magic (Conquest)
   [/^Familiar roost/, "Where the Guild's licensed familiars rest between runs: rows of perches, feed and water."],
   [/^Familiar infirmary/, "Nesting boxes for familiars that are hurt, sick or worn out from a long flight."],
   [/^(Licensing office)/, "Where the Guild licenses adventurers, familiars and magic workers, and checks that a licence is good."],
@@ -21594,7 +21594,7 @@ function genTown(o) {
   const gateNear = (x, y) => gates.some(g => Math.hypot(g.x + g.w / 2 - x, g.y + g.h / 2 - y) < 28);
   const streetOf = (x, y) => streets.find(st => { for (let t = 0; t < st.tEnd; t += 1) { const [sx, sy] = st.cellAt(t, st.cAt(t)); if (Math.abs(sx - x) + Math.abs(sy - y) < 5) return true; } return false; });
   let slot = 0;
-  // Every town has a Guild branch on the market. Magic (Dryrones): every town a relay post and a transponder shop; bigger
+  // Every town has a Guild branch on the market. Magic (Conquest): every town a relay post and a transponder shop; bigger
   // towns an adaptor and core shop; the large ones a bleed tower by the wall. Each tried first on the first plot of
   // its kind of street it will fit.
   const guild = [["guildbranch", ["market", "main", "gate", "lane"], (o.size === "large" ? ["large", "large", "large", "medium", "medium", "medium"] : o.size === "small" ? [] : ["medium", "medium", "medium"]).concat(["small", "small", "small"])]]; // every town has the Guild (other plans of it if the first won't fit)
@@ -23597,7 +23597,7 @@ function arcRulesHtml() {
         <p>If the Trail falls to the <b>recession score</b>, the behemoth is <b>LOST</b> and slips away into the wilds.</p></section>
       <aside class="rhint"><b>Hunter's Hint</b><p>Spread out! The Trail belongs to the whole party, so two Hunters in one Area waste a move. Save a Lure for the round the tracks pile up next to you.</p></aside>
     </div>
-    <footer class="rfoot"><span>Dryrones Game Co.</span><span>Rules of Play · No. 1</span></footer>
+    <footer class="rfoot"><span>Conquest Game Co.</span><span>Rules of Play · No. 1</span></footer>
   </article></div>`;
 }
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=arcrulestog]"); if (b) b.parentNode.classList.toggle("open"); });
@@ -24157,7 +24157,7 @@ function mmLeafletHtml() {
       <aside class="rhint"><b>Gambler's Hint</b><p>Old hands often choose to go <b>second</b>: they lay one fewer masher, but they get the last bite. Never leave a 0-fang edge facing an empty square!</p></aside>
       <aside class="rhint rwarn"><b>Beware the Welcher!</b><p>A player who won't pay their Stake will find no seat at any Pit, and few fair prices, for a very, very long time.</p></aside>
     </div>
-    <footer class="rfoot"><span>Dryrones Game Co.</span><span>Rules of Play · No. 2</span></footer>
+    <footer class="rfoot"><span>Conquest Game Co.</span><span>Rules of Play · No. 2</span></footer>
   </article></div>`;
 }
 

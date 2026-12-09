@@ -488,7 +488,7 @@ function mmLeafletHtml() {
       <aside class="rhint"><b>Gambler's Hint</b><p>Old hands often choose to go <b>second</b>: they lay one fewer masher, but they get the last bite. Never leave a 0-fang edge facing an empty square!</p></aside>
       <aside class="rhint rwarn"><b>Beware the Welcher!</b><p>A player who won't pay their Stake will find no seat at any Pit, and few fair prices, for a very, very long time.</p></aside>
     </div>
-    <footer class="rfoot"><span>Dryrones Game Co.</span><span>Rules of Play · No. 2</span></footer>
+    <footer class="rfoot"><span>Conquest Game Co.</span><span>Rules of Play · No. 2</span></footer>
   </article></div>`;
 }
 

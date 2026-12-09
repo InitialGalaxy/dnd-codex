@@ -456,7 +456,7 @@ function arcRulesHtml() {
         <p>If the Trail falls to the <b>recession score</b>, the behemoth is <b>LOST</b> and slips away into the wilds.</p></section>
       <aside class="rhint"><b>Hunter's Hint</b><p>Spread out! The Trail belongs to the whole party, so two Hunters in one Area waste a move. Save a Lure for the round the tracks pile up next to you.</p></aside>
     </div>
-    <footer class="rfoot"><span>Dryrones Game Co.</span><span>Rules of Play · No. 1</span></footer>
+    <footer class="rfoot"><span>Conquest Game Co.</span><span>Rules of Play · No. 1</span></footer>
   </article></div>`;
 }
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act=arcrulestog]"); if (b) b.parentNode.classList.toggle("open"); });

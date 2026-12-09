@@ -46,7 +46,7 @@ const GEN_ROOM_TYPE_INFO = {
   "castle:Retainers' hall": "Where the lord's retainers and men-at-arms eat and gather, apart from the household's great hall.",
   "castle:Retainers' chamber": "Beds for the lord's retainers.",
   "castle:Corridor": "The passage along the range upstairs, the rooms opening off it.",
-  // The keep (Dryrones castles)
+  // The keep (Conquest castles)
   "keep:Forebuilding": "The keep's entrance: a covered stair and guard post in front of the door, so the way in can be held.",
   "keep:Screens passage": "The cross-passage at the low end of the great hall, behind its screen: the way in from the forebuilding, with the kitchen, buttery and pantry off it.",
   "keep:Great hall": "The banquet hall: the lord's high table on the dais at the far end, long tables down the room for the household and guests, banners of the family's arms. Feasts, audiences and the lord's justice.",
@@ -103,7 +103,7 @@ const GEN_ROOM_TYPE_INFO = {
   "temple:Nave": "Where the townsfolk stand or sit for worship, looking towards the altar at the far end.",
 };
 const GEN_ROOM_INFO = [
-  // The Guild and magic (Dryrones)
+  // The Guild and magic (Conquest)
   [/^Familiar roost/, "Where the Guild's licensed familiars rest between runs: rows of perches, feed and water."],
   [/^Familiar infirmary/, "Nesting boxes for familiars that are hurt, sick or worn out from a long flight."],
   [/^(Licensing office)/, "Where the Guild licenses adventurers, familiars and magic workers, and checks that a licence is good."],

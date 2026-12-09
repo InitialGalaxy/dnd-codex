@@ -656,7 +656,7 @@ const GEN_CITY = [
 const GEN_SAINTS = ["St Michael", "St Anne", "St Catherine", "St Nicholas", "All Saints", "the Holy Cross", "St Thomas", "St John", "St Mary", "St Andrew", "St Margaret", "St George"];
 const GEN_SHOPS = ["Mercer's shop", "Draper's shop", "Goldsmith's shop", "Cook-shop", "Chandler's shop", "Haberdasher's shop", "Spicer's shop", "Cordwainer's shop", "Bookseller's shop", "Glover's shop", "Shop"];
 GEN_BUILDINGS.push(...GEN_CITY);
-// ===== Magic in the towns (Dryrones) =====
+// ===== Magic in the towns (Conquest) =====
 // Mana comes from thought, and what a body can't hold seeps out as natural mana; a crowded place builds it up, and too much
 // brings a mana disaster. So the larger towns keep a bleed tower: it draws the excess off, stores it, and feeds the wards on
 // the walls and the lamps along the main streets. Transponders (thought-speaking crystals) reach across a town; a relay post
@@ -713,7 +713,7 @@ const GEN_MAGIC = [
 ];
 GEN_BUILDINGS.push(...GEN_MAGIC);
 
-// ===== Castles (Dryrones) =====
+// ===== Castles (Conquest) =====
 // A lord's keep: the great hall range (kitchen, buttery and pantry, the screens passage in from the forebuilding, the hall),
 // then the keep proper, three or four storeys: the guard hall and the lord's officers below; the great chamber, the lord's
 // and lady's rooms and the council chamber; the study, the magical workshop, the library and the ward room (every noble has
@@ -769,7 +769,7 @@ const GEN_CASTLE = [
 ];
 GEN_BUILDINGS.push(...GEN_CASTLE);
 
-// ===== The walled castle (Dryrones): a courtyard castle =====
+// ===== The walled castle (Conquest): a courtyard castle =====
 // The curtain wall (solid masonry, a square thick under the ranges built against it, two where it stands bare with a
 // wall-walk on top), a round tower at each corner with a spiral stair, guard rooms and a ward chamber at the top, a
 // gatehouse on the front with its gate passage, porter's lodge and guardroom (the portcullis winch above), and the ranges
