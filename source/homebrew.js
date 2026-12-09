@@ -54,8 +54,9 @@ function hbRow(kind, f) {
   f = f || {}; const on = Array.isArray(f.opts) && f.opts.length > 0;
   return `<div class="hbrow" data-hbrow="${kind}">
     <div class="frow tight">${!["rc", "bg"].includes(kind) ? `<label class="lvin"><span>Level</span><input type="number" min="1" max="20" class="hb-lv" value="${esc(f.lv || "")}"></label>` : ""}
-      <label class="grow"><span>${kind !== "rc" ? "Feature" : "Trait"}</span><input type="text" class="hb-n" value="${esc(f.n || "")}" placeholder="${kind === "sc" ? "e.g. Dragon Binding" : kind === "cl" ? "e.g. Extra Attack" : "e.g. Darkvision"}"></label>
+      <label class="grow"><span>${kind !== "rc" ? "Feature" : "Trait"}</span><input type="text" class="hb-n" value="${esc(f.n || "")}" placeholder="${esc(f.ph || (kind === "sc" ? "e.g. Dragon Binding" : kind === "cl" ? "e.g. Extra Attack" : "e.g. Darkvision"))}"></label>
       <button type="button" class="btn ghost small hbdel" data-act="hbdel" title="Remove">✕</button></div>
+    ${f.hint ? `<p class="hbhint">${esc(f.hint)}</p>` : ""}
     <div class="field"><textarea class="hb-d" rows="3" placeholder="What it does">${esc(f.d || "")}</textarea></div>
     ${mechEditorHtml(f.mech)}
     ${!["rc", "bg"].includes(kind) ? `<label class="check small hboptson"><input type="checkbox" class="hb-optson"${on ? " checked" : ""}> A list to choose from <small class="muted">(like Fighting Style: players pick on their sheet)</small></label>
@@ -63,14 +64,51 @@ function hbRow(kind, f) {
       <div class="hboptlist">${(on ? f.opts : [{}]).map(hbOptRow).join("")}</div><button type="button" class="btn ghost small" data-act="hboptadd">+ Add a choice</button></div>` : ""}
   </div>`;
 }
+// What a subclass usually gets at each level, per class (from the Homebrew Subclass Guide): a new subclass starts as
+// these rows, with the usual kind of feature as a hint. Rows left blank aren't saved.
+const SC_TEMPLATE = {
+  Artificer: [[3, "Spells", "Always-prepared spells at artificer levels 3, 5, 9, 13 and 17 (1st to 5th level), from outside the artificer list. They don't count against your prepared spells."], [3, "Tool Proficiency", "Proficiency with a kind of artisan's tools (or another of your choice if you have it)."], [3, "", "Combat: the feature that defines how this specialist plays."], [5, "Extra Attack", "Attack twice when you take the Attack action, or a combat bonus to the level 3 feature."], [9, "", "Upgrades the level 3 feature."], [15, "", "Upgrades the level 3 feature again."]],
+  Barbarian: [[3, "", "While you rage, you…"], [6, "", "Often defensive."], [10, "", "Often support or utility."], [14, "", "Combat, often while raging."]],
+  Bard: [[3, "", "Roleplay or new proficiencies."], [3, "", "Also at 3rd level: utility or combat."], [6, "", "Utility or combat."], [14, "", "Anything: the capstone of the college."]],
+  Cleric: [[1, "Domain Spells", "Two always-prepared spells at cleric levels 1, 3, 5, 7 and 9, from any list."], [1, "", "Proficiency or utility."], [1, "", "Also at 1st level: often defines the playstyle."], [2, "Channel Divinity: …", "You can use your Channel Divinity to…"], [6, "", "Often support."], [8, "Divine Strike / Potent Spellcasting", "Once a turn, a weapon hit deals an extra 1d8 (2d8 at 14th level) of the domain's damage type; or add your Wisdom modifier to cleric cantrip damage."], [17, "", "Often defensive, or upgrades earlier features."]],
+  Druid: [[2, "", "Often tied to Wild Shape."], [6, "", "Anything."], [10, "", "Combat."], [14, "", "Often defensive."]],
+  Fighter: [[3, "", "Defines the playstyle. (Some archetypes skip a tier.)"], [7, "", "Often utility."], [10, "", "Upgrades the level 3 feature."], [15, "", "Upgrades the level 3 feature, often with more uses."], [18, "", "Combat."]],
+  Monk: [[3, "", "Defines the tradition, usually utility. (Some just keep improving this feature.)"], [6, "", "Often utility."], [11, "", "Combat utility."], [17, "", "The tradition at its peak: many times a turn, or a high ki cost. Combat."]],
+  Paladin: [[3, "Tenets of the Oath", "Four tenets the paladin swears to."], [3, "Oath Spells", "Two oath spells at paladin levels 3, 5, 9, 13 and 17, from any list."], [3, "Channel Divinity", "Two options: one for combat, one for combat or roleplay."], [7, "Aura of …", "Often support or utility. Its range grows to 30 feet at 18th level."], [15, "", "Anything."], [20, "", "Capstone: as an action, transform for 1 minute (often movement, a glow, combat and utility). Once per long rest."]],
+  Ranger: [[3, "Magic", "An extra spell known at ranger levels 3, 5, 9, 13 and 17, from outside the ranger list. They don't count against your spells known."], [3, "", "Combat, often with extra damage."], [3, "", "Also at 3rd level: utility, if it has one."], [7, "", "Defence or mobility."], [11, "", "Combat, often many of something (attacks or summons)."], [15, "", "Often defensive."]],
+  Rogue: [[3, "", "Roleplay."], [3, "", "Also at 3rd level: combat."], [9, "", "Often utility or roleplay."], [13, "", "Utility."], [17, "", "The archetype at its peak."]],
+  Sorcerer: [[1, "Magic", "Optional: extra spells at 1st, 3rd, 5th, 7th and 9th level that can't be swapped except for others of the same school and list."], [1, "Quirks", "Optional: a d6 table of flavour quirks to roll or pick."], [1, "", "Often a minor effect, for flavour."], [6, "", "Often defensive."], [14, "", "Often a transformation, often with flight or mobility."], [18, "", "Once per long rest, or spend sorcery points for…"]],
+  Warlock: [[1, "Expanded Spell List", "Two extra spells for each spell level 1 to 5, added to your warlock list, from outside it."], [1, "", "Defines the playstyle."], [6, "", "Often defensive."], [10, "", "Often buffs the level 1 feature."], [14, "", "Strong but limited."]],
+  Wizard: [[2, "Savant", "Copying spells of the school costs half the gold and time, or another boon to how you learn spells."], [2, "", "Also at 2nd level: defines the playstyle."], [6, "", "Often utility."], [10, "", "Often utility."], [14, "", "Often upgrades the level 2 feature."]],
+};
+const scTemplate = cls => (SC_TEMPLATE[cls] || []).map(([lv, n, hint]) => ({ lv, ph: n || "Name this feature", hint: `Level ${lv}: ${hint}` }));
+const scLevels = cls => [...new Set((SC_TEMPLATE[cls] || []).map(t => t[0]))].join(" / ");
 function subclassFields(e) {
-  const sc = e.subclass || {}, names = SRD_CLASS_NAMES(), cls = sc.cls || "";
-  const feats = (sc.features || []).length ? sc.features : [{ lv: (classFeats(cls) || {}).subLv || 3 }];
+  const sc = e.subclass || {}, names = SRD_CLASS_NAMES(), cls = sc.cls || names[0] || "";
+  const feats = (sc.features || []).length ? sc.features : scTemplate(cls).length ? scTemplate(cls) : [{ lv: (classFeats(cls) || {}).subLv || 3 }];
   return `<div class="frow"><label><span>For the class</span><select id="sc-cls">${names.map(n => `<option${n === cls ? " selected" : ""}>${n}</option>`).join("")}${cls && !names.includes(cls) ? `<option selected>${esc(cls)}</option>` : ""}</select></label>
       <p class="muted small grow">Players of this class can pick it in their level-up choices, and the sheet's fill button adds its features as they reach each level.</p></div>
+    <p class="muted small" id="sc-tplnote">${scLevels(cls) ? `${esc(cls)} subclass features usually come at levels ${scLevels(cls)}.` : ""}</p>
     <div id="sc-rows" class="hbrows">${feats.map(f => hbRow("sc", f)).join("")}</div>
-    <button type="button" class="btn ghost small" data-act="hbadd" data-v="sc">+ Add a feature</button>`;
+    <div class="frow tight"><button type="button" class="btn ghost small" data-act="hbadd" data-v="sc">+ Add a feature</button><button type="button" class="btn ghost small" data-act="sctpl" title="Add the usual feature levels for this class">Fill in the template</button></div>`;
 }
+// Fill the template in: rows you've written stay; empty ones go; the usual levels you haven't covered come back.
+const hbRowEmpty = r => !r.querySelector(".hb-n").value.trim() && !r.querySelector("textarea.hb-d").value.trim();
+function scFillTemplate(swapOnly) {
+  const box = $("#sc-rows"), cls = ($("#sc-cls") || {}).value; if (!box) return;
+  const rows = [...box.querySelectorAll(":scope > .hbrow")];
+  if (swapOnly && rows.some(r => !hbRowEmpty(r))) return;
+  rows.filter(hbRowEmpty).forEach(r => r.remove());
+  box.querySelectorAll(":scope > .hbrow > .hbhint").forEach(h => h.remove()); // hints from another class's template
+  const have = {}; [...box.querySelectorAll(":scope > .hbrow .hb-lv")].forEach(i => { const l = Number(i.value) || 0; have[l] = (have[l] || 0) + 1; });
+  const add = []; scTemplate(cls).forEach(t => { if (have[t.lv]) have[t.lv]--; else add.push(t); });
+  add.forEach(t => { box.insertAdjacentHTML("beforeend", hbRow("sc", t)); richify(box.lastElementChild.querySelector("textarea"), { tools: "small", base: 3 }); });
+  [...box.querySelectorAll(":scope > .hbrow")].map((r, i) => [Number(r.querySelector(".hb-lv").value) || 99, i, r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([, , r]) => box.appendChild(r));
+  const note = $("#sc-tplnote"); if (note) note.textContent = scLevels(cls) ? `${cls} subclass features usually come at levels ${scLevels(cls)}.` : "";
+  if (!swapOnly && !add.length) toast("Every usual level already has a feature.");
+}
+// Picking another class while nothing is written yet swaps in that class's template.
+document.addEventListener("change", ev => { if (ev.target && ev.target.id === "sc-cls") scFillTemplate(true); });
 function raceFields(e) {
   const r = e.race || {};
   return `<div class="frow"><label><span>Size</span><select id="rc-size">${["Small", "Medium", "Large"].map(s => `<option${s === (r.size || "Medium") ? " selected" : ""}>${s}</option>`).join("")}</select></label>

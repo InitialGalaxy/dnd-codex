@@ -2419,6 +2419,7 @@ document.addEventListener("click", async ev => {
   else if (a === "editbook") location.hash = "bookedit-" + v;
   else if (a === "newbook") beNewBook();
   else if (a === "hbadd") hbAddRow(v);
+  else if (a === "sctpl") scFillTemplate(false);
   else if (a === "hboptadd") { const box = el.parentElement.querySelector(".hboptlist"); box.insertAdjacentHTML("beforeend", hbOptRow({})); const n = box.lastElementChild.querySelector(".hbo-n"); if (n) n.focus(); }
   else if (a === "hboptdel") { const row = el.closest(".hbopt"); if (row) row.remove(); }
   else if (a === "spimport") spellImportApply();
