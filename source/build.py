@@ -8,3 +8,13 @@ open('index.html','w').write(s)
 loc=s.replace('<title>DnD Codex</title>','<title>DnD Codex</title>\n<script id="codex-local">window.__CODEX_LOCAL = true;</script>')
 open('DnD Codex.html','w').write(loc)
 print(len(s), len(loc))
+
+# Guard: an unclosed { in the styles silently breaks every style after it. Stop the build if braces don't balance.
+import re as _re
+for _m in _re.finditer(r'<style[^>]*>(.*?)</style>', open('shell.html', encoding='utf-8').read(), _re.S):
+    _css = _re.sub(r'"[^"\n]*"|\'[^\'\n]*\'', '""', _re.sub(r'/\*.*?\*/', '', _m.group(1), flags=_re.S))
+    _d = 0
+    for _ch in _css:
+        _d += (_ch == '{') - (_ch == '}')
+        if _d < 0: break
+    if _d != 0: raise SystemExit(f"CSS braces don't balance in shell.html (off by {_d}); fix before shipping.")
