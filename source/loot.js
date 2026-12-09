@@ -16,7 +16,7 @@ function lootHtml(items, title, size) {
   return `<div class="loot">${title ? `<h3 class="loottitle">${esc(title)}</h3>` : ""}<div class="lootgrid">${items.map(i => `<div class="lootitem">
       <div class="lootimg">${i.ref && S.entries.has(i.ref) && S.entries.get(i.ref).image ? `<img src="${esc(S.entries.get(i.ref).image)}" alt="" loading="lazy">` : i.img && /^(https?:\/\/|\/_blob\/|images\/|data:image\/)/i.test(i.img) ? `<img src="${esc(i.img)}" alt="" loading="lazy">` : `<span aria-hidden="true">✦</span>`}</div>
       <div class="lootname">${(() => { const hit = i.ref && S.entries.has(i.ref) ? [i.ref] : [...S.entries].find(([, e]) => e.type === "item" && String(e.title).toLowerCase() === String(i.n).toLowerCase()); return hit && !READONLY ? `<a href="#entry-${esc(hit[0])}">${esc(i.n)}</a>` : esc(i.n); })()}</div>
-      <dl class="lootstats"><div><dt>DC</dt><dd>${esc(i.dc || "—")}</dd></div><div><dt>Available</dt><dd${hasFormula(i.qty) ? ` title="${esc(i.qty)}"` : ""}>${esc((size != null && size !== "" ? evalHarvest(i.qty, size) : i.qty) || "—")}</dd></div><div><dt>Weight</dt><dd${hasFormula(i.wt) ? ` title="${esc(i.wt)}"` : ""}>${esc((size != null && size !== "" ? evalHarvest(i.wt, size) : i.wt) || "—")}</dd></div></dl>
+      <dl class="lootstats"><div><dt>DC</dt><dd>${esc(i.dc || "—")}</dd></div><div><dt>Available</dt><dd${hasFormula(i.qty) ? ` title="${esc(i.qty)}"` : ""}>${esc((size != null && size !== "" ? evalQty(i.qty, size) : i.qty) || "—")}</dd></div><div><dt>Weight</dt><dd${hasFormula(i.wt) ? ` title="${esc(i.wt)}"` : ""}>${esc((size != null && size !== "" ? evalHarvest(i.wt, size) : i.wt) || "—")}</dd></div></dl>
     </div>`).join("")}</div></div>`;
 }
 // Editor rows for a creature's harvest table.
@@ -113,6 +113,8 @@ function evalHarvest(expr, size) {
   if (!/^[\d.+\-*/()]+$/.test(x)) return s;
   try { const v = Function('"use strict";return (' + x + ")")(); if (!isFinite(v)) return s; return String(Math.round(v * 100) / 100) + (unit ? " " + unit : ""); } catch (e) { return s; }
 }
+// How many parts a creature has: a formula's answer rounded to the nearest whole number (19.08 bones → 19).
+function evalQty(expr, size) { const v = evalHarvest(expr, size), n = Number(v); return v !== "" && isFinite(n) ? String(Math.round(n)) : v; }
 function lootCalcAll() {
   const rows = document.querySelectorAll("#loot-rows .lootrow");
   const sel = $("#loot-size"), sub = ($("#sb-subtitle") || {}).value;
@@ -125,7 +127,7 @@ function lootCalcAll() {
     const part = r.dataset.ref && S.entries.get(r.dataset.ref), ph = part ? harvestOf(part) : {};
     [["lt-qty", "lt-qcalc", "qty"], ["lt-wt", "lt-wcalc", "wt"]].forEach(([inp, out, key]) => {
       const v = r.querySelector("." + inp).value, o = r.querySelector("." + out);
-      if (o) o.textContent = hasFormula(v) ? "= " + evalHarvest(v, size) : part && v.trim() && v !== (ph[key] || "") ? "set by hand" : "";
+      if (o) o.textContent = hasFormula(v) ? "= " + (key === "qty" ? evalQty(v, size) : evalHarvest(v, size)) : part && v.trim() && v !== (ph[key] || "") ? "set by hand" : "";
     });
     const p = r.dataset.ref && S.entries.get(r.dataset.ref), rb = r.querySelector("[data-act=lootreset]");
     if (rb) { const h = p ? harvestOf(p) : {}; rb.style.display = !p || (r.querySelector(".lt-qty").value === (h.qty || "") && r.querySelector(".lt-wt").value === (h.wt || "")) ? "none" : ""; }

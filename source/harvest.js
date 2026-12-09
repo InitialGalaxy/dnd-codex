@@ -46,7 +46,7 @@ function hvState() {
   const size = creatureSizeNum(e), took = hv.took || {};
   const rows = (e.loot || []).filter(r => String(r.n || "").trim()).map(r => {
     const key = rowKey(r), part = r.ref && S.entries.get(r.ref), ph = part ? harvestOf(part) : {};
-    const avail = Math.max(0, Math.floor(Number(evalHarvest(r.qty || ph.qty || "1", size)) || 0)), left = Math.max(0, avail - (Number(took[key]) || 0));
+    const avail = Math.max(0, Math.round(Number(evalHarvest(r.qty || ph.qty || "1", size)) || 0)), left = Math.max(0, avail - (Number(took[key]) || 0));
     const dc = Number(String(r.dc || ph.dc || "").match(/\d+/)) || 0;
     return { r, key, part, name: part ? part.title : r.n, dc, left, wt: evalHarvest(r.wt || ph.wt || "", size), img: (part && part.image) || r.img || "" };
   }).sort((a, b) => a.dc - b.dc);
