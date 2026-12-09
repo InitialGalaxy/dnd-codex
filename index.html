@@ -8840,7 +8840,9 @@ function hInfo(ref, fallbackName) {
   const row = cr ? (cr.loot || []).find(r => rowKey(r) === p.key) : null;
   const partId = p.key.startsWith("n=") ? "" : p.key, part = partId ? S.entries.get(partId) : null;
   const partName = part ? part.title : row ? row.n : p.key.startsWith("n=") ? p.key.slice(2).replace(/^./, c => c.toUpperCase()) : "Part";
-  const name = cr ? `${cr.title} ${partName}` : fallbackName || partName;
+  // A creature's row can rename the part ("Tooth Whrool" for its Fang): show that name, keep the part for prices.
+  const shown = row && String(row.n || "").trim() ? String(row.n).trim() : partName;
+  const name = cr ? `${cr.title} ${shown}` : fallbackName || shown;
   const fx = Object.assign({}, (row && row.fx) || {});
   const traits = String((row && row.note) || "").split("\n").map(s => s.replace(/^[•\-*]\s*/, "").trim()).filter(Boolean);
   const each = (row && row.val ? parseGp(row.val) : 0) || partPrice(cr, row, part || { title: partName }).each;
@@ -9352,7 +9354,7 @@ function hvState() {
     const key = rowKey(r), part = r.ref && S.entries.get(r.ref), ph = part ? harvestOf(part) : {};
     const avail = Math.max(0, Math.round(Number(evalHarvest(r.qty || ph.qty || "1", size)) || 0)), left = Math.max(0, avail - (Number(took[key]) || 0));
     const dc = Number(String(r.dc || ph.dc || "").match(/\d+/)) || 0;
-    return { r, key, part, name: part ? part.title : r.n, dc, left, wt: evalHarvest(r.wt || ph.wt || "", size), img: (part && part.image) || r.img || "" };
+    return { r, key, part, name: String(r.n || "").trim() || (part ? part.title : ""), dc, left, wt: evalHarvest(r.wt || ph.wt || "", size), img: (part && part.image) || r.img || "" };
   }).sort((a, b) => a.dc - b.dc);
   return { t, c, e, tool, prof, pb, gb, mut, hTot, bTot, cap, rows };
 }
@@ -23462,7 +23464,7 @@ function crateCardHtml(p) {
   const src = p.src.map(({ cid, c, r }) => {
     const ref = hRef(cid, rowKey(r), 3), m = matFx(ref), bonus = m ? matLines(Object.assign({}, m, { dur: mdNum((r.fx || {}).dur) })).join(" · ") : "";
     const traits = String(r.note || "").split("\n").map(x => x.replace(/^[•\-*]\s*/, "").trim()).filter(Boolean).join(" ");
-    return `<div class="ccsrc"><a href="#entry-${esc(cid)}">${esc(c.title)} ${esc(p.name)}</a><span class="ccbn">${esc(bonus || "—")}</span>
+    return `<div class="ccsrc"><a href="#entry-${esc(cid)}">${esc(c.title)} ${esc(String(r.n || "").trim() || p.name)}</a><span class="ccbn">${esc(bonus || "—")}</span>
       <em>${esc([traits, (r.val ? r.val : gpText(partPrice(c, r, S.entries.get(r.ref)).each)) + " each", r.dc ? "DC " + r.dc : "", r.qty ? "Available " + evalQty(r.qty, creatureSizeNum(c)) : ""].filter(Boolean).join(" · "))}</em></div>`; }).join("");
   return `<div class="cratecard">
     <div class="cchead"><div>${e && e.image ? `<img class="ccimg" src="${esc(e.image)}" alt="">` : ""}</div><div><h3>${esc(p.name)}</h3><p class="ccsub">Harvested part${e ? "" : " · named on a creature only"}</p></div></div>

@@ -34,7 +34,9 @@ function hInfo(ref, fallbackName) {
   const row = cr ? (cr.loot || []).find(r => rowKey(r) === p.key) : null;
   const partId = p.key.startsWith("n=") ? "" : p.key, part = partId ? S.entries.get(partId) : null;
   const partName = part ? part.title : row ? row.n : p.key.startsWith("n=") ? p.key.slice(2).replace(/^./, c => c.toUpperCase()) : "Part";
-  const name = cr ? `${cr.title} ${partName}` : fallbackName || partName;
+  // A creature's row can rename the part ("Tooth Whrool" for its Fang): show that name, keep the part for prices.
+  const shown = row && String(row.n || "").trim() ? String(row.n).trim() : partName;
+  const name = cr ? `${cr.title} ${shown}` : fallbackName || shown;
   const fx = Object.assign({}, (row && row.fx) || {});
   const traits = String((row && row.note) || "").split("\n").map(s => s.replace(/^[•\-*]\s*/, "").trim()).filter(Boolean);
   const each = (row && row.val ? parseGp(row.val) : 0) || partPrice(cr, row, part || { title: partName }).each;
