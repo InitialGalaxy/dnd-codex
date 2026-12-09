@@ -5,7 +5,7 @@
 // Weapons and armour have durability from A Merchant's Guide to Deadly Monsters; item.dur = { extra, unbreak }.
 // A pack slot keeps its own state: slot.dur (current, empty = full), slot.unbreak, slot.mats = [h: refs].
 // A codex item's permanent materials are item.mats = [h: refs].
-const QUAL = [null, { n: "Crude", m: 0.5 }, { n: "Poor", m: 0.75 }, { n: "Common", m: 1 }, { n: "Fine", m: 1.5 }, { n: "Exquisite", m: 2.5 }];
+const QUAL = [null, { n: "Crude", m: 0.3 }, { n: "Poor", m: 0.7 }, { n: "Common", m: 1 }, { n: "Fine", m: 1.5 }, { n: "Exquisite", m: 2 }];
 const qClamp = q => Math.max(1, Math.min(5, Math.round(Number(q) || 3)));
 const qDur = q => (q >= 5 ? 2 : q >= 4 ? 1 : 0);
 const starsHtml = q => `<span class="qstars q${q}" aria-label="${q} of 5 stars, ${QUAL[q].n}">${"★".repeat(q)}<span class="qoff">${"★".repeat(5 - q)}</span></span>`;
@@ -36,7 +36,7 @@ function hInfo(ref, fallbackName) {
   const name = cr ? `${cr.title} ${partName}` : fallbackName || partName;
   const fx = Object.assign({}, (row && row.fx) || {});
   const traits = String((row && row.note) || "").split("\n").map(s => s.replace(/^[•\-*]\s*/, "").trim()).filter(Boolean);
-  const each = (row && row.val ? parseGp(row.val) : 0) || parseGp(((part || {}).item || {}).stats && part.item.stats.cost);
+  const each = (row && row.val ? parseGp(row.val) : 0) || (cr && row ? partPrice(cr, row, part).each : partBase(part, partName));
   const ph = part ? harvestOf(part) : {}, wtExpr = (row && row.wt) || ph.wt || "";
   const wt = cr && typeof evalHarvest === "function" ? evalHarvest(wtExpr, creatureSizeNum(cr)) : wtExpr;
   return { p, q: p.q, cr, crId: p.crId, row, part, partId, partName, name, fx, traits, value: each * QUAL[p.q].m, wt: String(wt || "").trim(), image: (part && part.image) || (row && row.img) || "" };
@@ -198,7 +198,7 @@ function lootMatHtml(i) {
   const brief = [i.val || "", i.note ? "traits" : "", ...matLines({ dur: mdNum(f.dur), hit: mdNum(f.hit), dmg: mdNum(f.dmg), el: f.el || "", elt: f.elt || "", custom: f.custom ? "ability" : "" })].filter(Boolean).join(" · ");
   return `<details class="ltmat"><summary>Value, traits and crafting bonuses${brief ? ` <small class="ltbrief">${esc(brief)}</small>` : ""}</summary>
     <div class="ltmgrid">
-      <label><span>Value each</span><input type="text" class="lt-val" value="${esc(i.val || "")}" placeholder="8 gp"></label>
+      <label><span>Value each <small class="muted">blank = worked out</small></span><input type="text" class="lt-val" value="${esc(i.val || "")}" placeholder="${esc(LOOT_CR ? gpText(partPrice(LOOT_CR, i, i.ref && S.entries.get(i.ref)).each) + " (worked out)" : "8 gp")}"></label>
       <label class="wide"><span>Species traits <small class="muted">one per line</small></span><textarea class="lt-note" rows="2" placeholder="Dense and heavy; prized for hafts">${esc(i.note || "")}</textarea></label>
       ${n("lt-fdur", f.dur, "+0", "Durability")}${n("lt-fhit", f.hit, "+0", "To hit")}${n("lt-fdmg", f.dmg, "+0", "Damage")}
       <label><span>Elemental</span><span class="ltel"><input type="text" class="lt-fel" value="${esc(f.el || "")}" placeholder="1d4"><select class="lt-felt"><option value=""></option>${EL_TYPES.map(t => `<option${f.elt === t ? " selected" : ""}>${t}</option>`).join("")}</select></span></label>
@@ -247,3 +247,39 @@ document.addEventListener("click", ev => {
   else { const s = $("#it-matsel"), o = s.selectedOptions[0]; if (!s.value) return; ITMATS.push(hRef(o.dataset.cr, s.value, $("#it-matq").value)); s.value = ""; }
   $("#it-mats").innerHTML = itMatsHtml();
 }, true);
+
+// ----- What a part sells for -----
+// Base: what the same part of a deer fetches at market (a good pair of antlers 3 sp, a whole deer about 1 gp),
+// per unit as the harvest tables count them (meat in 10 lb cuts, hides and scales in pieces, bones in bundles).
+// A part's own Cost (Items → Harvested parts) replaces the default. Monster cores and the magic organs are special:
+// they have no default; give them a cost by hand.
+const PART_BASE = { "raw meat": 0.1, "meat": 0.1, "pelt": 0.05, "hide": 0.05, "scales": 0.05, "bones": 0.05, "antlers": 0.15, "horn": 0.15, "horns": 0.15,
+  "tusks": 0.5, "tusk": 0.5, "claw": 0.05, "claws": 0.05, "talon": 0.05, "talons": 0.05, "fangs": 0.03, "teeth": 0.03, "skull": 0.05, "brain": 0.02,
+  "eyes": 0.01, "heart": 0.03, "liver": 0.02, "feathers": 0.03, "spines": 0.03, "stingers": 0.04, "sinew": 0.02, "hooves": 0.01 };
+function partBase(part, name) {
+  const own = parseGp(((part || {}).item || {}).stats && part.item.stats.cost); if (own) return own;
+  return PART_BASE[String((part && part.title) || name || "").trim().toLowerCase()] || 0;
+}
+// Danger: the value doubles every 2½ CR (CR 0 ×1, CR 5 ×4, CR 10 ×16, CR 20 ×256).
+const crMult = cr => { const n = typeof crNum === "function" ? crNum(cr) : parseFloat(cr); return n > 0 ? Math.pow(2, n / 2.5) : 1; };
+// How hard the creature is to find.
+const CR_RARITY = [["common", "Common", 1], ["uncommon", "Uncommon", 1.25], ["rare", "Rare", 1.5], ["veryrare", "Very rare", 1.75], ["legendary", "Legendary", 2]];
+const rarityMult = r => (CR_RARITY.find(x => x[0] === r) || CR_RARITY[0])[2];
+// Crafting bonuses add a flat amount: +1 durability 2 sp; to hit or damage +1 1 gp, +2 4 gp, +3 15 gp;
+// elemental damage per die d4 5 sp, d6 1 gp, d8 2 gp, d10 3 gp, d12 4 gp; a custom ability 2 gp.
+function traitPremium(fx) {
+  fx = fx || {}; let t = 0;
+  const step = v => { v = Math.abs(mdNum(v)); return v >= 3 ? 15 * Math.pow(4, v - 3) : [0, 1, 4][v]; };
+  t += Math.max(0, mdNum(fx.dur)) * 0.2 + step(fx.hit) + step(fx.dmg);
+  const m = String(fx.el || "").match(/(\d*)\s*d\s*(\d+)/i); if (m) t += (Number(m[1]) || 1) * ({ 4: 0.5, 6: 1, 8: 2, 10: 3, 12: 4 }[m[2]] || 1);
+  if (String(fx.custom || "").trim()) t += 2;
+  return t;
+}
+// Value of one part at Common quality (quality multiplies on top: Crude ×0.3, Poor ×0.7, Fine ×1.5, Exquisite ×2).
+function partPrice(cr, row, part) {
+  const base = partBase(part, row && row.n), c = crMult(((cr || {}).statblock || {}).cr), r = rarityMult((cr || {}).lootRarity), t = traitPremium(row && row.fx);
+  return { base, cr: c, rarity: r, trait: t, each: Math.round((base * c * r + t) * 100) / 100 };
+}
+
+// The creature being edited, so each harvest row can show the price it works out to.
+let LOOT_CR = null;

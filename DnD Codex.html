@@ -8415,11 +8415,13 @@ function lootRow(i) {
     ${lootMatHtml(i)}</div>`;
 }
 function lootFields(e) {
+  LOOT_CR = e;
   return `<p class="muted small">What can be butchered from this creature. Shows as loot cards under its stat block. Numbers you change here only affect this creature.</p>
     <div class="frow tight"><label><span>Size for harvesting</span><select id="loot-size"><option value="">From the stat block (${esc(sizeFromSubtitle(((e.statblock || {}).subtitle)) || "Medium")})</option>${SIZES.map(s => `<option${e.lootSize === s ? " selected" : ""}>${s}</option>`).join("")}</select></label>
       <div id="loot-gargwrap" class="gargpick"${creatureSize(e) === "Gargantuan" ? "" : " hidden"}><span class="flabel">How gargantuan? <strong id="loot-gargval">${gargClamp(e.lootGarg)}</strong></span>
         <div class="gargslide"><small id="loot-garglo">${gargRange()[0]}</small><input id="loot-garg" type="range" min="${gargRange()[0]}" max="${gargRange()[1]}" step="1" value="${gargClamp(e.lootGarg)}" aria-label="Size value for this Gargantuan creature"><small id="loot-garghi">${gargRange()[1]}</small></div></div>
       <p class="muted small grow">Available and weight start as the part's formula (like “1 × size”) and work out from this size. Type a plain number to set one by hand; ↺ puts the formula back.</p></div>
+    <div class="frow tight"><label><span>How rare is this creature? <small class="muted">sets the price of its parts</small></span><select id="loot-rarity">${CR_RARITY.map(([k, l, m]) => `<option value="${k}"${(e.lootRarity || "common") === k ? " selected" : ""}>${l} ×${m}</option>`).join("")}</select></label></div>
     <div id="loot-suggest" class="lootsugs"></div>
     <div class="frow tight"><label class="grow"><span class="sr">Add a harvested part</span><input id="loot-addname" type="text" list="loot-partlist" placeholder="Add any harvested part by name…" autocomplete="off"></label><button type="button" class="btn ghost small" data-act="lootaddname">Add</button></div>
     <datalist id="loot-partlist"></datalist>
@@ -8689,7 +8691,7 @@ document.addEventListener("click", ev => {
 // Weapons and armour have durability from A Merchant's Guide to Deadly Monsters; item.dur = { extra, unbreak }.
 // A pack slot keeps its own state: slot.dur (current, empty = full), slot.unbreak, slot.mats = [h: refs].
 // A codex item's permanent materials are item.mats = [h: refs].
-const QUAL = [null, { n: "Crude", m: 0.5 }, { n: "Poor", m: 0.75 }, { n: "Common", m: 1 }, { n: "Fine", m: 1.5 }, { n: "Exquisite", m: 2.5 }];
+const QUAL = [null, { n: "Crude", m: 0.3 }, { n: "Poor", m: 0.7 }, { n: "Common", m: 1 }, { n: "Fine", m: 1.5 }, { n: "Exquisite", m: 2 }];
 const qClamp = q => Math.max(1, Math.min(5, Math.round(Number(q) || 3)));
 const qDur = q => (q >= 5 ? 2 : q >= 4 ? 1 : 0);
 const starsHtml = q => `<span class="qstars q${q}" aria-label="${q} of 5 stars, ${QUAL[q].n}">${"★".repeat(q)}<span class="qoff">${"★".repeat(5 - q)}</span></span>`;
@@ -8720,7 +8722,7 @@ function hInfo(ref, fallbackName) {
   const name = cr ? `${cr.title} ${partName}` : fallbackName || partName;
   const fx = Object.assign({}, (row && row.fx) || {});
   const traits = String((row && row.note) || "").split("\n").map(s => s.replace(/^[•\-*]\s*/, "").trim()).filter(Boolean);
-  const each = (row && row.val ? parseGp(row.val) : 0) || parseGp(((part || {}).item || {}).stats && part.item.stats.cost);
+  const each = (row && row.val ? parseGp(row.val) : 0) || (cr && row ? partPrice(cr, row, part).each : partBase(part, partName));
   const ph = part ? harvestOf(part) : {}, wtExpr = (row && row.wt) || ph.wt || "";
   const wt = cr && typeof evalHarvest === "function" ? evalHarvest(wtExpr, creatureSizeNum(cr)) : wtExpr;
   return { p, q: p.q, cr, crId: p.crId, row, part, partId, partName, name, fx, traits, value: each * QUAL[p.q].m, wt: String(wt || "").trim(), image: (part && part.image) || (row && row.img) || "" };
@@ -8882,7 +8884,7 @@ function lootMatHtml(i) {
   const brief = [i.val || "", i.note ? "traits" : "", ...matLines({ dur: mdNum(f.dur), hit: mdNum(f.hit), dmg: mdNum(f.dmg), el: f.el || "", elt: f.elt || "", custom: f.custom ? "ability" : "" })].filter(Boolean).join(" · ");
   return `<details class="ltmat"><summary>Value, traits and crafting bonuses${brief ? ` <small class="ltbrief">${esc(brief)}</small>` : ""}</summary>
     <div class="ltmgrid">
-      <label><span>Value each</span><input type="text" class="lt-val" value="${esc(i.val || "")}" placeholder="8 gp"></label>
+      <label><span>Value each <small class="muted">blank = worked out</small></span><input type="text" class="lt-val" value="${esc(i.val || "")}" placeholder="${esc(LOOT_CR ? gpText(partPrice(LOOT_CR, i, i.ref && S.entries.get(i.ref)).each) + " (worked out)" : "8 gp")}"></label>
       <label class="wide"><span>Species traits <small class="muted">one per line</small></span><textarea class="lt-note" rows="2" placeholder="Dense and heavy; prized for hafts">${esc(i.note || "")}</textarea></label>
       ${n("lt-fdur", f.dur, "+0", "Durability")}${n("lt-fhit", f.hit, "+0", "To hit")}${n("lt-fdmg", f.dmg, "+0", "Damage")}
       <label><span>Elemental</span><span class="ltel"><input type="text" class="lt-fel" value="${esc(f.el || "")}" placeholder="1d4"><select class="lt-felt"><option value=""></option>${EL_TYPES.map(t => `<option${f.elt === t ? " selected" : ""}>${t}</option>`).join("")}</select></span></label>
@@ -8931,6 +8933,42 @@ document.addEventListener("click", ev => {
   else { const s = $("#it-matsel"), o = s.selectedOptions[0]; if (!s.value) return; ITMATS.push(hRef(o.dataset.cr, s.value, $("#it-matq").value)); s.value = ""; }
   $("#it-mats").innerHTML = itMatsHtml();
 }, true);
+
+// ----- What a part sells for -----
+// Base: what the same part of a deer fetches at market (a good pair of antlers 3 sp, a whole deer about 1 gp),
+// per unit as the harvest tables count them (meat in 10 lb cuts, hides and scales in pieces, bones in bundles).
+// A part's own Cost (Items → Harvested parts) replaces the default. Monster cores and the magic organs are special:
+// they have no default; give them a cost by hand.
+const PART_BASE = { "raw meat": 0.1, "meat": 0.1, "pelt": 0.05, "hide": 0.05, "scales": 0.05, "bones": 0.05, "antlers": 0.15, "horn": 0.15, "horns": 0.15,
+  "tusks": 0.5, "tusk": 0.5, "claw": 0.05, "claws": 0.05, "talon": 0.05, "talons": 0.05, "fangs": 0.03, "teeth": 0.03, "skull": 0.05, "brain": 0.02,
+  "eyes": 0.01, "heart": 0.03, "liver": 0.02, "feathers": 0.03, "spines": 0.03, "stingers": 0.04, "sinew": 0.02, "hooves": 0.01 };
+function partBase(part, name) {
+  const own = parseGp(((part || {}).item || {}).stats && part.item.stats.cost); if (own) return own;
+  return PART_BASE[String((part && part.title) || name || "").trim().toLowerCase()] || 0;
+}
+// Danger: the value doubles every 2½ CR (CR 0 ×1, CR 5 ×4, CR 10 ×16, CR 20 ×256).
+const crMult = cr => { const n = typeof crNum === "function" ? crNum(cr) : parseFloat(cr); return n > 0 ? Math.pow(2, n / 2.5) : 1; };
+// How hard the creature is to find.
+const CR_RARITY = [["common", "Common", 1], ["uncommon", "Uncommon", 1.25], ["rare", "Rare", 1.5], ["veryrare", "Very rare", 1.75], ["legendary", "Legendary", 2]];
+const rarityMult = r => (CR_RARITY.find(x => x[0] === r) || CR_RARITY[0])[2];
+// Crafting bonuses add a flat amount: +1 durability 2 sp; to hit or damage +1 1 gp, +2 4 gp, +3 15 gp;
+// elemental damage per die d4 5 sp, d6 1 gp, d8 2 gp, d10 3 gp, d12 4 gp; a custom ability 2 gp.
+function traitPremium(fx) {
+  fx = fx || {}; let t = 0;
+  const step = v => { v = Math.abs(mdNum(v)); return v >= 3 ? 15 * Math.pow(4, v - 3) : [0, 1, 4][v]; };
+  t += Math.max(0, mdNum(fx.dur)) * 0.2 + step(fx.hit) + step(fx.dmg);
+  const m = String(fx.el || "").match(/(\d*)\s*d\s*(\d+)/i); if (m) t += (Number(m[1]) || 1) * ({ 4: 0.5, 6: 1, 8: 2, 10: 3, 12: 4 }[m[2]] || 1);
+  if (String(fx.custom || "").trim()) t += 2;
+  return t;
+}
+// Value of one part at Common quality (quality multiplies on top: Crude ×0.3, Poor ×0.7, Fine ×1.5, Exquisite ×2).
+function partPrice(cr, row, part) {
+  const base = partBase(part, row && row.n), c = crMult(((cr || {}).statblock || {}).cr), r = rarityMult((cr || {}).lootRarity), t = traitPremium(row && row.fx);
+  return { base, cr: c, rarity: r, trait: t, each: Math.round((base * c * r + t) * 100) / 100 };
+}
+
+// The creature being edited, so each harvest row can show the price it works out to.
+let LOOT_CR = null;
 
 // ---------- Butchering a dead creature on the tabletop (A Merchant's Guide to Deadly Monsters) ----------
 // A Harvest button sits on a dead, non-humanoid creature when a player's token with Butchering & Harvesting Tools
@@ -23085,13 +23123,13 @@ function crateParts(D) {
 }
 function crateCardHtml(p) {
   const e = p.e, h = e ? harvestOf(e) : {}, first = (p.src[0] || {}).r || {}, canEdit = !READONLY && S.db;
-  const cost = e ? costText((e.item || {}).stats) : "";
+  const own = e ? costText((e.item || {}).stats) : "", def = partBase(e, p.name), cost = own || (def ? gpText(def) + " (deer)" : "");
   const lore = e && (e.item || {}).lore ? `<p class="ccflav">${esc(e.item.lore)}</p>` : "", note = e ? harvestBody(e) : "";
   const src = p.src.map(({ cid, c, r }) => {
     const ref = hRef(cid, rowKey(r), 3), m = matFx(ref), bonus = m ? matLines(Object.assign({}, m, { dur: mdNum((r.fx || {}).dur) })).join(" · ") : "";
     const traits = String(r.note || "").split("\n").map(x => x.replace(/^[•\-*]\s*/, "").trim()).filter(Boolean).join(" ");
     return `<div class="ccsrc"><a href="#entry-${esc(cid)}">${esc(c.title)} ${esc(p.name)}</a><span class="ccbn">${esc(bonus || "—")}</span>
-      <em>${esc([traits, r.val ? r.val + " each" : "", r.dc ? "DC " + r.dc : "", r.qty ? "Available " + evalHarvest(r.qty, creatureSizeNum(c)) : ""].filter(Boolean).join(" · "))}</em></div>`; }).join("");
+      <em>${esc([traits, (r.val ? r.val : gpText(partPrice(c, r, S.entries.get(r.ref)).each)) + " each", r.dc ? "DC " + r.dc : "", r.qty ? "Available " + evalHarvest(r.qty, creatureSizeNum(c)) : ""].filter(Boolean).join(" · "))}</em></div>`; }).join("");
   return `<div class="cratecard">
     <div class="cchead"><div>${e && e.image ? `<img class="ccimg" src="${esc(e.image)}" alt="">` : ""}</div><div><h3>${esc(p.name)}</h3><p class="ccsub">Harvested part${e ? "" : " · named on a creature only"}</p></div></div>
     <div class="ccfacts"><div><span>Harvest DC</span>${esc(h.dc || first.dc || "—")}</div><div><span>Weight</span>${esc(h.wt || first.wt || "—")}</div><div><span>Base value</span>${esc(cost || "—")}</div></div>
@@ -26747,7 +26785,7 @@ async function saveEntry(form) {
   if (type === "background") doc.bg = readBgFields(); else delete doc.bg;
   if (type === "feat") { doc.feat = readFeatFields(); syncSections("ft"); doc.body = serializeFeatures(DRAFT.ft); } else delete doc.feat;
   if (type === "class") doc.cls = readClassFields(); else delete doc.cls;
-  if (type === "creature") { const loot = readLootFields(); if (loot.length) doc.loot = loot; else delete doc.loot; const ls = ($("#loot-size") || {}).value; if (ls) doc.lootSize = ls; else delete doc.lootSize; const ssr = readSsFields(id ? S.entries.get(id) : null); if (ssr) doc.shapeshift = ssr; else delete doc.shapeshift; const bh = readBhFields(); if (bh) doc.behemoth = bh; else if (isBehemothTags(doc.tags)) delete doc.behemoth; if (creatureSize(doc) === "Gargantuan" && $("#loot-garg")) doc.lootGarg = Number($("#loot-garg").value); else delete doc.lootGarg; }
+  if (type === "creature") { const lr = ($("#loot-rarity") || {}).value; if (lr && lr !== "common") doc.lootRarity = lr; else delete doc.lootRarity; const loot = readLootFields(); if (loot.length) doc.loot = loot; else delete doc.loot; const ls = ($("#loot-size") || {}).value; if (ls) doc.lootSize = ls; else delete doc.lootSize; const ssr = readSsFields(id ? S.entries.get(id) : null); if (ssr) doc.shapeshift = ssr; else delete doc.shapeshift; const bh = readBhFields(); if (bh) doc.behemoth = bh; else if (isBehemothTags(doc.tags)) delete doc.behemoth; if (creatureSize(doc) === "Gargantuan" && $("#loot-garg")) doc.lootGarg = Number($("#loot-garg").value); else delete doc.lootGarg; }
   if (type === "partset") doc.partset = readPartsetFields(); else delete doc.partset;
   if (type === "handout") { doc.handout = readHandoutFields(); doc.body = $("#ho-body").value; } else delete doc.handout;
   if (form.dataset.source && !doc.source) doc.source = form.dataset.source;

@@ -382,13 +382,13 @@ function crateParts(D) {
 }
 function crateCardHtml(p) {
   const e = p.e, h = e ? harvestOf(e) : {}, first = (p.src[0] || {}).r || {}, canEdit = !READONLY && S.db;
-  const cost = e ? costText((e.item || {}).stats) : "";
+  const own = e ? costText((e.item || {}).stats) : "", def = partBase(e, p.name), cost = own || (def ? gpText(def) + " (deer)" : "");
   const lore = e && (e.item || {}).lore ? `<p class="ccflav">${esc(e.item.lore)}</p>` : "", note = e ? harvestBody(e) : "";
   const src = p.src.map(({ cid, c, r }) => {
     const ref = hRef(cid, rowKey(r), 3), m = matFx(ref), bonus = m ? matLines(Object.assign({}, m, { dur: mdNum((r.fx || {}).dur) })).join(" · ") : "";
     const traits = String(r.note || "").split("\n").map(x => x.replace(/^[•\-*]\s*/, "").trim()).filter(Boolean).join(" ");
     return `<div class="ccsrc"><a href="#entry-${esc(cid)}">${esc(c.title)} ${esc(p.name)}</a><span class="ccbn">${esc(bonus || "—")}</span>
-      <em>${esc([traits, r.val ? r.val + " each" : "", r.dc ? "DC " + r.dc : "", r.qty ? "Available " + evalHarvest(r.qty, creatureSizeNum(c)) : ""].filter(Boolean).join(" · "))}</em></div>`; }).join("");
+      <em>${esc([traits, (r.val ? r.val : gpText(partPrice(c, r, S.entries.get(r.ref)).each)) + " each", r.dc ? "DC " + r.dc : "", r.qty ? "Available " + evalHarvest(r.qty, creatureSizeNum(c)) : ""].filter(Boolean).join(" · "))}</em></div>`; }).join("");
   return `<div class="cratecard">
     <div class="cchead"><div>${e && e.image ? `<img class="ccimg" src="${esc(e.image)}" alt="">` : ""}</div><div><h3>${esc(p.name)}</h3><p class="ccsub">Harvested part${e ? "" : " · named on a creature only"}</p></div></div>
     <div class="ccfacts"><div><span>Harvest DC</span>${esc(h.dc || first.dc || "—")}</div><div><span>Weight</span>${esc(h.wt || first.wt || "—")}</div><div><span>Base value</span>${esc(cost || "—")}</div></div>
