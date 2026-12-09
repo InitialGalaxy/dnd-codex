@@ -266,7 +266,17 @@ table.towns { width: 100%; border-collapse: collapse; font-size: .95rem; }
 /* modal */
 #modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; }
 #modal[hidden] { display: none; }
-.mback { position: absolute; inset: 0; background: rgba(5, 7, 10, .7); }
+.mback { position: absolute; inset: 0; background: rgba(5, 7, 10, .7); animation: mfade .16s ease-out; }
+.mbox { animation: mpop .2s cubic-bezier(.2,.8,.3,1); }
+@keyframes mfade { from { opacity: 0; } } @keyframes mpop { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+/* Never let the page slide sideways, and keep the book and workshop screens from rubber-banding on phones */
+html, body { overflow-x: clip; }
+html:has(body.benchmode), body.benchmode { overscroll-behavior: none; }
+.casewall { overflow-x: clip; }
+/* Short entrances: a picked item's detail, a new vehicle plan, a part laid on the bench */
+.anim-in { animation: ain .22s ease-out; } @keyframes ain { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .anim-in, .anim-sheet, .cbench.pull, .mbox, .mback { animation: none !important; } }
+.anim-sheet { animation: asheet .3s cubic-bezier(.2,.8,.3,1); } @keyframes asheet { from { opacity: 0; transform: translateX(24px) rotate(.4deg); } }
 .mbox { position: relative; width: min(760px, 100%); max-height: calc(100% - 20px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
 .mbox h2 { font-family: var(--display); font-size: 1.35rem; margin-bottom: 16px; }
 .mbox form { display: grid; gap: 14px; }
@@ -1396,7 +1406,8 @@ button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
 .ccacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .ccacts .btn.ghost { color: #6e1b14; border-color: #a8864a; }
 /* The bench beside the crate: the chosen part pulled out and laid on the wood, its card beside it */
-.cbench { position: sticky; top: 12px; border-radius: 10px; padding: 18px 16px 16px; background: repeating-linear-gradient(180deg, #7a5230 0 46px, #5e3e22 46px 49px), #7a5230; box-shadow: inset 0 0 0 1px #0007, inset 0 0 40px #0006, 0 14px 30px #0008; display: grid; gap: 14px; scroll-margin-top: 70px; animation: cbpull .35s ease-out; }
+.cbench { position: sticky; top: 12px; border-radius: 10px; padding: 18px 16px 16px; background: repeating-linear-gradient(180deg, #7a5230 0 46px, #5e3e22 46px 49px), #7a5230; box-shadow: inset 0 0 0 1px #0007, inset 0 0 40px #0006, 0 14px 30px #0008; display: grid; gap: 14px; scroll-margin-top: 70px; }
+.cbench.pull { animation: cbpull .35s ease-out; }
 .cbench.empty { min-height: 240px; place-items: center; color: #e6cf9f; font: italic 1.05rem "IM Fell English", Georgia, serif; animation: none; }
 @keyframes cbpull { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
 .cbpart { justify-self: center; display: grid; place-items: center; min-height: 90px; font-size: 56px; color: #e9d7ad; filter: drop-shadow(0 10px 8px #000a); }

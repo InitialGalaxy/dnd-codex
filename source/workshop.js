@@ -220,6 +220,7 @@ function wsAfter() {
   document.body.classList.toggle("benchmode", S.items.open !== "materials");
   wsFit();
   svgImgFix(document.querySelector(".vehwall"));
+  WS_SEEN.c = S.items.csel; WS_SEEN.v = S.items.vsel;
   const I = S.items;
   if (WS_KEEP.key === (I.open || "") && !I.anim) ["wsll", "wslr"].forEach(id => { const el = document.getElementById(id); if (el && WS_KEEP[id]) el.scrollTop = WS_KEEP[id]; });
   const tome = document.getElementById("tome"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -350,7 +351,7 @@ function wsVehHtml(D) {
     <div class="benchtop"><div class="vehwrap${I.vlist ? " listopen" : ""}">
       <div class="vehwall">
         <button type="button" class="tclose" data-act="wsclose">✕ <span>Back to the workshop</span></button>
-        <div class="vellum"><i class="vtack a"></i><i class="vtack b"></i><i class="vtack c"></i><i class="vtack d"></i>${sheet}
+        <div class="vellum${WS_SEEN.v !== I.vsel ? " anim-sheet" : ""}"><i class="vtack a"></i><i class="vtack b"></i><i class="vtack c"></i><i class="vtack d"></i>${sheet}
           ${wide || !pick ? "" : `<button type="button" class="tflip" data-act="wsvflip">${side === "l" ? "Details ›" : "‹ Plan"}</button>`}</div>
         ${pick && wide ? `<nav class="tnav vnav">${pv ? `<button type="button" class="tnavb p" data-act="wsvstep" data-v="-1">‹ View ${esc(pv[1].title)}</button>` : "<span></span>"}<span class="tnavc">Plan ${at + 1} of ${list.length}</span>${nx ? `<button type="button" class="tnavb n" data-act="wsvstep" data-v="1">View ${esc(nx[1].title)} ›</button>` : "<span></span>"}</nav>` : ""}
       </div>
@@ -414,7 +415,7 @@ function wsPartsCrateHtml(D) {
           ${READONLY ? "" : `<button class="btn small cnew" data-act="newharvest">+ New part</button>`}</div>
         <div class="bays">${bays || `<p class="ccnone light">${all.length ? "No parts match." : "The crate is empty. Add a harvested part, or give a creature a harvest table."}</p>`}</div>
       </div>
-      ${sel ? `<div class="cbench" id="cratecard"><div class="cbpart" aria-hidden="true">${sel.e && sel.e.image ? `<img src="${esc(sel.e.image)}" alt="">` : "✦"}</div>${crateCardHtml(sel)}</div>` : wide ? `<div class="cbench empty"><p>Pick a part from the crate.</p></div>` : ""}
+      ${sel ? `<div class="cbench${WS_SEEN.c !== sel.key ? " pull" : ""}" id="cratecard"><div class="cbpart" aria-hidden="true">${sel.e && sel.e.image ? `<img src="${esc(sel.e.image)}" alt="">` : "✦"}</div>${crateCardHtml(sel)}</div>` : wide ? `<div class="cbench empty"><p>Pick a part from the crate.</p></div>` : ""}
     </div>
   </section>`;
 }
@@ -432,3 +433,6 @@ function svgImgFix(root) {
     SVGIMG.set(h, p); p.then(u => u && done(u));
   });
 }
+
+// What was last shown, so an entrance plays only when the choice changes (not on every redraw, like typing a search).
+const WS_SEEN = { c: null, v: null };

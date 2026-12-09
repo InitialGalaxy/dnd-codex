@@ -205,7 +205,7 @@ function invGridHtml(c, id) {
   let detail = "";
   if (sel) {
     const r = invResolve(sel.ref, sel.name);
-    detail = `<div class="invdetail">
+    detail = `<div class="invdetail${INV_SEEN.k !== INV.sel ? " anim-in" : ""}">
       <div class="invdhead"><strong>${esc(r.name)}</strong>
         ${P ? (invStackable(sel.ref, sel.name) ? `<div class="qty"><button class="iconbtn" data-act="invqty" data-v="-1" aria-label="One fewer">−</button><span>${Number(sel.qty) || 1}</span><button class="iconbtn" data-act="invqty" data-v="1" aria-label="One more">+</button></div>
         ${(Number(sel.qty) || 1) > 1 ? `<button class="btn ghost small" data-act="invtake1" title="Move one into its own slot">Take one</button><button class="btn ghost small" data-act="invsplit" title="Move some into their own slot">Split…</button>` : ""}`
@@ -566,3 +566,7 @@ document.addEventListener("change", ev => {
   const sh = document.querySelector(".sheet"), id = sh && sh.dataset.id, k = INV.sel, ref = ev.target.value; if (!id || k == null) return;
   charChange(id, x => { const v = invOf(x), t = v.slots[k]; if (!t) return; t.ref = ref; t.name = (hInfo(ref) || {}).name || t.name; x.inv = v; });
 });
+
+// The detail panel slides in only when a different slot is picked.
+const INV_SEEN = { k: null };
+document.addEventListener("animationend", ev => { if (ev.target.classList && ev.target.classList.contains("invdetail")) INV_SEEN.k = INV.sel; });

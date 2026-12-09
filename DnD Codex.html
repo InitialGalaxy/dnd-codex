@@ -267,7 +267,17 @@ table.towns { width: 100%; border-collapse: collapse; font-size: .95rem; }
 /* modal */
 #modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; }
 #modal[hidden] { display: none; }
-.mback { position: absolute; inset: 0; background: rgba(5, 7, 10, .7); }
+.mback { position: absolute; inset: 0; background: rgba(5, 7, 10, .7); animation: mfade .16s ease-out; }
+.mbox { animation: mpop .2s cubic-bezier(.2,.8,.3,1); }
+@keyframes mfade { from { opacity: 0; } } @keyframes mpop { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+/* Never let the page slide sideways, and keep the book and workshop screens from rubber-banding on phones */
+html, body { overflow-x: clip; }
+html:has(body.benchmode), body.benchmode { overscroll-behavior: none; }
+.casewall { overflow-x: clip; }
+/* Short entrances: a picked item's detail, a new vehicle plan, a part laid on the bench */
+.anim-in { animation: ain .22s ease-out; } @keyframes ain { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .anim-in, .anim-sheet, .cbench.pull, .mbox, .mback { animation: none !important; } }
+.anim-sheet { animation: asheet .3s cubic-bezier(.2,.8,.3,1); } @keyframes asheet { from { opacity: 0; transform: translateX(24px) rotate(.4deg); } }
 .mbox { position: relative; width: min(760px, 100%); max-height: calc(100% - 20px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
 .mbox h2 { font-family: var(--display); font-size: 1.35rem; margin-bottom: 16px; }
 .mbox form { display: grid; gap: 14px; }
@@ -1397,7 +1407,8 @@ button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
 .ccacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .ccacts .btn.ghost { color: #6e1b14; border-color: #a8864a; }
 /* The bench beside the crate: the chosen part pulled out and laid on the wood, its card beside it */
-.cbench { position: sticky; top: 12px; border-radius: 10px; padding: 18px 16px 16px; background: repeating-linear-gradient(180deg, #7a5230 0 46px, #5e3e22 46px 49px), #7a5230; box-shadow: inset 0 0 0 1px #0007, inset 0 0 40px #0006, 0 14px 30px #0008; display: grid; gap: 14px; scroll-margin-top: 70px; animation: cbpull .35s ease-out; }
+.cbench { position: sticky; top: 12px; border-radius: 10px; padding: 18px 16px 16px; background: repeating-linear-gradient(180deg, #7a5230 0 46px, #5e3e22 46px 49px), #7a5230; box-shadow: inset 0 0 0 1px #0007, inset 0 0 40px #0006, 0 14px 30px #0008; display: grid; gap: 14px; scroll-margin-top: 70px; }
+.cbench.pull { animation: cbpull .35s ease-out; }
 .cbench.empty { min-height: 240px; place-items: center; color: #e6cf9f; font: italic 1.05rem "IM Fell English", Georgia, serif; animation: none; }
 @keyframes cbpull { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
 .cbpart { justify-self: center; display: grid; place-items: center; min-height: 90px; font-size: 56px; color: #e9d7ad; filter: drop-shadow(0 10px 8px #000a); }
@@ -5368,7 +5379,7 @@ function invGridHtml(c, id) {
   let detail = "";
   if (sel) {
     const r = invResolve(sel.ref, sel.name);
-    detail = `<div class="invdetail">
+    detail = `<div class="invdetail${INV_SEEN.k !== INV.sel ? " anim-in" : ""}">
       <div class="invdhead"><strong>${esc(r.name)}</strong>
         ${P ? (invStackable(sel.ref, sel.name) ? `<div class="qty"><button class="iconbtn" data-act="invqty" data-v="-1" aria-label="One fewer">−</button><span>${Number(sel.qty) || 1}</span><button class="iconbtn" data-act="invqty" data-v="1" aria-label="One more">+</button></div>
         ${(Number(sel.qty) || 1) > 1 ? `<button class="btn ghost small" data-act="invtake1" title="Move one into its own slot">Take one</button><button class="btn ghost small" data-act="invsplit" title="Move some into their own slot">Split…</button>` : ""}`
@@ -5729,6 +5740,10 @@ document.addEventListener("change", ev => {
   const sh = document.querySelector(".sheet"), id = sh && sh.dataset.id, k = INV.sel, ref = ev.target.value; if (!id || k == null) return;
   charChange(id, x => { const v = invOf(x), t = v.slots[k]; if (!t) return; t.ref = ref; t.name = (hInfo(ref) || {}).name || t.name; x.inv = v; });
 });
+
+// The detail panel slides in only when a different slot is picked.
+const INV_SEEN = { k: null };
+document.addEventListener("animationend", ev => { if (ev.target.classList && ev.target.classList.contains("invdetail")) INV_SEEN.k = INV.sel; });
 
 // ---------- Proficiencies: picked from the codex's own item types and items ----------
 // A character's armour, weapon and tool proficiencies are lists of tags:
@@ -22814,6 +22829,7 @@ function wsAfter() {
   document.body.classList.toggle("benchmode", S.items.open !== "materials");
   wsFit();
   svgImgFix(document.querySelector(".vehwall"));
+  WS_SEEN.c = S.items.csel; WS_SEEN.v = S.items.vsel;
   const I = S.items;
   if (WS_KEEP.key === (I.open || "") && !I.anim) ["wsll", "wslr"].forEach(id => { const el = document.getElementById(id); if (el && WS_KEEP[id]) el.scrollTop = WS_KEEP[id]; });
   const tome = document.getElementById("tome"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -22944,7 +22960,7 @@ function wsVehHtml(D) {
     <div class="benchtop"><div class="vehwrap${I.vlist ? " listopen" : ""}">
       <div class="vehwall">
         <button type="button" class="tclose" data-act="wsclose">✕ <span>Back to the workshop</span></button>
-        <div class="vellum"><i class="vtack a"></i><i class="vtack b"></i><i class="vtack c"></i><i class="vtack d"></i>${sheet}
+        <div class="vellum${WS_SEEN.v !== I.vsel ? " anim-sheet" : ""}"><i class="vtack a"></i><i class="vtack b"></i><i class="vtack c"></i><i class="vtack d"></i>${sheet}
           ${wide || !pick ? "" : `<button type="button" class="tflip" data-act="wsvflip">${side === "l" ? "Details ›" : "‹ Plan"}</button>`}</div>
         ${pick && wide ? `<nav class="tnav vnav">${pv ? `<button type="button" class="tnavb p" data-act="wsvstep" data-v="-1">‹ View ${esc(pv[1].title)}</button>` : "<span></span>"}<span class="tnavc">Plan ${at + 1} of ${list.length}</span>${nx ? `<button type="button" class="tnavb n" data-act="wsvstep" data-v="1">View ${esc(nx[1].title)} ›</button>` : "<span></span>"}</nav>` : ""}
       </div>
@@ -23008,7 +23024,7 @@ function wsPartsCrateHtml(D) {
           ${READONLY ? "" : `<button class="btn small cnew" data-act="newharvest">+ New part</button>`}</div>
         <div class="bays">${bays || `<p class="ccnone light">${all.length ? "No parts match." : "The crate is empty. Add a harvested part, or give a creature a harvest table."}</p>`}</div>
       </div>
-      ${sel ? `<div class="cbench" id="cratecard"><div class="cbpart" aria-hidden="true">${sel.e && sel.e.image ? `<img src="${esc(sel.e.image)}" alt="">` : "✦"}</div>${crateCardHtml(sel)}</div>` : wide ? `<div class="cbench empty"><p>Pick a part from the crate.</p></div>` : ""}
+      ${sel ? `<div class="cbench${WS_SEEN.c !== sel.key ? " pull" : ""}" id="cratecard"><div class="cbpart" aria-hidden="true">${sel.e && sel.e.image ? `<img src="${esc(sel.e.image)}" alt="">` : "✦"}</div>${crateCardHtml(sel)}</div>` : wide ? `<div class="cbench empty"><p>Pick a part from the crate.</p></div>` : ""}
     </div>
   </section>`;
 }
@@ -23026,6 +23042,9 @@ function svgImgFix(root) {
     SVGIMG.set(h, p); p.then(u => u && done(u));
   });
 }
+
+// What was last shown, so an entrance plays only when the choice changes (not on every redraw, like typing a search).
+const WS_SEEN = { c: null, v: null };
 
 // ===== Supplement books as a bookcase =====
 // A walnut bookcase with four long shelves (Complete, In progress, Planned, Source books), each lit by four small
