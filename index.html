@@ -1207,6 +1207,28 @@ details.tprelbox .rel h3 { font-size: .95rem; margin: 10px 0 4px; }
 .tpment { margin: 0; } .tpment > span { font: 700 .7rem var(--ui); letter-spacing: .1em; text-transform: uppercase; opacity: .7; margin-right: 6px; }
 .tprel .source, .tprel .inbooks { margin: 0; }
 .tpacts .tpdel { color: #b3402f; }
+button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
+/* A ribbon bookmark back to the catalogue */
+.tbmark { position: absolute; top: 22px; left: 40px; z-index: 6; width: 26px; height: 62px; border: 0; padding: 0; cursor: pointer; background: #8b1e1e; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); box-shadow: 0 2px 4px rgba(0,0,0,.3); transition: height .15s; }
+.tbmark:hover, .tbmark:focus-visible { height: 70px; background: #a52828; outline: none; }
+.bench.narrow .tbmark { left: 26px; }
+/* "View previous / next" under a book's pages (PC) */
+.tome:has(> .tnav) { padding-bottom: 52px; }
+.tnav { position: absolute; left: 22px; right: 22px; bottom: 9px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; margin: 0; }
+.tnavb { border: 1px solid color-mix(in srgb, var(--bc) 40%, #d9b77a); background: color-mix(in srgb, var(--bc) 25%, #2a1a0e); color: #f1dfb6; font: 600 .9rem var(--ui); border-radius: 99px; padding: 6px 14px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tnavb:hover { background: color-mix(in srgb, var(--bc) 40%, #3a2414); }
+.tnavb.p { justify-self: start; } .tnavb.n { justify-self: end; }
+.tnavc { font: italic .85rem var(--body); color: #e6cf9f; opacity: .8; }
+.bench.narrow .tnav { display: none; } .bench.narrow .tome:has(> .tnav) { padding-bottom: 18px; }
+/* An item's own spread */
+.itempage.wsitem { background: none; box-shadow: none; border: 0; padding: 0; max-width: none; font-size: 1.05rem; }
+.itempage.wsitem::before { display: none; }
+.wsitem .ititle { margin-top: 4px; }
+.wsimg { display: flex; justify-content: center; align-items: flex-end; margin: 14px 0 16px; min-height: 60px; }
+.wsimg img { max-width: 100%; max-height: 300px; object-fit: contain; background: none; filter: drop-shadow(0 6px 8px rgba(60,40,10,.25)); }
+.wsimg.wsnoimg { min-height: 0; margin: 10px 0; }
+.wsacts { justify-content: center; margin: 8px 0 0; }
+.wsitem .istats { margin-top: 0; }
 .tpage .statblock { background: transparent; box-shadow: none; border-top: 0; padding: 0; }
 .tpsb { margin-bottom: 12px; }
 .tcover { display: none; left: calc(50% + 11px); top: 30px; right: 22px; bottom: 18px; inset: 30px 22px 18px calc(50% + 0px); transform-origin: left center; backface-visibility: hidden; z-index: 4; border-radius: 0 9px 9px 0; }
@@ -22312,7 +22334,7 @@ function benchTomeHtml(D, t) {
   const B = S.beast, list = t.found ? D.found.all.slice() : t.all.filter(D.pass);
   list.sort(D.sort);
   const sel = list.some(([id]) => id === B.sel) ? B.sel : (list[0] || [])[0];
-  B.sel = sel;
+  B.sel = sel; BENCH_ORDER = list.map(([id]) => id);
   const e = sel && S.entries.get(sel), wide = benchWide(), page = B.page === "r" ? "r" : "l";
   const scraps = list.map(([id, c], i) => { const sb = c.statblock;
     return `<button type="button" class="scrap s${i % 4}${id === sel ? " on" : ""}${isBossCreature(c) ? " boss" : isUniqueCreature(c) ? " uniq" : ""}" data-act="benchsel" data-id="${esc(id)}">
@@ -22339,6 +22361,7 @@ function benchTomeHtml(D, t) {
             <article class="tpage tr" id="tpr">${right}</article>
           </div>
           ${wide || !e ? "" : `<button type="button" class="tflip" data-act="benchflip" aria-label="Turn to the ${page === "l" ? "stat block" : "picture and lore"}">${page === "l" ? "Stat block ›" : "‹ Lore"}</button>`}
+          ${e ? (() => { const at = list.findIndex(([id]) => id === sel), pv = list[at - 1], nx = list[at + 1]; return tNavHtml(pv && pv[1].title, nx && nx[1].title, "benchstep", `${at + 1} of ${list.length}`); })() : ""}
           <div class="tcover" aria-hidden="true"><span class="tbetch"></span><span class="tbtitle">${esc(t.title)}</span></div>
         </div>
         <aside class="tlist" aria-label="Creatures in ${esc(t.title)}">
@@ -22420,6 +22443,7 @@ function benchAction(a, el) {
   if (a === "benchopen") { const r = el.getBoundingClientRect(); B.anim = { x: r.left, y: r.top, w: r.width, h: r.height }; B.tome = el.dataset.v; B.sel = null; B.page = "l"; B.listOpen = false; B.moreOpen = false; window.scrollTo(0, 0); render(); }
   else if (a === "benchclose") { B.tome = null; B.listOpen = false; render(); }
   else if (a === "benchsel") { if (B.sel !== el.dataset.id) { const ids = [...document.querySelectorAll(".scrap")].map(x => x.dataset.id); B.turn = ids.indexOf(el.dataset.id) < ids.indexOf(B.sel) ? -1 : 1; B.sel = el.dataset.id; B.page = "l"; BENCH_KEEP.tpl = BENCH_KEEP.tpr = 0; } B.listOpen = false; render(); const l = document.getElementById("tpl"), r = document.getElementById("tpr"); if (l) l.scrollTop = 0; if (r) r.scrollTop = 0; }
+  else if (a === "benchstep") benchStep(Number(el.dataset.v), true);
   else if (a === "benchflip") { B.page = B.page === "r" ? "l" : "r"; B.turn = B.page === "r" ? 1 : -1; render(); }
   else if (a === "benchlist") { B.listOpen = !B.listOpen; render(); }
   else return false;
@@ -22430,7 +22454,9 @@ document.addEventListener("keydown", ev => { if (ev.key === "Escape" && route().
 (() => { let x0 = null, y0 = 0;
   document.addEventListener("touchstart", ev => { const p = ev.target.closest && ev.target.closest(".bench.narrow .tspread"); x0 = p ? ev.touches[0].clientX : null; y0 = p ? ev.touches[0].clientY : 0; }, { passive: true });
   document.addEventListener("touchend", ev => { if (x0 == null) return; const t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const want = dx < 0 ? "r" : "l"; if ((S.beast.page === "r" ? "r" : "l") !== want) { S.beast.page = want; S.beast.turn = want === "r" ? 1 : -1; render(); } } }, { passive: true });
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const want = dx < 0 ? "r" : "l";
+      if ((S.beast.page === "r" ? "r" : "l") !== want) { S.beast.page = want; S.beast.turn = want === "r" ? 1 : -1; render(); }
+      else benchStep(dx < 0 ? 1 : -1, false); } }, { passive: true });
 })();
 
 // Connected lore and "Mentioned in" at the foot of a creature's left page, folded away.
@@ -22450,6 +22476,21 @@ function benchGoTo(id) {
   const t = D.tomes.find(x => x.all.some(([cid]) => cid === id));
   B.tome = t ? t.key : null; B.sel = id; B.page = "l"; B.listOpen = false; B.anim = null;
   window.scrollTo(0, 0);
+}
+
+// ----- stepping through a book's entries -----
+let BENCH_ORDER = [];
+// The bar under a book's pages: "‹ View <previous>" and "View <next> ›" (PC; phones swipe on past the page).
+function tNavHtml(prev, next, act, count) {
+  if (!prev && !next) return "";
+  return `<nav class="tnav" aria-label="Other entries">${prev ? `<button type="button" class="tnavb p" data-act="${act}" data-v="-1">‹ View ${esc(prev)}</button>` : "<span></span>"}<span class="tnavc">${esc(count || "")}</span>${next ? `<button type="button" class="tnavb n" data-act="${act}" data-v="1">View ${esc(next)} ›</button>` : "<span></span>"}</nav>`;
+}
+// Next or previous creature in the book's list. A swipe past the stat block goes on to the next creature's lore,
+// and back past the lore to the previous creature's stat block.
+function benchStep(d, whole) {
+  const B = S.beast, at = BENCH_ORDER.indexOf(B.sel), to = at + d;
+  if (at < 0 || to < 0 || to >= BENCH_ORDER.length) return;
+  B.sel = BENCH_ORDER[to]; B.page = whole || d > 0 ? "l" : "r"; B.turn = d; BENCH_KEEP.tpl = BENCH_KEEP.tpr = 0; render();
 }
 
 // ===== Items as a blacksmith's workshop =====
@@ -22581,9 +22622,9 @@ function wsCardHtml(id, e) {
   const it = e.item || {}, r = wsRar(e), cat = String(it.category || "").trim(), base = String(it.base || "").trim();
   const what = [cat || (isMagical(e) ? "Magic item" : "Item"), base && base.toLowerCase() !== cat.toLowerCase() ? base : ""].filter(Boolean).join(" · ") + (it.attune ? " · attunement" : "");
   const pic = e.image && /^(https?:\/\/|\/_blob\/|images\/|blob:|data:image\/)/i.test(e.image) ? `<span class="thumb"><img src="${esc(e.image)}" alt="" loading="lazy"></span>` : "";
-  return `<a class="icard" href="#entry-${esc(id)}" style="--g:${wsColor(e)}">${pic}
+  return `<button type="button" class="icard" data-act="wssel" data-id="${esc(id)}" style="--g:${wsColor(e)}">${pic}
     <span class="ibody"><span class="inm">${esc(e.title)}${r ? `<span class="irb">${esc(r)}</span>` : ""}${e.hidden && !READONLY ? ` <small class="dmonly">DM only</small>` : ""}</span>
-    <span class="iwhat">${esc(what)}</span><span class="ifacts">${wsFacts(e)}</span></span><span class="igo" aria-hidden="true">›</span></a>`;
+    <span class="iwhat">${esc(what)}</span><span class="ifacts">${wsFacts(e)}</span></span><span class="igo" aria-hidden="true">›</span></button>`;
 }
 function wsPageHtml(side, title, list, c) {
   const k = side === "l" ? "qL" : "qR", q = String(S.items[k] || "").trim().toLowerCase();
@@ -22597,6 +22638,27 @@ function wsCatalogueHtml(D, c) {
   const I = S.items, wide = benchWide(), page = I.side === "r" ? "r" : "l";
   const list = (c.key === "found" ? D.found : c.all.filter(D.pass)).slice().sort((a, b) => byName(a[1].title, b[1].title));
   const mund = list.filter(([, e]) => !isMagical(e)), mag = list.filter(([, e]) => isMagical(e));
+  const order = [...mund, ...mag], at = I.sel ? order.findIndex(([id]) => id === I.sel) : -1;
+  WS_ORDER = order.map(([id]) => id);
+  if (I.sel && at < 0) I.sel = null;
+  if (I.sel) {
+    const [id, e] = order[at], P = wsItemPages(id, e), prev = order[at - 1], next = order[at + 1];
+    return `<section class="bench open wscat-open wsitem-open${wide ? "" : " narrow"}">
+    <div class="benchtop"><div class="tomewrap catwrap">
+      <div class="tome" id="tome" style="--bc:${c.color}">
+        <button type="button" class="tclose" data-act="wsclose" aria-label="Back to the workshop">✕ <span>Back to the workshop</span></button>
+        <div class="tbooktitle">${esc(c.title)}</div>
+        <button type="button" class="tbmark" data-act="wscat" title="Back to the catalogue" aria-label="Back to the catalogue"></button>
+        <div class="tspread${wide ? "" : " p-" + page}">
+          <article class="tpage tl" id="tpl">${P.l}</article>
+          <article class="tpage tr" id="tpr">${P.r}</article>
+        </div>
+        ${wide ? "" : `<button type="button" class="tflip" data-act="wsflip">${page === "l" ? "Details ›" : "‹ Lore"}</button>`}
+        ${tNavHtml(prev && prev[1].title, next && next[1].title, "wsstep", `${at + 1} of ${order.length}`)}
+      </div>
+    </div></div>
+  </section>`;
+  }
   return `<section class="bench open wscat-open${wide ? "" : " narrow"}">
     <div class="benchtop"><div class="tomewrap catwrap">
       <div class="tome" id="tome" style="--bc:${c.color}">
@@ -22670,7 +22732,10 @@ window.addEventListener("resize", () => { if (route().v === "items") wsFit(); })
 function wsAction(a, el) {
   const I = S.items;
   if (a === "wsopen") { const r = el.getBoundingClientRect(), v = el.dataset.v; I.anim = v === "materials" || v === "vehicles" ? null : { x: r.left, y: r.top, w: r.width, h: r.height }; I.open = v; I.side = "l"; I.qL = I.qR = ""; window.scrollTo(0, 0); render(); }
-  else if (a === "wsclose") { I.open = null; render(); }
+  else if (a === "wsclose") { I.open = null; I.sel = null; render(); }
+  else if (a === "wssel") { I.sel = el.dataset.id; I.side = "l"; I.turn = 1; window.scrollTo(0, 0); render(); }
+  else if (a === "wscat") { I.side = I.sel && isMagical(S.entries.get(I.sel) || {}) && !benchWide() ? "r" : "l"; I.sel = null; I.turn = -1; render(); }
+  else if (a === "wsstep") wsStep(Number(el.dataset.v), true);
   else if (a === "wsflip") { I.side = I.side === "r" ? "l" : "r"; I.turn = I.side === "r" ? 1 : -1; render(); }
   else if (a === "wsclear") { I.q = ""; I.magic = ""; I.rarity = ""; I.holder = ""; render(); }
   else return false;
@@ -22686,8 +22751,54 @@ document.addEventListener("keydown", ev => { if (ev.key === "Escape" && route().
 (() => { let x0 = null, y0 = 0;
   document.addEventListener("touchstart", ev => { const p = ev.target.closest && ev.target.closest(".wscat-open.narrow .tspread"); x0 = p ? ev.touches[0].clientX : null; y0 = p ? ev.touches[0].clientY : 0; }, { passive: true });
   document.addEventListener("touchend", ev => { if (x0 == null) return; const t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const want = dx < 0 ? "r" : "l"; if ((S.items.side === "r" ? "r" : "l") !== want) { S.items.side = want; S.items.turn = want === "r" ? 1 : -1; render(); } } }, { passive: true });
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const want = dx < 0 ? "r" : "l", cur = S.items.side === "r" ? "r" : "l";
+      if (cur !== want) { S.items.side = want; S.items.turn = want === "r" ? 1 : -1; render(); }
+      else if (S.items.sel) wsStep(dx < 0 ? 1 : -1, false); } }, { passive: true });
 })();
+
+// ----- an item's own spread: picture and lore on the left, what it does on the right -----
+let WS_ORDER = [];
+// Step to the item before or after (mundane A to Z, then magical A to Z). On a phone a swipe past the right page
+// goes on to the next item's left page, and back past the left page to the previous item's right page; before the
+// first item is the catalogue.
+function wsStep(d, whole) {
+  const I = S.items, at = WS_ORDER.indexOf(I.sel), to = at + d;
+  if (to < 0) { I.sel = null; I.side = "l"; I.turn = -1; render(); return; }
+  if (to >= WS_ORDER.length) return;
+  I.sel = WS_ORDER[to]; I.side = whole || d > 0 ? "l" : "r"; I.turn = d; render();
+}
+function wsItemPages(id, e) {
+  const it = e.item || {}, r = slugify(it.rarity || ""), canEdit = !READONLY && S.db;
+  const paras = String(e.body || "").split(/\n\s*\n/);
+  let flavour = it.lore != null ? it.lore : "";
+  if (it.lore == null && paras.length && /^\*[^*].*\*$/s.test(paras[0].trim()) && !/^\*[^*]+?\.\*\s/.test(paras[0].trim())) flavour = paras.shift().trim().replace(/^\*|\*$/g, "");
+  if (/^\\?\[flavour text\\?\]$/i.test(flavour.trim())) flavour = "";
+  const meta = it.category != null ? buildItemLine(it) : String(it.meta || "").replace(/,?\s*\[rarity\]/ig, "");
+  const img = e.image && /^(https?:\/\/|\/_blob\/|images\/|blob:|data:image\/)/i.test(e.image) ? `<div class="wsimg"><img src="${esc(e.image)}" alt="${esc(e.title)}"></div>` : canEdit && S.assets ? `<div class="wsimg wsnoimg"><button class="btn ghost small" data-act="portrait" data-id="${esc(id)}">Add a picture</button></div>` : "";
+  const acts = canEdit ? `<div class="tpacts wsacts">${e.fromBook && S.books.get(e.fromBook) ? `<button class="btn ghost small" data-act="editinbook" data-id="${esc(id)}">Edit in the book</button>` : `<button class="btn ghost small" data-act="edit" data-id="${esc(id)}">Edit</button>`}<button class="btn ghost small tpdel" data-act="del" data-id="${esc(id)}">Delete</button></div>` : "";
+  const l = `<div class="itempage wsitem rar-${r}">
+    <h2 class="ititle">${esc(e.title)}</h2>
+    <p class="isub">${esc(meta)}${it.holder ? ` · Held by ${esc(it.holder)}` : ""}</p>
+    ${it.magical === false ? `<p class="irar"><span class="rar mundane">Mundane</span></p>` : it.rarity ? `<p class="irar"><span class="rar r-${r}">${esc(it.rarity)}</span></p>` : ""}
+    ${acts}${img}
+    ${flavour.trim() ? `<div class="flavour">${md(flavour, { entryId: id })}</div>` : canEdit ? `<div class="iimg"><button class="btn ghost small" data-act="addlore" data-id="${esc(id)}">Add lore</button></div>` : ""}
+    ${benchRelHtml(id, e)}</div>`;
+  const body = paras.join("\n\n").trim();
+  const props = (it.props || []).length ? `<div class="wprops"><h3>Properties</h3>${it.props.map(p => { const d = PROP[p.id]; return d ? `<p><strong><em>${esc(d.name)}${p.param ? ` (${esc(propLabel(p).replace(/^[^(]*\(|\)$/g, ""))})` : ""}.</em></strong> ${esc(d.desc)}</p>` : ""; }).join("")}</div>` : "";
+  const rr = `<div class="itempage wsitem rar-${r}">
+    ${itemStatsHtml(it)}${matStatHtml(e)}${itemResPreviewHtml(it)}${durBlockHtml(durOf(e))}
+    ${body ? `<div class="iprops">${md(body, { entryId: id })}</div>` : ""}${props}${matSectionHtml(e)}
+    ${!body && !props ? `<p class="tpnone">Nothing more is written about it yet.</p>` : ""}</div>`;
+  return { l, r: rr };
+}
+
+// Every link to a weapon, armour or other catalogued item opens its catalogue on the item's page.
+function wsGoTo(id) {
+  const e = S.entries.get(id); if (!e || e.type !== "item" || isHarvest(e) || isVehicle(e)) return false;
+  const I = S.items, k = itemKind(e); if (!WS_CATS.some(c => c.key === k)) return false;
+  Object.assign(I, { q: "", magic: "", rarity: "", holder: "", qL: "", qR: "", open: k, sel: id, side: "l", anim: null, turn: 0 });
+  window.scrollTo(0, 0); return true;
+}
 
 // ===== Supplement books as a bookcase =====
 // A walnut bookcase with four long shelves (Complete, In progress, Planned, Source books), each lit by four small
@@ -24218,7 +24329,7 @@ const S = {
   filter: { types: new Set(), tags: new Set(), q: "", mode: "and" }, assets: null, downloads: null,
   books: new Map(), chars: new Map(), encs: new Map(), imports: null, seed: null, importing: false,
   world: { q: "", state: "", prov: "", culture: "", good: "", group: "", sort: "pop", dir: -1, limit: 120, showMarkers: true },
-  items: { holder: "", rarity: "", kind: "", magic: "", q: "", open: null, side: "l", qL: "", qR: "", anim: null },
+  items: { holder: "", rarity: "", kind: "", magic: "", q: "", open: null, side: "l", qL: "", qR: "", anim: null, sel: null },
   beast: { sel: null, sort: "name", sbOnly: 0, mat: 0, lore: 0, book: "", tagsOpen: false, openGroups: new Set(), tagQ: "" },
   landImg: null, landKey: null
 };
@@ -24675,6 +24786,7 @@ function render() {
   else if (S.slow) banner = `<div class="banner">Still reaching your saved lore. What you see may be out of date.</div>`;
   let html;
   if (r.v === "entry" && (S.entries.get(r.id) || {}).type === "creature" && typeof benchGoTo === "function") { benchGoTo(r.id); location.replace("#bestiary"); return; }
+  if (r.v === "entry" && typeof wsGoTo === "function" && wsGoTo(r.id)) { location.replace("#items"); return; }
   if (r.v === "entry") html = viewEntry(r.id);
   else if (r.v === "tag") html = viewTag(r.slug);
   else if (r.v === "town") html = viewTown(r.i);

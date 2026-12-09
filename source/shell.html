@@ -1206,6 +1206,28 @@ details.tprelbox .rel h3 { font-size: .95rem; margin: 10px 0 4px; }
 .tpment { margin: 0; } .tpment > span { font: 700 .7rem var(--ui); letter-spacing: .1em; text-transform: uppercase; opacity: .7; margin-right: 6px; }
 .tprel .source, .tprel .inbooks { margin: 0; }
 .tpacts .tpdel { color: #b3402f; }
+button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
+/* A ribbon bookmark back to the catalogue */
+.tbmark { position: absolute; top: 22px; left: 40px; z-index: 6; width: 26px; height: 62px; border: 0; padding: 0; cursor: pointer; background: #8b1e1e; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); box-shadow: 0 2px 4px rgba(0,0,0,.3); transition: height .15s; }
+.tbmark:hover, .tbmark:focus-visible { height: 70px; background: #a52828; outline: none; }
+.bench.narrow .tbmark { left: 26px; }
+/* "View previous / next" under a book's pages (PC) */
+.tome:has(> .tnav) { padding-bottom: 52px; }
+.tnav { position: absolute; left: 22px; right: 22px; bottom: 9px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; margin: 0; }
+.tnavb { border: 1px solid color-mix(in srgb, var(--bc) 40%, #d9b77a); background: color-mix(in srgb, var(--bc) 25%, #2a1a0e); color: #f1dfb6; font: 600 .9rem var(--ui); border-radius: 99px; padding: 6px 14px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tnavb:hover { background: color-mix(in srgb, var(--bc) 40%, #3a2414); }
+.tnavb.p { justify-self: start; } .tnavb.n { justify-self: end; }
+.tnavc { font: italic .85rem var(--body); color: #e6cf9f; opacity: .8; }
+.bench.narrow .tnav { display: none; } .bench.narrow .tome:has(> .tnav) { padding-bottom: 18px; }
+/* An item's own spread */
+.itempage.wsitem { background: none; box-shadow: none; border: 0; padding: 0; max-width: none; font-size: 1.05rem; }
+.itempage.wsitem::before { display: none; }
+.wsitem .ititle { margin-top: 4px; }
+.wsimg { display: flex; justify-content: center; align-items: flex-end; margin: 14px 0 16px; min-height: 60px; }
+.wsimg img { max-width: 100%; max-height: 300px; object-fit: contain; background: none; filter: drop-shadow(0 6px 8px rgba(60,40,10,.25)); }
+.wsimg.wsnoimg { min-height: 0; margin: 10px 0; }
+.wsacts { justify-content: center; margin: 8px 0 0; }
+.wsitem .istats { margin-top: 0; }
 .tpage .statblock { background: transparent; box-shadow: none; border-top: 0; padding: 0; }
 .tpsb { margin-bottom: 12px; }
 .tcover { display: none; left: calc(50% + 11px); top: 30px; right: 22px; bottom: 18px; inset: 30px 22px 18px calc(50% + 0px); transform-origin: left center; backface-visibility: hidden; z-index: 4; border-radius: 0 9px 9px 0; }

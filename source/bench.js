@@ -106,7 +106,7 @@ function benchTomeHtml(D, t) {
   const B = S.beast, list = t.found ? D.found.all.slice() : t.all.filter(D.pass);
   list.sort(D.sort);
   const sel = list.some(([id]) => id === B.sel) ? B.sel : (list[0] || [])[0];
-  B.sel = sel;
+  B.sel = sel; BENCH_ORDER = list.map(([id]) => id);
   const e = sel && S.entries.get(sel), wide = benchWide(), page = B.page === "r" ? "r" : "l";
   const scraps = list.map(([id, c], i) => { const sb = c.statblock;
     return `<button type="button" class="scrap s${i % 4}${id === sel ? " on" : ""}${isBossCreature(c) ? " boss" : isUniqueCreature(c) ? " uniq" : ""}" data-act="benchsel" data-id="${esc(id)}">
@@ -133,6 +133,7 @@ function benchTomeHtml(D, t) {
             <article class="tpage tr" id="tpr">${right}</article>
           </div>
           ${wide || !e ? "" : `<button type="button" class="tflip" data-act="benchflip" aria-label="Turn to the ${page === "l" ? "stat block" : "picture and lore"}">${page === "l" ? "Stat block ›" : "‹ Lore"}</button>`}
+          ${e ? (() => { const at = list.findIndex(([id]) => id === sel), pv = list[at - 1], nx = list[at + 1]; return tNavHtml(pv && pv[1].title, nx && nx[1].title, "benchstep", `${at + 1} of ${list.length}`); })() : ""}
           <div class="tcover" aria-hidden="true"><span class="tbetch"></span><span class="tbtitle">${esc(t.title)}</span></div>
         </div>
         <aside class="tlist" aria-label="Creatures in ${esc(t.title)}">
@@ -214,6 +215,7 @@ function benchAction(a, el) {
   if (a === "benchopen") { const r = el.getBoundingClientRect(); B.anim = { x: r.left, y: r.top, w: r.width, h: r.height }; B.tome = el.dataset.v; B.sel = null; B.page = "l"; B.listOpen = false; B.moreOpen = false; window.scrollTo(0, 0); render(); }
   else if (a === "benchclose") { B.tome = null; B.listOpen = false; render(); }
   else if (a === "benchsel") { if (B.sel !== el.dataset.id) { const ids = [...document.querySelectorAll(".scrap")].map(x => x.dataset.id); B.turn = ids.indexOf(el.dataset.id) < ids.indexOf(B.sel) ? -1 : 1; B.sel = el.dataset.id; B.page = "l"; BENCH_KEEP.tpl = BENCH_KEEP.tpr = 0; } B.listOpen = false; render(); const l = document.getElementById("tpl"), r = document.getElementById("tpr"); if (l) l.scrollTop = 0; if (r) r.scrollTop = 0; }
+  else if (a === "benchstep") benchStep(Number(el.dataset.v), true);
   else if (a === "benchflip") { B.page = B.page === "r" ? "l" : "r"; B.turn = B.page === "r" ? 1 : -1; render(); }
   else if (a === "benchlist") { B.listOpen = !B.listOpen; render(); }
   else return false;
@@ -224,7 +226,9 @@ document.addEventListener("keydown", ev => { if (ev.key === "Escape" && route().
 (() => { let x0 = null, y0 = 0;
   document.addEventListener("touchstart", ev => { const p = ev.target.closest && ev.target.closest(".bench.narrow .tspread"); x0 = p ? ev.touches[0].clientX : null; y0 = p ? ev.touches[0].clientY : 0; }, { passive: true });
   document.addEventListener("touchend", ev => { if (x0 == null) return; const t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const want = dx < 0 ? "r" : "l"; if ((S.beast.page === "r" ? "r" : "l") !== want) { S.beast.page = want; S.beast.turn = want === "r" ? 1 : -1; render(); } } }, { passive: true });
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const want = dx < 0 ? "r" : "l";
+      if ((S.beast.page === "r" ? "r" : "l") !== want) { S.beast.page = want; S.beast.turn = want === "r" ? 1 : -1; render(); }
+      else benchStep(dx < 0 ? 1 : -1, false); } }, { passive: true });
 })();
 
 // Connected lore and "Mentioned in" at the foot of a creature's left page, folded away.
@@ -244,4 +248,19 @@ function benchGoTo(id) {
   const t = D.tomes.find(x => x.all.some(([cid]) => cid === id));
   B.tome = t ? t.key : null; B.sel = id; B.page = "l"; B.listOpen = false; B.anim = null;
   window.scrollTo(0, 0);
+}
+
+// ----- stepping through a book's entries -----
+let BENCH_ORDER = [];
+// The bar under a book's pages: "‹ View <previous>" and "View <next> ›" (PC; phones swipe on past the page).
+function tNavHtml(prev, next, act, count) {
+  if (!prev && !next) return "";
+  return `<nav class="tnav" aria-label="Other entries">${prev ? `<button type="button" class="tnavb p" data-act="${act}" data-v="-1">‹ View ${esc(prev)}</button>` : "<span></span>"}<span class="tnavc">${esc(count || "")}</span>${next ? `<button type="button" class="tnavb n" data-act="${act}" data-v="1">View ${esc(next)} ›</button>` : "<span></span>"}</nav>`;
+}
+// Next or previous creature in the book's list. A swipe past the stat block goes on to the next creature's lore,
+// and back past the lore to the previous creature's stat block.
+function benchStep(d, whole) {
+  const B = S.beast, at = BENCH_ORDER.indexOf(B.sel), to = at + d;
+  if (at < 0 || to < 0 || to >= BENCH_ORDER.length) return;
+  B.sel = BENCH_ORDER[to]; B.page = whole || d > 0 ? "l" : "r"; B.turn = d; BENCH_KEEP.tpl = BENCH_KEEP.tpr = 0; render();
 }

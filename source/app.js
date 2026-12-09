@@ -132,7 +132,7 @@ const S = {
   filter: { types: new Set(), tags: new Set(), q: "", mode: "and" }, assets: null, downloads: null,
   books: new Map(), chars: new Map(), encs: new Map(), imports: null, seed: null, importing: false,
   world: { q: "", state: "", prov: "", culture: "", good: "", group: "", sort: "pop", dir: -1, limit: 120, showMarkers: true },
-  items: { holder: "", rarity: "", kind: "", magic: "", q: "", open: null, side: "l", qL: "", qR: "", anim: null },
+  items: { holder: "", rarity: "", kind: "", magic: "", q: "", open: null, side: "l", qL: "", qR: "", anim: null, sel: null },
   beast: { sel: null, sort: "name", sbOnly: 0, mat: 0, lore: 0, book: "", tagsOpen: false, openGroups: new Set(), tagQ: "" },
   landImg: null, landKey: null
 };
@@ -589,6 +589,7 @@ function render() {
   else if (S.slow) banner = `<div class="banner">Still reaching your saved lore. What you see may be out of date.</div>`;
   let html;
   if (r.v === "entry" && (S.entries.get(r.id) || {}).type === "creature" && typeof benchGoTo === "function") { benchGoTo(r.id); location.replace("#bestiary"); return; }
+  if (r.v === "entry" && typeof wsGoTo === "function" && wsGoTo(r.id)) { location.replace("#items"); return; }
   if (r.v === "entry") html = viewEntry(r.id);
   else if (r.v === "tag") html = viewTag(r.slug);
   else if (r.v === "town") html = viewTown(r.i);
