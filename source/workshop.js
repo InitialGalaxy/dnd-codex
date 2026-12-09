@@ -219,6 +219,7 @@ function wsAfter() {
   if (route().v !== "items") return;
   document.body.classList.toggle("benchmode", S.items.open !== "materials");
   wsFit();
+  svgImgFix(document.querySelector(".vehwall"));
   const I = S.items;
   if (WS_KEEP.key === (I.open || "") && !I.anim) ["wsll", "wslr"].forEach(id => { const el = document.getElementById(id); if (el && WS_KEEP[id]) el.scrollTop = WS_KEEP[id]; });
   const tome = document.getElementById("tome"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -387,7 +388,7 @@ function crateCardHtml(p) {
     const traits = String(r.note || "").split("\n").map(x => x.replace(/^[•\-*]\s*/, "").trim()).filter(Boolean).join(" ");
     return `<div class="ccsrc"><a href="#entry-${esc(cid)}">${esc(c.title)} ${esc(p.name)}</a><span class="ccbn">${esc(bonus || "—")}</span>
       <em>${esc([traits, r.val ? r.val + " each" : "", r.dc ? "DC " + r.dc : "", r.qty ? "Available " + evalHarvest(r.qty, creatureSizeNum(c)) : ""].filter(Boolean).join(" · "))}</em></div>`; }).join("");
-  return `<div class="cratecard" id="cratecard">
+  return `<div class="cratecard">
     <div class="cchead"><div>${e && e.image ? `<img class="ccimg" src="${esc(e.image)}" alt="">` : ""}</div><div><h3>${esc(p.name)}</h3><p class="ccsub">Harvested part${e ? "" : " · named on a creature only"}</p></div></div>
     <div class="ccfacts"><div><span>Harvest DC</span>${esc(h.dc || first.dc || "—")}</div><div><span>Weight</span>${esc(h.wt || first.wt || "—")}</div><div><span>Base value</span>${esc(cost || "—")}</div></div>
     ${lore}${note ? `<div class="ccnote">${md(note, { entryId: p.id, noEmbed: true })}</div>` : ""}
@@ -413,7 +414,21 @@ function wsPartsCrateHtml(D) {
           ${READONLY ? "" : `<button class="btn small cnew" data-act="newharvest">+ New part</button>`}</div>
         <div class="bays">${bays || `<p class="ccnone light">${all.length ? "No parts match." : "The crate is empty. Add a harvested part, or give a creature a harvest table."}</p>`}</div>
       </div>
-      ${sel ? crateCardHtml(sel) : wide ? "" : ""}
+      ${sel ? `<div class="cbench" id="cratecard"><div class="cbpart" aria-hidden="true">${sel.e && sel.e.image ? `<img src="${esc(sel.e.image)}" alt="">` : "✦"}</div>${crateCardHtml(sel)}</div>` : wide ? `<div class="cbench empty"><p>Pick a part from the crate.</p></div>` : ""}
     </div>
   </section>`;
+}
+
+// Pictures drawn inside SVGs (a vehicle's decks, its turning circle) are fetched and handed over as blob URLs, so
+// they load the same way as ordinary pictures do (the online copy fetches its pictures through the service worker).
+const SVGIMG = new Map();
+function svgImgFix(root) {
+  if (!root) return;
+  root.querySelectorAll('svg image').forEach(im => {
+    const h = im.getAttribute("href") || im.getAttribute("xlink:href") || ""; if (!/^images\//.test(h)) return;
+    const done = u => { if (im.isConnected) im.setAttribute("href", u); };
+    if (SVGIMG.has(h)) { const v = SVGIMG.get(h); if (typeof v === "string") done(v); else v.then(u => u && done(u)); return; }
+    const p = fetch(h).then(r => r.ok ? r.blob() : null).then(b => { const u = b ? URL.createObjectURL(b) : null; SVGIMG.set(h, u || h); return u; }).catch(() => { SVGIMG.delete(h); return null; });
+    SVGIMG.set(h, p); p.then(u => u && done(u));
+  });
 }
