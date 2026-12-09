@@ -22,11 +22,12 @@ function lootHtml(items, title, size) {
 // Editor rows for a creature's harvest table.
 function lootRow(i) {
   i = i || {};
-  return `<div class="lootrow"${i.ref ? ` data-ref="${esc(i.ref)}"` : ""}><input type="text" class="lt-n" value="${esc(i.n || "")}" placeholder="Material, e.g. Pelt" aria-label="Material">
-    <input type="text" class="lt-dc" value="${esc(i.dc || "")}" placeholder="DC" aria-label="Harvest DC" inputmode="numeric">
-    <div class="ltcell"><input type="text" class="lt-qty" value="${esc(i.qty || "")}" placeholder="2 or 1 × size" aria-label="Available"><small class="lt-qcalc"></small></div>
-    <div class="ltcell"><input type="text" class="lt-wt" value="${esc(i.wt || "")}" placeholder="10 lb × size" aria-label="Weight"><small class="lt-wcalc"></small></div>
-    <input type="text" class="lt-img" value="${esc(i.img || "")}" placeholder="Image link (optional)" aria-label="Image">
+  return `<div class="lootrow"${i.ref ? ` data-ref="${esc(i.ref)}"` : ""}>
+    <div class="lthead"><button type="button" class="ltfold" data-act="ltfold" aria-expanded="true" title="Fold this part away" aria-label="Fold this part">▾</button><input type="text" class="lt-n" value="${esc(i.n || "")}" placeholder="Material, e.g. Pelt" aria-label="Material"><span class="ltsum"></span></div>
+    <label class="ltcell"><span class="ltl">Harvest DC</span><input type="text" class="lt-dc" value="${esc(i.dc || "")}" placeholder="DC" aria-label="Harvest DC" inputmode="numeric"></label>
+    <div class="ltcell"><span class="ltl">Amount</span><input type="text" class="lt-qty" value="${esc(i.qty || "")}" placeholder="2 or 1 × size" aria-label="Amount available"><small class="lt-qcalc"></small></div>
+    <div class="ltcell"><span class="ltl">Weight</span><input type="text" class="lt-wt" value="${esc(i.wt || "")}" placeholder="10 lb × size" aria-label="Weight"><small class="lt-wcalc"></small></div>
+    <label class="ltcell ltimgc"><span class="ltl">Picture link</span><input type="text" class="lt-img" value="${esc(i.img || "")}" placeholder="Image link (optional)" aria-label="Image"></label>
     ${S.assets ? `<button type="button" class="btn ghost small" data-act="lootimg" title="Upload an image">🖼</button>` : ""}<button type="button" class="btn ghost small" data-act="lootreset" title="Go back to the part's formula" style="display:none">↺</button><button type="button" class="btn ghost small" data-act="lootdel" title="Remove" aria-label="Remove">✕</button>${lootMatHtml(i)}</div>`;
 }
 function lootFields(e) {
@@ -38,7 +39,8 @@ function lootFields(e) {
     <div id="loot-suggest" class="lootsugs"></div>
     <div class="frow tight"><label class="grow"><span class="sr">Add a harvested part</span><input id="loot-addname" type="text" list="loot-partlist" placeholder="Add any harvested part by name…" autocomplete="off"></label><button type="button" class="btn ghost small" data-act="lootaddname">Add</button></div>
     <datalist id="loot-partlist"></datalist>
-    <div class="lootrowhead"><span>Material</span><span>Harvest DC</span><span>Available</span><span>Weight</span><span>Image</span><span></span><span></span><span></span></div>
+    <div class="lootrowhead"><span>Material</span><span>Harvest DC</span><span>Amount</span><span>Weight</span><span>Image</span><span></span><span></span><span></span></div>
+    <p class="ltfoldall"><button type="button" class="linkbtn" data-act="ltfoldall" data-v="1">Fold all</button> · <button type="button" class="linkbtn" data-act="ltfoldall" data-v="0">Open all</button></p>
     <div id="loot-rows">${(e.loot || []).map(lootRow).join("")}</div>
     <button type="button" class="btn ghost small" data-act="lootadd">+ Add a custom material</button>`;
 }
@@ -166,3 +168,13 @@ document.addEventListener("input", ev => {
   const pos = t.selectionStart; t.value = t.value.replace(/\*/g, "×");
   try { t.setSelectionRange(pos, pos); } catch (e) {}
 }, true);
+
+// Fold a harvest row down to its name (and a short summary), or open it again.
+function ltFold(r, shut) {
+  if (!r) return;
+  const v = c => ((r.querySelector("." + c) || {}).value || "").trim();
+  const sum = [v("lt-dc") ? "DC " + v("lt-dc") : "", v("lt-qty"), v("lt-wt")].filter(Boolean).join(" · ");
+  r.querySelector(".ltsum").textContent = sum;
+  r.classList.toggle("shut", shut);
+  const b = r.querySelector(".ltfold"); b.setAttribute("aria-expanded", String(!shut)); b.textContent = shut ? "▸" : "▾"; b.title = shut ? "Open this part" : "Fold this part away";
+}

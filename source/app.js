@@ -2435,6 +2435,8 @@ document.addEventListener("click", async ev => {
   else if (a === "lootaddname") lootAddByName();
   else if (a === "lootreset") lootReset(el);
   else if (a === "lootadd") { $("#loot-rows").insertAdjacentHTML("beforeend", lootRow({})); $("#loot-rows .lootrow:last-child .lt-n").focus(); }
+  else if (a === "ltfold") { const r = el.closest(".lootrow"); ltFold(r, !r.classList.contains("shut")); }
+  else if (a === "ltfoldall") document.querySelectorAll("#loot-rows .lootrow").forEach(r => ltFold(r, el.dataset.v === "1"));
   else if (a === "lootdel") { const r = el.closest(".lootrow"); if (r && confirmInline(el)) { r.remove(); lootSuggestDraw(); } }
   else if (a === "lootimg") { const inp = el.closest(".lootrow").querySelector(".lt-img"); pickImage(async res => { inp.value = assetPath(res); toast("Image added"); }); }
   else if (a === "hbdel") { const row = el.closest(".hbrow"); if (row && confirmInline(el)) row.remove(); }

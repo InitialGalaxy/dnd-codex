@@ -2546,7 +2546,15 @@ tr.broken td { opacity: .6; }
 .lootrowhead { font: 600 .7rem var(--ui); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 6px 0 2px; }
 .lootrow { margin-bottom: 6px; }
 .lootrow input { min-width: 0; }
-@media (max-width: 640px) { .lootrowhead { display: none; } .lootrow { grid-template-columns: 1fr 1fr 1fr; } .lootrow .lt-n, .lootrow .lt-img { grid-column: 1 / -1; } }
+.lthead { display: flex; gap: 4px; align-items: center; min-width: 0; } .lthead .lt-n { flex: 1; }
+.ltfold { flex: none; width: 26px; height: 30px; border: 0; background: none; color: var(--brass); font-size: 1rem; cursor: pointer; border-radius: 6px; }
+.ltfold:hover { background: color-mix(in srgb, var(--brass) 14%, transparent); }
+.ltsum { display: none; font: .82rem var(--ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lootrow .ltl { display: none; font: 600 .68rem var(--ui); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 3px 2px; }
+.lootrow.shut { padding: 2px 0; } .lootrow.shut > :not(.lthead) { display: none !important; }
+.lootrow.shut .lthead { grid-column: 1 / -1; } .lootrow.shut .lt-n { flex: 0 1 auto; max-width: 55%; border-color: transparent; background: transparent; font-weight: 600; } .lootrow.shut .ltsum { display: block; flex: 1; }
+.ltfoldall { margin: 0 0 6px; font-size: .85rem; } .ltfoldall .linkbtn { font-size: .85rem; }
+@media (max-width: 640px) { .lootrowhead { display: none; } .lootrow { grid-template-columns: 1fr 1fr 1fr; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .lootrow .lthead, .lootrow .ltimgc { grid-column: 1 / -1; } .lootrow .ltl { display: block; } }
 
 .islot.harvest { background: var(--parch) !important; color: var(--parch-ink) !important; border-color: rgba(90,60,25,.45) !important; }
 .islot.harvest .iname { font-family: "IM Fell English", Georgia, serif; color: #6b1a12; }

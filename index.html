@@ -2547,7 +2547,15 @@ tr.broken td { opacity: .6; }
 .lootrowhead { font: 600 .7rem var(--ui); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 6px 0 2px; }
 .lootrow { margin-bottom: 6px; }
 .lootrow input { min-width: 0; }
-@media (max-width: 640px) { .lootrowhead { display: none; } .lootrow { grid-template-columns: 1fr 1fr 1fr; } .lootrow .lt-n, .lootrow .lt-img { grid-column: 1 / -1; } }
+.lthead { display: flex; gap: 4px; align-items: center; min-width: 0; } .lthead .lt-n { flex: 1; }
+.ltfold { flex: none; width: 26px; height: 30px; border: 0; background: none; color: var(--brass); font-size: 1rem; cursor: pointer; border-radius: 6px; }
+.ltfold:hover { background: color-mix(in srgb, var(--brass) 14%, transparent); }
+.ltsum { display: none; font: .82rem var(--ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lootrow .ltl { display: none; font: 600 .68rem var(--ui); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 3px 2px; }
+.lootrow.shut { padding: 2px 0; } .lootrow.shut > :not(.lthead) { display: none !important; }
+.lootrow.shut .lthead { grid-column: 1 / -1; } .lootrow.shut .lt-n { flex: 0 1 auto; max-width: 55%; border-color: transparent; background: transparent; font-weight: 600; } .lootrow.shut .ltsum { display: block; flex: 1; }
+.ltfoldall { margin: 0 0 6px; font-size: .85rem; } .ltfoldall .linkbtn { font-size: .85rem; }
+@media (max-width: 640px) { .lootrowhead { display: none; } .lootrow { grid-template-columns: 1fr 1fr 1fr; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .lootrow .lthead, .lootrow .ltimgc { grid-column: 1 / -1; } .lootrow .ltl { display: block; } }
 
 .islot.harvest { background: var(--parch) !important; color: var(--parch-ink) !important; border-color: rgba(90,60,25,.45) !important; }
 .islot.harvest .iname { font-family: "IM Fell English", Georgia, serif; color: #6b1a12; }
@@ -8383,11 +8391,12 @@ function lootHtml(items, title, size) {
 // Editor rows for a creature's harvest table.
 function lootRow(i) {
   i = i || {};
-  return `<div class="lootrow"${i.ref ? ` data-ref="${esc(i.ref)}"` : ""}><input type="text" class="lt-n" value="${esc(i.n || "")}" placeholder="Material, e.g. Pelt" aria-label="Material">
-    <input type="text" class="lt-dc" value="${esc(i.dc || "")}" placeholder="DC" aria-label="Harvest DC" inputmode="numeric">
-    <div class="ltcell"><input type="text" class="lt-qty" value="${esc(i.qty || "")}" placeholder="2 or 1 × size" aria-label="Available"><small class="lt-qcalc"></small></div>
-    <div class="ltcell"><input type="text" class="lt-wt" value="${esc(i.wt || "")}" placeholder="10 lb × size" aria-label="Weight"><small class="lt-wcalc"></small></div>
-    <input type="text" class="lt-img" value="${esc(i.img || "")}" placeholder="Image link (optional)" aria-label="Image">
+  return `<div class="lootrow"${i.ref ? ` data-ref="${esc(i.ref)}"` : ""}>
+    <div class="lthead"><button type="button" class="ltfold" data-act="ltfold" aria-expanded="true" title="Fold this part away" aria-label="Fold this part">▾</button><input type="text" class="lt-n" value="${esc(i.n || "")}" placeholder="Material, e.g. Pelt" aria-label="Material"><span class="ltsum"></span></div>
+    <label class="ltcell"><span class="ltl">Harvest DC</span><input type="text" class="lt-dc" value="${esc(i.dc || "")}" placeholder="DC" aria-label="Harvest DC" inputmode="numeric"></label>
+    <div class="ltcell"><span class="ltl">Amount</span><input type="text" class="lt-qty" value="${esc(i.qty || "")}" placeholder="2 or 1 × size" aria-label="Amount available"><small class="lt-qcalc"></small></div>
+    <div class="ltcell"><span class="ltl">Weight</span><input type="text" class="lt-wt" value="${esc(i.wt || "")}" placeholder="10 lb × size" aria-label="Weight"><small class="lt-wcalc"></small></div>
+    <label class="ltcell ltimgc"><span class="ltl">Picture link</span><input type="text" class="lt-img" value="${esc(i.img || "")}" placeholder="Image link (optional)" aria-label="Image"></label>
     ${S.assets ? `<button type="button" class="btn ghost small" data-act="lootimg" title="Upload an image">🖼</button>` : ""}<button type="button" class="btn ghost small" data-act="lootreset" title="Go back to the part's formula" style="display:none">↺</button><button type="button" class="btn ghost small" data-act="lootdel" title="Remove" aria-label="Remove">✕</button>${lootMatHtml(i)}</div>`;
 }
 function lootFields(e) {
@@ -8399,7 +8408,8 @@ function lootFields(e) {
     <div id="loot-suggest" class="lootsugs"></div>
     <div class="frow tight"><label class="grow"><span class="sr">Add a harvested part</span><input id="loot-addname" type="text" list="loot-partlist" placeholder="Add any harvested part by name…" autocomplete="off"></label><button type="button" class="btn ghost small" data-act="lootaddname">Add</button></div>
     <datalist id="loot-partlist"></datalist>
-    <div class="lootrowhead"><span>Material</span><span>Harvest DC</span><span>Available</span><span>Weight</span><span>Image</span><span></span><span></span><span></span></div>
+    <div class="lootrowhead"><span>Material</span><span>Harvest DC</span><span>Amount</span><span>Weight</span><span>Image</span><span></span><span></span><span></span></div>
+    <p class="ltfoldall"><button type="button" class="linkbtn" data-act="ltfoldall" data-v="1">Fold all</button> · <button type="button" class="linkbtn" data-act="ltfoldall" data-v="0">Open all</button></p>
     <div id="loot-rows">${(e.loot || []).map(lootRow).join("")}</div>
     <button type="button" class="btn ghost small" data-act="lootadd">+ Add a custom material</button>`;
 }
@@ -8527,6 +8537,16 @@ document.addEventListener("input", ev => {
   const pos = t.selectionStart; t.value = t.value.replace(/\*/g, "×");
   try { t.setSelectionRange(pos, pos); } catch (e) {}
 }, true);
+
+// Fold a harvest row down to its name (and a short summary), or open it again.
+function ltFold(r, shut) {
+  if (!r) return;
+  const v = c => ((r.querySelector("." + c) || {}).value || "").trim();
+  const sum = [v("lt-dc") ? "DC " + v("lt-dc") : "", v("lt-qty"), v("lt-wt")].filter(Boolean).join(" · ");
+  r.querySelector(".ltsum").textContent = sum;
+  r.classList.toggle("shut", shut);
+  const b = r.querySelector(".ltfold"); b.setAttribute("aria-expanded", String(!shut)); b.textContent = shut ? "▸" : "▾"; b.title = shut ? "Open this part" : "Fold this part away";
+}
 
 // ---------- Part sets: a named, tagged group of harvested parts ----------
 // e.type "partset", e.partset = { parts: [itemId, …] }, e.tags = which creatures it suits (e.g. "beast").
@@ -8843,7 +8863,7 @@ document.addEventListener("change", ev => {
 const EL_TYPES = ["acid", "cold", "fire", "force", "lightning", "necrotic", "poison", "psychic", "radiant", "thunder"];
 function lootMatHtml(i) {
   const f = i.fx || {};
-  const n = (cls, v, ph, lab) => `<label><span>${lab}</span><input type="number" class="${cls}" value="${esc(v == null ? "" : v)}" placeholder="${ph}" step="1"></label>`;
+  const n = (cls, v, ph, lab) => `<label><span>${lab}</span><input type="text" inputmode="numeric" class="${cls}" value="${esc(v == null ? "" : v)}" placeholder="${ph}"></label>`;
   return `<details class="ltmat"${i.val || i.note || Object.values(f).some(Boolean) ? " open" : ""}><summary>Value, traits and crafting bonuses</summary>
     <div class="ltmgrid">
       <label><span>Value each</span><input type="text" class="lt-val" value="${esc(i.val || "")}" placeholder="8 gp"></label>
@@ -26936,6 +26956,8 @@ document.addEventListener("click", async ev => {
   else if (a === "lootaddname") lootAddByName();
   else if (a === "lootreset") lootReset(el);
   else if (a === "lootadd") { $("#loot-rows").insertAdjacentHTML("beforeend", lootRow({})); $("#loot-rows .lootrow:last-child .lt-n").focus(); }
+  else if (a === "ltfold") { const r = el.closest(".lootrow"); ltFold(r, !r.classList.contains("shut")); }
+  else if (a === "ltfoldall") document.querySelectorAll("#loot-rows .lootrow").forEach(r => ltFold(r, el.dataset.v === "1"));
   else if (a === "lootdel") { const r = el.closest(".lootrow"); if (r && confirmInline(el)) { r.remove(); lootSuggestDraw(); } }
   else if (a === "lootimg") { const inp = el.closest(".lootrow").querySelector(".lt-img"); pickImage(async res => { inp.value = assetPath(res); toast("Image added"); }); }
   else if (a === "hbdel") { const row = el.closest(".hbrow"); if (row && confirmInline(el)) row.remove(); }

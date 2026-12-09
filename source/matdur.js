@@ -194,7 +194,7 @@ document.addEventListener("change", ev => {
 const EL_TYPES = ["acid", "cold", "fire", "force", "lightning", "necrotic", "poison", "psychic", "radiant", "thunder"];
 function lootMatHtml(i) {
   const f = i.fx || {};
-  const n = (cls, v, ph, lab) => `<label><span>${lab}</span><input type="number" class="${cls}" value="${esc(v == null ? "" : v)}" placeholder="${ph}" step="1"></label>`;
+  const n = (cls, v, ph, lab) => `<label><span>${lab}</span><input type="text" inputmode="numeric" class="${cls}" value="${esc(v == null ? "" : v)}" placeholder="${ph}"></label>`;
   return `<details class="ltmat"${i.val || i.note || Object.values(f).some(Boolean) ? " open" : ""}><summary>Value, traits and crafting bonuses</summary>
     <div class="ltmgrid">
       <label><span>Value each</span><input type="text" class="lt-val" value="${esc(i.val || "")}" placeholder="8 gp"></label>
