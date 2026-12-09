@@ -386,14 +386,15 @@ function hResLines(ref) {
   const h = hInfo(ref); if (!h) return [];
   const key = String(h.partName || "").trim().toLowerCase(), cr = h.cr ? (typeof crNum === "function" ? crNum((h.cr.statblock || {}).cr) : parseFloat((h.cr.statblock || {}).cr)) || 0 : 0;
   return hcResRows().filter(r => r && r.k === key && String(r.name || "").trim()).map(r => { const max = hResAmount(r, cr, h.q);
-    return { name: String(r.name).trim(), max, style: max > 12 ? "slider" : "box", color: r.color || "#7f6bd1", reset: "none", hpart: 1 }; }).filter(r => r.max > 0);
+    const style = r.style === "box" || r.style === "slider" ? r.style : max > 12 ? "slider" : "box";
+    return { name: String(r.name).trim(), max, style, color: r.color || "#7f6bd1", reset: r.reset || "none", hpart: 1 }; }).filter(r => r.max > 0);
 }
 const hHasRes = ref => String(ref || "").startsWith("h:") && hResLines(ref).length > 0;
 // A fresh tag for a resource-holding part, so two cores from the same creature don't share one charge.
 function hTagged(ref) { const p = hParse(ref); if (!p || p.tag || !hHasRes(ref)) return ref; return hRef(p.crId, p.key, p.q, "#" + Math.random().toString(36).slice(2, 8)); }
 // Charge left: kept on the pack slot itself (slot.charge), so it goes with the part when it's handed over.
 function hSlotKey(c, ref) { const sl = invOf(c).slots; return Object.keys(sl).find(k => sl[k] && sl[k].ref === ref); }
-function hChargeGet(c, ref, k, r) { const key = hSlotKey(c, ref), v = key != null ? ((invOf(c).slots[key].charge) || [])[k] : null; return v == null ? r.max : Math.max(0, Math.min(r.max, Number(v) || 0)); }
+function hChargeGet(c, ref, k, r) { const key = hSlotKey(c, ref), v = key != null ? ((invOf(c).slots[key].charge) || [])[k] : null; return v == null ? (/empty/.test(r.reset || "") ? 0 : r.max) : Math.max(0, Math.min(r.max, Number(v) || 0)); }
 function hChargeSet(x, ref, k, r, v) {
   const inv = invOf(x), key = hSlotKey(x, ref); if (key == null) return;
   const slots = Object.assign({}, inv.slots), s = Object.assign({}, slots[key]), a = (s.charge || []).slice(); a[k] = Math.max(0, Math.min(r.max, Math.round(v))); s.charge = a; slots[key] = s;
@@ -401,18 +402,21 @@ function hChargeSet(x, ref, k, r, v) {
 }
 function hResCardHtml(ref, slot) {
   const lines = hResLines(ref); if (!lines.length) return "";
-  return `<div class="pcres">${lines.map((r, k) => { const have = slot && slot.charge && slot.charge[k] != null ? Math.max(0, Math.min(r.max, Number(slot.charge[k]) || 0)) : r.max;
+  return `<div class="pcres">${lines.map((r, k) => { const have = slot && slot.charge && slot.charge[k] != null ? Math.max(0, Math.min(r.max, Number(slot.charge[k]) || 0)) : /empty/.test(r.reset) ? 0 : r.max;
     return `<div class="pcresrow"><span>${esc(r.name)}</span><div class="rbar mini" style="--rc:${resColor(r.color)}"><i style="width:${r.max ? have / r.max * 100 : 0}%"></i></div><b>${have}/${r.max}</b></div>`; }).join("")}
-    <p class="muted small">Never refills. Put it in a consumable slot to draw on it from the sheet; it keeps its value once empty.</p></div>`;
+    <p class="muted small">${esc(resResetText(lines[0]).replace(/^./, x => x.toUpperCase()))}. Put it in a consumable slot to draw on it from the sheet; it keeps its value once empty.</p></div>`;
 }
 function hcResHtml(parts) {
   const rows = hcResRows(), nameOf = k => (parts.find(([x]) => x === k) || [k, k])[1];
   const qm = (r, q) => hcNum((r.qual || {})[q]) == null ? RES_QDEF[q] : hcNum(r.qual[q]);
-  return `<p class="muted small">A part of these materials holds a resource: (starts at + per CR × the creature's CR) × its quality, rounded down. It never refills and shows on the sheet while it sits in a consumable slot.</p>
+  return `<p class="muted small">A part of these materials holds a resource: (starts at + per CR × the creature's CR) × its quality, rounded down. It shows on the sheet while it sits in a consumable slot.</p>
     ${rows.map((r, i) => { const ex = [5, 10, 15].map(cr => `CR ${cr}: ${hResAmount(r, cr, 1)}–${hResAmount(r, cr, 5)}`).join(" · ");
       return `<div class="hcres"><div class="hcohead"><b>${esc(nameOf(r.k))}</b><input type="text" class="hcname" data-hct="res.${i}.name" value="${esc(r.name || "")}" placeholder="Resource name" aria-label="Resource name"><button type="button" class="ltbtn del" data-hcrdel="${i}" aria-label="Remove">✕</button></div>
         <div class="hcrow"><label class="hcf"><span>Starts at</span><span class="hcv">${hcIn(`res.${i}.flat`, r.flat, 0)}</span></label><label class="hcf"><span>Per CR</span><span class="hcv">${hcIn(`res.${i}.perCR`, r.perCR, 1)}</span></label>
           ${[1, 2, 3, 4, 5].map(q => `<label class="hcf"><span>${QUAL[q].n}</span><span class="hcv">${hcIn(`res.${i}.qual.${q}`, (r.qual || {})[q], RES_QDEF[q])}<small>×</small></span></label>`).join("")}</div>
+        <div class="hcrow hclook"><label class="hcf"><span>Shown as</span><select data-hct="res.${i}.style"><option value="">Auto (slider past 12)</option>${[["box", "Boxes"], ["slider", "Slider"]].map(([v, l]) => `<option value="${v}"${r.style === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+          <label class="hcf"><span>Colour</span><input type="color" data-hct="res.${i}.color" value="${esc(resColor(r.color || "#7f6bd1"))}"></label>
+          <label class="hcf"><span>On a rest</span><select data-hct="res.${i}.reset">${RES_RESETS.map(([v, l]) => `<option value="${v}"${(r.reset || "none") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label></div>
         <p class="hcex">${esc(ex)} <small>(Crude to Exquisite)</small></p></div>`; }).join("") || `<p class="muted small">No materials hold a resource yet.</p>`}
     <div class="frow tight hcaddrow"><select id="hc-ressel"><option value="">Choose a material…</option>${parts.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join("")}</select><button type="button" class="btn ghost small" data-hcradd="1">+ Add a resource</button></div>`;
 }
