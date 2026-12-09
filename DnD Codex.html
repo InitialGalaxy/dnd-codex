@@ -8484,7 +8484,7 @@ function lootRow(i) {
   return `<div class="lootrow"${i.ref ? ` data-ref="${esc(i.ref)}"` : ""}>
     <div class="lthead"><button type="button" class="ltfold" data-act="ltfold" aria-expanded="true" title="Fold this part away" aria-label="Fold this part">▾</button><input type="text" class="lt-n" value="${esc(i.n || "")}" placeholder="Material, e.g. Pelt" aria-label="Material"><span class="ltsum"></span></div>
     <label class="ltcell ltdc"><span class="ltl">DC</span><input type="text" class="lt-dc" value="${esc(i.dc || "")}" placeholder="DC" aria-label="Harvest DC" inputmode="numeric"></label>
-    <div class="ltcell ltqty"><span class="ltl">Amount</span><input type="text" class="lt-qty" value="${esc(i.qty || "")}" placeholder="2 or 1 × size" aria-label="Amount available"><small class="lt-qcalc"></small></div>
+    <div class="ltcell ltqty"><span class="ltl">Amount</span><input type="text" class="lt-qty" value="${esc(i.qty || "")}" placeholder="2 or 1 × size" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Amount available"><small class="lt-qcalc"></small></div>
     <div class="ltcell ltwt"><span class="ltl">Weight</span><input type="text" class="lt-wt" value="${esc(i.wt || "")}" placeholder="10 lb × size" aria-label="Weight"><small class="lt-wcalc"></small></div>
     <input type="hidden" class="lt-img" value="${esc(i.img || "")}">
     <div class="ltacts"><button type="button" class="ltbtn" data-act="lootreset" title="Go back to the part's formula" aria-label="Go back to the part's formula" style="display:none">↺</button><button type="button" class="ltbtn del" data-act="lootdel" title="Remove this part" aria-label="Remove this part">✕</button></div>
@@ -8541,8 +8541,8 @@ function harvestFieldsHtml(it) {
   const h = it.harvest || {};
   return `<div class="frow" id="it-harvest"${isHarvestCat(it.category) ? "" : " hidden"}>
     <label><span>Harvest DC</span><input id="hv-dc" type="text" inputmode="numeric" value="${esc(h.dc || "")}" placeholder="6"></label>
-    <label><span>Available</span><input id="hv-qty" type="text" inputmode="numeric" value="${esc(h.qty || "")}" placeholder="4"></label>
-    <label><span>Weight</span><input id="hv-wt" type="text" value="${esc(h.wt || "")}" placeholder="10 lb"></label></div>`;
+    <label><span>Available</span><input id="hv-qty" type="text" value="${esc(h.qty || "")}" placeholder="4 or 2 × size" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label><span>Weight</span><input id="hv-wt" type="text" value="${esc(h.wt || "")}" placeholder="10 lb or 2 × size lb" autocapitalize="off" autocorrect="off" spellcheck="false"></label></div>`;
 }
 function harvestListHtml(parts, q, section) {
   const list = parts.filter(([, e]) => itemMatchesQ(e, q)).sort((a, b) => byName(a[1].title, b[1].title));
