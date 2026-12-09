@@ -92,7 +92,7 @@ function viewItems() {
   if (!S.loaded.entries && !S.offline) return loadingOr(false);
   const D = wsData(), I = S.items;
   if (I.open === "vehicles") return wsVehHtml(D);
-  if (I.open === "materials") return wsCrateHtml(D);
+  if (I.open === "materials") return wsPartsCrateHtml(D);
   if (I.open) { const c = I.open === "found" ? { key: "found", title: "Found", color: "#9a7a3a", all: D.found } : D.cats.find(x => x.key === I.open); if (c) return wsCatalogueHtml(D, c); I.open = null; }
   const narrow = !benchWide();
   return `<section class="bench ws${narrow ? " narrow" : ""}${D.filtering ? " filtering" : ""}">
@@ -396,7 +396,7 @@ function crateCardHtml(p) {
     ${canEdit && p.id ? `<div class="ccacts"><button class="btn ghost small" data-act="edit" data-id="${esc(p.id)}">Edit</button>${S.assets ? `<button class="btn ghost small" data-act="portrait" data-id="${esc(p.id)}">${e.image ? "Replace picture" : "Add a picture"}</button>` : ""}<button class="btn ghost small tpdel" data-act="del" data-id="${esc(p.id)}">Delete</button></div>` : ""}
   </div>`;
 }
-function wsCrateHtml(D) {
+function wsPartsCrateHtml(D) {
   const I = S.items, wide = benchWide(), q = String(I.q || "").trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
   const all = crateParts(D), list = all.filter(p => words.every(w => (p.name + " " + p.src.map(s => s.c.title).join(" ")).toLowerCase().includes(w)));
   if (wide && !list.some(p => p.key === I.csel)) I.csel = (list[0] || {}).key || null;
