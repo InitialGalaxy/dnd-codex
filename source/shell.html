@@ -1454,7 +1454,7 @@ button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
 .hcobody { padding: 4px 0 8px 30px; animation: ain .18s ease-out; }
 .lgpage .ltbtn { background: #fbf5e6; border-color: #c9b48a; color: #6e1b14; }
 .ledger.l4 { background: #4a3a1a; }
-.hcres { border-bottom: 1px dotted #a8864a; padding: 6px 0 8px; } .hcres .hcohead { margin-bottom: 6px; }
+.hcres { border-bottom: 1px dotted #a8864a; padding: 4px 0; } .hcres.open { padding-bottom: 8px; } .hcres.open .hcohead { margin-bottom: 6px; } .hcres .hcohead small { flex: 1; color: #6b5a44; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .hcres .hcohead > b { flex: none !important; } .hcres.open .hcohead > b { flex: 1 !important; } .hcres .hcobody { padding-left: 30px; }
 .mbox.hcbox .hcname { width: 150px !important; flex: none; padding: 4px 6px; font: 15px "IM Fell English", Georgia, serif; } .hcres .hcohead > b { font-weight: 400; font-size: 17px; flex: 1; }
 .mbox.hcbox .hcin.hcform { width: 110px !important; text-align: left; } .hcform.bad { border-color: #b03a2e !important; } @media (max-width: 640px) { .mbox.hcbox .hcin.hcform { width: 100% !important; } }
 .hclook { margin-top: 8px; } .hclook select { padding: 4px 6px; max-width: 200px; } .hclook input[type=color] { width: 44px; height: 32px; padding: 2px; border-radius: 4px; }
@@ -1465,6 +1465,7 @@ button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
 .mbox.hcbox .hcin { width: 64px !important; min-width: 0; flex: none; padding: 4px 6px; font-size: 15px; }
 .mbox.hcbox .hcv { flex-wrap: nowrap; white-space: nowrap; } .mbox.hcbox .hcf { display: grid !important; gap: 2px; margin: 0; }
 .mbox.hcbox .hcbrow { display: grid !important; margin: 0; }
+@media (max-width: 640px) { .hcres .hcobody { padding-left: 4px; } }
 @media (max-width: 640px) { .hclook { grid-template-columns: 1fr auto; } .hclook .hcf:last-child { grid-column: 1 / -1; } .hclook select { max-width: none; width: 100%; }
 @media (max-width: 640px) { .hcrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .mbox.hcbox .hcin { width: 56px !important; } .ledger { padding-left: 14px; } .lgpage { padding: 10px; } .hcobody { padding-left: 4px; } .hcbase { grid-template-columns: 1fr; } }
 /* The bench beside the crate: the chosen part pulled out and laid on the wood, its card beside it */

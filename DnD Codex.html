@@ -1455,7 +1455,7 @@ button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
 .hcobody { padding: 4px 0 8px 30px; animation: ain .18s ease-out; }
 .lgpage .ltbtn { background: #fbf5e6; border-color: #c9b48a; color: #6e1b14; }
 .ledger.l4 { background: #4a3a1a; }
-.hcres { border-bottom: 1px dotted #a8864a; padding: 6px 0 8px; } .hcres .hcohead { margin-bottom: 6px; }
+.hcres { border-bottom: 1px dotted #a8864a; padding: 4px 0; } .hcres.open { padding-bottom: 8px; } .hcres.open .hcohead { margin-bottom: 6px; } .hcres .hcohead small { flex: 1; color: #6b5a44; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .hcres .hcohead > b { flex: none !important; } .hcres.open .hcohead > b { flex: 1 !important; } .hcres .hcobody { padding-left: 30px; }
 .mbox.hcbox .hcname { width: 150px !important; flex: none; padding: 4px 6px; font: 15px "IM Fell English", Georgia, serif; } .hcres .hcohead > b { font-weight: 400; font-size: 17px; flex: 1; }
 .mbox.hcbox .hcin.hcform { width: 110px !important; text-align: left; } .hcform.bad { border-color: #b03a2e !important; } @media (max-width: 640px) { .mbox.hcbox .hcin.hcform { width: 100% !important; } }
 .hclook { margin-top: 8px; } .hclook select { padding: 4px 6px; max-width: 200px; } .hclook input[type=color] { width: 44px; height: 32px; padding: 2px; border-radius: 4px; }
@@ -1466,6 +1466,7 @@ button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
 .mbox.hcbox .hcin { width: 64px !important; min-width: 0; flex: none; padding: 4px 6px; font-size: 15px; }
 .mbox.hcbox .hcv { flex-wrap: nowrap; white-space: nowrap; } .mbox.hcbox .hcf { display: grid !important; gap: 2px; margin: 0; }
 .mbox.hcbox .hcbrow { display: grid !important; margin: 0; }
+@media (max-width: 640px) { .hcres .hcobody { padding-left: 4px; } }
 @media (max-width: 640px) { .hclook { grid-template-columns: 1fr auto; } .hclook .hcf:last-child { grid-column: 1 / -1; } .hclook select { max-width: none; width: 100%; }
 @media (max-width: 640px) { .hcrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .mbox.hcbox .hcin { width: 56px !important; } .ledger { padding-left: 14px; } .lgpage { padding: 10px; } .hcobody { padding-left: 4px; } .hcbase { grid-template-columns: 1fr; } }
 /* The bench beside the crate: the chosen part pulled out and laid on the wood, its card beside it */
@@ -9032,7 +9033,7 @@ function partPrice(cr, row, part) {
   return { base, cr: c, rarity: r, trait: t, each: Math.round((base * c * r + t) * 100) / 100 };
 }
 // ----- The three ledgers: sizes and base values; cost modifiers; per-material overrides -----
-const HCL = { open: new Set() };
+const HCL = { open: new Set(), ropen: new Set() };
 function hcParts() {
   const names = new Map();
   S.entries.forEach(e => { if (isHarvest(e)) names.set(e.title.trim().toLowerCase(), e.title.trim()); });
@@ -9088,14 +9089,15 @@ function hcSave(path, raw) {
 }
 document.addEventListener("change", ev => { const t = ev.target; if (t.dataset && t.dataset.hct) { hcSaveText(t.dataset.hct, t.value); setTimeout(hcRedraw, 0); return; } if (t.dataset && t.dataset.hc) { hcSave(t.dataset.hc, t.value); if (/^(over|res)\./.test(t.dataset.hc)) setTimeout(hcRedraw, 0); } });
 document.addEventListener("click", ev => {
-  const b = ev.target.closest && ev.target.closest("[data-hcfold],[data-hcdel],[data-hcadd],[data-hcradd],[data-hcrdel]"); if (!b) return;
+  const b = ev.target.closest && ev.target.closest("[data-hcfold],[data-hcdel],[data-hcadd],[data-hcradd],[data-hcrdel],[data-hcrfold]"); if (!b) return;
   ev.preventDefault();
+  if (b.dataset.hcrfold != null) { const i = Number(b.dataset.hcrfold); if (HCL.ropen.has(i)) HCL.ropen.delete(i); else HCL.ropen.add(i); hcRedraw(); return; }
   if (b.dataset.hcfold) { const k = b.dataset.hcfold; if (HCL.open.has(k)) HCL.open.delete(k); else HCL.open.add(k); hcRedraw(); return; }
   const H = JSON.parse(JSON.stringify(S.harvestCfg || {})); H.over = H.over || {};
   if (b.dataset.hcradd || b.dataset.hcrdel) {
     H.res = Array.isArray(H.res) ? H.res : [];
-    if (b.dataset.hcrdel) H.res.splice(Number(b.dataset.hcrdel), 1);
-    else { const k = ($("#hc-ressel") || {}).value; if (!k) { toast("Choose a material first.", "bad"); return; } H.res.push({ k, name: "Spell points" }); }
+    if (b.dataset.hcrdel) { H.res.splice(Number(b.dataset.hcrdel), 1); HCL.ropen.clear(); }
+    else { const k = ($("#hc-ressel") || {}).value; if (!k) { toast("Choose a material first.", "bad"); return; } H.res.push({ k, name: "Spell points" }); HCL.ropen.add(H.res.length - 1); }
     S.harvestCfg = H; safeWrite(() => S.db.doc("settings/harvest").set(H), "Saved"); hcRedraw(); return;
   }
   if (b.dataset.hcdel) { delete H.over[b.dataset.hcdel]; HCL.open.delete(b.dataset.hcdel); }
@@ -9154,13 +9156,15 @@ function hcResHtml(parts) {
   const qm = (r, q) => hcNum((r.qual || {})[q]) == null ? RES_QDEF[q] : hcNum(r.qual[q]);
   return `<p class="muted small">A part of these materials holds a resource: (starts at + the CR sum) × its quality, rounded down, never below 0. The CR sum can be CR, CR-5, 2*CR, (CR-5)/2, max(CR-5,1)… and anything that comes out below 0 counts as 0. It shows on the sheet while it sits in a consumable slot.</p>
     ${rows.map((r, i) => { const ex = [3, 6, 10, 15].map(cr => `CR ${cr}: ${hResAmount(r, cr, 1)}–${hResAmount(r, cr, 5)}`).join(" · ");
-      return `<div class="hcres"><div class="hcohead"><b>${esc(nameOf(r.k))}</b><input type="text" class="hcname" data-hct="res.${i}.name" value="${esc(r.name || "")}" placeholder="Resource name" aria-label="Resource name"><button type="button" class="ltbtn del" data-hcrdel="${i}" aria-label="Remove">✕</button></div>
+      const open = HCL.ropen.has(i), sum = `${r.name || "Resource"} · ${hResFormula(r)}${hcNum(r.flat) ? " + " + hcNum(r.flat) : ""} · ${hResAmount(r, 10, 3)} at CR 10`;
+      if (!open) return `<div class="hcres"><div class="hcohead"><button type="button" class="ltfold" data-hcrfold="${i}" aria-expanded="false">▸</button><b>${esc(nameOf(r.k))}</b><small>${esc(sum)}</small><button type="button" class="ltbtn del" data-hcrdel="${i}" aria-label="Remove">✕</button></div></div>`;
+      return `<div class="hcres open"><div class="hcohead"><button type="button" class="ltfold" data-hcrfold="${i}" aria-expanded="true">▾</button><b>${esc(nameOf(r.k))}</b><input type="text" class="hcname" data-hct="res.${i}.name" value="${esc(r.name || "")}" placeholder="Resource name" aria-label="Resource name"><button type="button" class="ltbtn del" data-hcrdel="${i}" aria-label="Remove">✕</button></div><div class="hcobody">
         <div class="hcrow"><label class="hcf"><span>Starts at</span><span class="hcv">${hcIn(`res.${i}.flat`, r.flat, 0)}</span></label><label class="hcf hcfx"><span>CR sum</span><span class="hcv"><input type="text" class="hcin hcform${hResEval(hResFormula(r), 10) == null ? " bad" : ""}" data-hct="res.${i}.f" value="${esc(r.f || (hcNum(r.perCR) != null && hcNum(r.perCR) !== 1 ? hResFormula(r) : ""))}" placeholder="CR" autocapitalize="characters" spellcheck="false"></span></label>
           ${[1, 2, 3, 4, 5].map(q => `<label class="hcf"><span>${QUAL[q].n}</span><span class="hcv">${hcIn(`res.${i}.qual.${q}`, (r.qual || {})[q], RES_QDEF[q])}<small>×</small></span></label>`).join("")}</div>
-        <div class="hcrow hclook"><label class="hcf"><span>Shown as</span><select data-hct="res.${i}.style"><option value="">Auto (slider past 12)</option>${[["box", "Boxes"], ["slider", "Slider"]].map(([v, l]) => `<option value="${v}"${r.style === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+        <div class="hcrow hclook"><label class="hcf"><span>Shown as</span><select data-hct="res.${i}.style"><option value="">Auto</option>${[["box", "Boxes"], ["slider", "Slider"]].map(([v, l]) => `<option value="${v}"${r.style === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
           <label class="hcf"><span>Colour</span><input type="color" data-hct="res.${i}.color" value="${esc(resColor(r.color || "#7f6bd1"))}"></label>
           <label class="hcf"><span>On a rest</span><select data-hct="res.${i}.reset">${RES_RESETS.map(([v, l]) => `<option value="${v}"${(r.reset || "none") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label></div>
-        <p class="hcex">${esc(ex)} <small>(Crude to Exquisite)</small></p></div>`; }).join("") || `<p class="muted small">No materials hold a resource yet.</p>`}
+        <p class="hcex">${esc(ex)} <small>(Crude to Exquisite)</small></p></div></div>`; }).join("") || `<p class="muted small">No materials hold a resource yet.</p>`}
     <div class="frow tight hcaddrow"><select id="hc-ressel"><option value="">Choose a material…</option>${parts.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join("")}</select><button type="button" class="btn ghost small" data-hcradd="1">+ Add a resource</button></div>`;
 }
 function hcSaveText(path, raw) {
