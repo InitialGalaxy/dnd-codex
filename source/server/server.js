@@ -443,7 +443,13 @@ async function ghSyncOnce(why, retry) {
   const localImgs = new Set(imgList()), gone = new Set(conf.imgGone || []);
   // Map pictures (images/maps/) made here stay on this computer unless "Sync map pictures" is on: they're most of the
   // pictures, and players get them from this computer anyway. Ones made on another device (the phone) still come down.
-  const withMaps = !!g.syncMaps, skipMap = n => !withMaps && n.startsWith("maps/");
+  // Pictures inside a vehicle (its interior's objects and floor) always go up, so a vehicle's decks show on the phone.
+  const vehPics = new Set();
+  for (const [k, d] of Object.entries(docs)) {
+    const ints = k.startsWith("vttpages/") && d && d.vehicle ? [d] : k.startsWith("vtttokens/") && d && d.int ? [d.int] : [];
+    for (const I of ints) { if (typeof I.bg === "string" && I.bg.startsWith("images/")) vehPics.add(I.bg.slice(7)); for (const o of I.objs || []) if (o && typeof o.img === "string" && o.img.startsWith("images/")) vehPics.add(o.img.slice(7)); }
+  }
+  const withMaps = !!g.syncMaps, skipMap = n => !withMaps && n.startsWith("maps/") && !vehPics.has(n);
   // (GitHub's limits: about 5,000 requests an hour, and only so many saves a minute. Pictures go a few at a time, saved
   // to GitHub every 50, so nothing is lost if a limit is hit; whatever's left goes on the next try, when GitHub allows.)
   const KEEP = 40, budget = () => ghRate.remaining > KEEP;
