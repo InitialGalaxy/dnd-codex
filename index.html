@@ -8515,12 +8515,14 @@ function lootRow(i) {
     ${lootMatHtml(i)}</div>`;
 }
 function lootFields(e) {
-  LOOT_CR = e;
+  LOOT_CR = e; if (typeof LOOT_SETS !== "undefined") LOOT_SETS.clear();
   return `<p class="muted small">What can be butchered from this creature. Shows as loot cards under its stat block. Numbers you change here only affect this creature.</p>
     <div class="frow tight"><label><span>Size for harvesting</span><select id="loot-size"><option value="">From the stat block (${esc(sizeFromSubtitle(((e.statblock || {}).subtitle)) || "Medium")})</option>${SIZES.map(s => `<option${e.lootSize === s ? " selected" : ""}>${s}</option>`).join("")}</select></label>
       <div id="loot-gargwrap" class="gargpick"${creatureSize(e) === "Gargantuan" ? "" : " hidden"}><span class="flabel">How gargantuan? <strong id="loot-gargval">${gargClamp(e.lootGarg)}</strong></span>
         <div class="gargslide"><small id="loot-garglo">${gargRange()[0]}</small><input id="loot-garg" type="range" min="${gargRange()[0]}" max="${gargRange()[1]}" step="1" value="${gargClamp(e.lootGarg)}" aria-label="Size value for this Gargantuan creature"><small id="loot-garghi">${gargRange()[1]}</small></div></div>
       <p class="muted small grow">Available and weight start as the part's formula (like “1 × size”) and work out from this size. Type a plain number to set one by hand; ↺ puts the formula back.</p></div>
+    <div class="frow tight lootsetfind"><label class="grow"><span class="sr">Find a part set</span><input id="loot-setq" type="text" list="loot-setlist" placeholder="Find any part set by name…" autocomplete="off"></label><button type="button" class="btn ghost small" data-act="lootsetfind">Show</button></div>
+    <datalist id="loot-setlist"></datalist>
     <div id="loot-suggest" class="lootsugs"></div>
     <div class="frow tight"><label class="grow"><span class="sr">Add a harvested part</span><input id="loot-addname" type="text" list="loot-partlist" placeholder="Add any harvested part by name…" autocomplete="off"></label><button type="button" class="btn ghost small" data-act="lootaddname">Add</button></div>
     <datalist id="loot-partlist"></datalist>
@@ -8747,15 +8749,28 @@ function creatureTagSet() { const s = new Set(); (draftTags || []).forEach(t => 
 function lootSuggestDraw() {
   const box = $("#loot-suggest"); if (!box) return;
   const tags = creatureTagSet();
-  const sets = [...S.entries].filter(([, e]) => e.type === "partset" && (e.tags || []).some(t => tags.has(t)));
+  // Sets matching the creature's tags, plus any you looked up by name (untagged ones too).
+  const sets = [...S.entries].filter(([sid, e]) => e.type === "partset" && ((e.tags || []).some(t => tags.has(t)) || LOOT_SETS.has(sid)));
   const have = new Set([...document.querySelectorAll("#loot-rows .lootrow")].map(r => r.dataset.ref || r.querySelector(".lt-n").value.trim().toLowerCase()));
   const chip = pid => { const p = S.entries.get(pid); if (!p) return ""; const on = have.has(pid) || have.has(p.title.toLowerCase());
     return `<button type="button" class="lootsugbtn${on ? " on" : ""}" data-act="lootpick" data-v="${esc(pid)}"${on ? " disabled" : ""}>${on ? "✓" : "+"} ${esc(p.title)}</button>`; };
-  box.innerHTML = sets.length ? sets.map(([sid, s]) => `<div class="lootsug"><div class="lootsughead"><b>${esc(s.title)}</b><span class="muted small">part set · ${(s.tags || []).map(t => esc(tagName(t))).join(", ")}</span><button type="button" class="btn ghost small" data-act="lootpickall" data-v="${esc(sid)}">Add all</button></div>
+  box.innerHTML = sets.length ? sets.map(([sid, s]) => `<div class="lootsug"><div class="lootsughead"><b>${esc(s.title)}</b><span class="muted small">part set${(s.tags || []).length ? " · " + (s.tags || []).map(t => esc(tagName(t))).join(", ") : LOOT_SETS.has(sid) ? " · looked up" : ""}</span><button type="button" class="btn ghost small" data-act="lootpickall" data-v="${esc(sid)}">Add all</button>${LOOT_SETS.has(sid) ? `<button type="button" class="ltbtn" data-act="lootsethide" data-v="${esc(sid)}" title="Hide this set" aria-label="Hide this set">✕</button>` : ""}</div>
       <div class="lootsugrow">${((s.partset || {}).parts || []).map(chip).join("")}</div></div>`).join("")
     : `<p class="muted small">${draftTags.length ? "No part sets match this creature's tags." : "Tag this creature (for example Beast) to see matching part sets."} You can make one with + New entry → Part set.</p>`;
+  const sl = $("#loot-setlist"); if (sl) sl.innerHTML = [...S.entries].filter(([, e]) => e.type === "partset" && !(e.hidden && !amGM())).sort((a, b) => byName(a[1].title, b[1].title)).map(([, e]) => `<option value="${esc(e.title)}"></option>`).join("");
   const dl = $("#loot-partlist"); if (dl) dl.innerHTML = harvestParts().map(([, e]) => `<option value="${esc(e.title)}"></option>`).join("");
 }
+const LOOT_SETS = new Set();
+function lootSetFind() {
+  const inp = $("#loot-setq"), v = String((inp || {}).value || "").trim().toLowerCase(); if (!v) return;
+  const all = [...S.entries].filter(([, e]) => e.type === "partset");
+  const hit = all.find(([, e]) => e.title.trim().toLowerCase() === v) || all.find(([, e]) => e.title.toLowerCase().includes(v));
+  if (!hit) { toast("No part set called that.", "bad"); return; }
+  LOOT_SETS.add(hit[0]); inp.value = ""; lootSuggestDraw();
+  const card = document.querySelector(`#loot-suggest [data-act=lootpickall][data-v="${hit[0]}"]`); if (card) card.closest(".lootsug").scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+document.addEventListener("keydown", ev => { if (ev.target && ev.target.id === "loot-setq" && ev.key === "Enter") { ev.preventDefault(); lootSetFind(); } });
+document.addEventListener("change", ev => { if (ev.target && ev.target.id === "loot-setq" && ev.target.value.trim()) lootSetFind(); });
 function lootAddPart(pid) {
   const p = S.entries.get(pid); if (!p) return;
   const h = harvestOf(p);
@@ -27413,6 +27428,8 @@ document.addEventListener("click", async ev => {
   else if (a === "lootpickall") { const s = S.entries.get(v); ((s && s.partset || {}).parts || []).forEach(pid => { const p = S.entries.get(pid); if (p && ![...document.querySelectorAll("#loot-rows .lootrow")].some(r => r.dataset.ref === pid || r.querySelector(".lt-n").value.trim().toLowerCase() === p.title.toLowerCase())) lootAddPart(pid); }); }
   else if (a === "lootaddname") lootAddByName();
   else if (a === "lootreset") lootReset(el);
+  else if (a === "lootsetfind") lootSetFind();
+  else if (a === "lootsethide") { LOOT_SETS.delete(v); lootSuggestDraw(); }
   else if (a === "lootadd") { $("#loot-rows").insertAdjacentHTML("beforeend", lootRow({})); $("#loot-rows .lootrow:last-child .lt-n").focus(); }
   else if (a === "ltfold") { const r = el.closest(".lootrow"); ltFold(r, !r.classList.contains("shut")); }
   else if (a === "ltfoldall") document.querySelectorAll("#loot-rows .lootrow").forEach(r => ltFold(r, el.dataset.v === "1"));

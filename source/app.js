@@ -2439,6 +2439,8 @@ document.addEventListener("click", async ev => {
   else if (a === "lootpickall") { const s = S.entries.get(v); ((s && s.partset || {}).parts || []).forEach(pid => { const p = S.entries.get(pid); if (p && ![...document.querySelectorAll("#loot-rows .lootrow")].some(r => r.dataset.ref === pid || r.querySelector(".lt-n").value.trim().toLowerCase() === p.title.toLowerCase())) lootAddPart(pid); }); }
   else if (a === "lootaddname") lootAddByName();
   else if (a === "lootreset") lootReset(el);
+  else if (a === "lootsetfind") lootSetFind();
+  else if (a === "lootsethide") { LOOT_SETS.delete(v); lootSuggestDraw(); }
   else if (a === "lootadd") { $("#loot-rows").insertAdjacentHTML("beforeend", lootRow({})); $("#loot-rows .lootrow:last-child .lt-n").focus(); }
   else if (a === "ltfold") { const r = el.closest(".lootrow"); ltFold(r, !r.classList.contains("shut")); }
   else if (a === "ltfoldall") document.querySelectorAll("#loot-rows .lootrow").forEach(r => ltFold(r, el.dataset.v === "1"));
