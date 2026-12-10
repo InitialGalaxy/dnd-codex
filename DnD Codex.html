@@ -1429,7 +1429,7 @@ button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
 .ccbars { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; padding: 0 2px; border-left: 1px solid #6e1b14; border-bottom: 1px solid #6e1b14; }
 .ccbars i { width: 3px; background: #6e1b14; } .ccbars i:nth-child(1) { height: 5px; } .ccbars i:nth-child(2) { height: 9px; } .ccbars i:nth-child(3) { height: 7px; } .ccbars i:nth-child(4) { height: 14px; }
 /* The creature editor in sections: tabs on PC, fold-out cards on phones */
-.edtop, .edsechead { display: none; }
+.edtop, .edsechead, .edbar { display: none; }
 form.edsecs > .edtop { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px; position: sticky; top: -1px; z-index: 6; margin: 0 0 8px; padding: 12px 0 0; background: var(--panel, #171b24); border-bottom: 1px solid var(--line); }
 .mbox.edsecs > h2.edh2 { display: none; }
 .edtt small { display: block; font: 600 .68rem var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--brass, #c9a86a); } .edtt b { font: 1.45rem "IM Fell English SC", Georgia, serif; color: var(--ink, #f1dfb6); font-weight: 400; }
@@ -1449,9 +1449,9 @@ form.edsecs > .acts.edacts { display: none; } form.edsecs > [data-sec="lore"] > 
 @media (max-width: 699px) {
   form.edsecs > .edtop { position: static; grid-template-columns: 1fr; border: 0; padding-top: 4px; }
   form.edsecs > .edtop .edtabs { display: none; }
-  form.edsecs > .edtop .edtbtn { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: #12151c; border-top: 1px solid var(--line); box-shadow: 0 -6px 14px #0008; }
-  form.edsecs > .edtop .edtbtn .btn:last-child { flex: 1; }
-  .mbox.edsecs { padding-bottom: 76px !important; }
+  form.edsecs > .edtop .edtbtn { display: none; }
+  form.edsecs > .edbar { display: flex; gap: 10px; position: sticky; bottom: -22px; z-index: 30; margin: 14px -22px -22px; padding: 10px 22px calc(10px + env(safe-area-inset-bottom)); border-radius: 0 0 14px 14px; background: #12151c; border-top: 1px solid var(--line); box-shadow: 0 -6px 14px #0008; }
+  form.edsecs > .edbar .btn:last-child { flex: 1; }
   form.edsecs > .edsechead { display: grid; grid-template-columns: 30px 1fr auto; width: 100%; padding: 11px 14px; margin: 0 0 8px; font-size: 1rem; }
   .edsechead em { font-style: normal; opacity: .6; } .edsechead.on em { transform: rotate(90deg); opacity: 1; color: #6e1b14; }
   form.edsecs > .edsechead.on { margin-bottom: 10px; }
@@ -25056,6 +25056,12 @@ function edSectionsInit() {
   top.innerHTML = `<div class="edtt"><small>${form.dataset.id ? "Editing creature" : "New creature"}</small><b class="edtname"></b></div><div class="edtbtn"><button type="button" class="btn ghost small" data-act="closemodal">Cancel</button><button type="submit" class="btn">Save</button></div>
     <nav class="edtabs" role="tablist">${ED_SECS.map(([k, l, i]) => `<button type="button" role="tab" data-edsec="${k}"><i>${i}</i><span>${l}</span><small></small></button>`).join("")}</nav>`;
   form.prepend(top);
+  // Phone: the same buttons in a bar stuck to the bottom of the editor's own scroll (a fixed bar gets cut off by
+  // the editor box on iPhones).
+  form.querySelectorAll(":scope > .edbar").forEach(n => n.remove());
+  const bar = document.createElement("div"); bar.className = "edbar";
+  bar.innerHTML = `<button type="button" class="btn ghost" data-act="closemodal">Cancel</button><button type="submit" class="btn">Save</button>`;
+  form.appendChild(bar);
   // Fold-out headers (phone): one before each section's first field.
   ED_SECS.forEach(([k, l, i]) => { const first = form.querySelector(`:scope > [data-sec="${k}"]`); if (!first) return;
     first.insertAdjacentHTML("beforebegin", `<button type="button" class="edsechead" data-edsec="${k}"><i>${i}</i><span>${l}<small></small></span><em aria-hidden="true">▸</em></button>`); });

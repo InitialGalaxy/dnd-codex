@@ -38,6 +38,12 @@ function edSectionsInit() {
   top.innerHTML = `<div class="edtt"><small>${form.dataset.id ? "Editing creature" : "New creature"}</small><b class="edtname"></b></div><div class="edtbtn"><button type="button" class="btn ghost small" data-act="closemodal">Cancel</button><button type="submit" class="btn">Save</button></div>
     <nav class="edtabs" role="tablist">${ED_SECS.map(([k, l, i]) => `<button type="button" role="tab" data-edsec="${k}"><i>${i}</i><span>${l}</span><small></small></button>`).join("")}</nav>`;
   form.prepend(top);
+  // Phone: the same buttons in a bar stuck to the bottom of the editor's own scroll (a fixed bar gets cut off by
+  // the editor box on iPhones).
+  form.querySelectorAll(":scope > .edbar").forEach(n => n.remove());
+  const bar = document.createElement("div"); bar.className = "edbar";
+  bar.innerHTML = `<button type="button" class="btn ghost" data-act="closemodal">Cancel</button><button type="submit" class="btn">Save</button>`;
+  form.appendChild(bar);
   // Fold-out headers (phone): one before each section's first field.
   ED_SECS.forEach(([k, l, i]) => { const first = form.querySelector(`:scope > [data-sec="${k}"]`); if (!first) return;
     first.insertAdjacentHTML("beforebegin", `<button type="button" class="edsechead" data-edsec="${k}"><i>${i}</i><span>${l}<small></small></span><em aria-hidden="true">▸</em></button>`); });
