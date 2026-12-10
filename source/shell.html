@@ -1427,6 +1427,36 @@ button.icard { width: 100%; text-align: left; font: inherit; cursor: pointer; }
 .cchart:hover { transform: rotate(0) translateY(-1px); background: #fbf2dc; }
 .ccbars { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; padding: 0 2px; border-left: 1px solid #6e1b14; border-bottom: 1px solid #6e1b14; }
 .ccbars i { width: 3px; background: #6e1b14; } .ccbars i:nth-child(1) { height: 5px; } .ccbars i:nth-child(2) { height: 9px; } .ccbars i:nth-child(3) { height: 7px; } .ccbars i:nth-child(4) { height: 14px; }
+/* The creature editor in sections: tabs on PC, fold-out cards on phones */
+.edtop, .edsechead { display: none; }
+form.edsecs > .edtop { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px; position: sticky; top: -1px; z-index: 6; margin: 0 0 8px; padding: 12px 0 0; background: var(--panel, #171b24); border-bottom: 1px solid var(--line); }
+.mbox.edsecs > h2.edh2 { display: none; }
+.edtt small { display: block; font: 600 .68rem var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--brass, #c9a86a); } .edtt b { font: 1.45rem "IM Fell English SC", Georgia, serif; color: var(--ink, #f1dfb6); font-weight: 400; }
+.edtbtn { display: flex; gap: 8px; }
+.edtabs { grid-column: 1 / -1; display: flex; gap: 6px; padding: 4px 0 10px; overflow-x: auto; scrollbar-width: none; }
+.edtabs button, .edsechead { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; text-align: left; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2, #1f2430); color: inherit; cursor: pointer; font: 600 .92rem var(--ui); }
+.edtabs button { padding: 6px 12px; flex: none; } .edtabs button i, .edsechead i { grid-row: 1 / 3; font-style: normal; font-size: 1.1rem; color: var(--brass, #c9a86a); }
+.edtabs button small, .edsechead small { display: block; font-weight: 400; font-size: .72rem; opacity: .7; } .edtabs small.todo, .edsechead small.todo { color: #d9a441; opacity: 1; }
+.edtabs button.on, .edsechead.on { background: #f0e2c0; color: #3b2412; border-color: #c9a86a; } .edtabs button.on i, .edsechead.on i { color: #6e1b14; } .edtabs button.on small, .edsechead.on small { color: #6b5a44; }
+form.edsecs > [data-sec] { display: none !important; }
+form.edsecs[data-cur="basics"] > [data-sec="basics"]:not([hidden]), form.edsecs[data-cur="lore"] > [data-sec="lore"]:not([hidden]), form.edsecs[data-cur="sb"] > [data-sec="sb"]:not([hidden]), form.edsecs[data-cur="harvest"] > [data-sec="harvest"]:not([hidden]), form.edsecs[data-cur="tokens"] > [data-sec="tokens"]:not([hidden]) { display: revert !important; }
+form.edsecs[data-cur="basics"] > .frow[data-sec="basics"], form.edsecs[data-cur="basics"] > .impbar[data-sec="basics"] { display: flex !important; }
+form.edsecs[data-cur="sb"] > fieldset.typefields[data-sec="sb"]:not([hidden]), form.edsecs[data-cur="harvest"] > fieldset.typefields[data-sec="harvest"]:not([hidden]) { display: grid !important; }
+form.edsecs > fieldset[data-sec] { border: 0; padding: 0; } form.edsecs > fieldset[data-sec] > legend { display: none; }
+form.edsecs > .acts.edacts { display: none; } form.edsecs > [data-sec="lore"] > .flabel { display: none; }
+@media (min-width: 700px) { form.edsecs > .edsechead { display: none; } }
+@media (max-width: 699px) {
+  form.edsecs > .edtop { position: static; grid-template-columns: 1fr; border: 0; padding-top: 4px; }
+  form.edsecs > .edtop .edtabs { display: none; }
+  form.edsecs > .edtop .edtbtn { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: #12151c; border-top: 1px solid var(--line); box-shadow: 0 -6px 14px #0008; }
+  form.edsecs > .edtop .edtbtn .btn:last-child { flex: 1; }
+  .mbox.edsecs { padding-bottom: 76px !important; }
+  form.edsecs > .edsechead { display: grid; grid-template-columns: 30px 1fr auto; width: 100%; padding: 11px 14px; margin: 0 0 8px; font-size: 1rem; }
+  .edsechead em { font-style: normal; opacity: .6; } .edsechead.on em { transform: rotate(90deg); opacity: 1; color: #6e1b14; }
+  form.edsecs > .edsechead.on { margin-bottom: 10px; }
+  form.edsecs [data-sec] + .edsechead { margin-top: 6px; }
+  form.edsecs .lthint { display: none; }
+}
 /* Part sets as rolled shopping lists */
 .cscroll { display: inline-flex; align-items: center; gap: 7px; }
 .ccroll { width: 16px; height: 11px; border-radius: 6px; background: linear-gradient(#f3e7cc, #c9b48a 60%, #a8864a); box-shadow: inset 0 -2px 0 #7a5a2a; }

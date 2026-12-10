@@ -47,11 +47,10 @@ function lootRow(i) {
 }
 function lootFields(e) {
   LOOT_CR = e; if (typeof LOOT_SETS !== "undefined") LOOT_SETS.clear();
-  return `<p class="muted small">What can be butchered from this creature. Shows as loot cards under its stat block. Numbers you change here only affect this creature.</p>
-    <div class="frow tight"><label><span>Size for harvesting</span><select id="loot-size"><option value="">From the stat block (${esc(sizeFromSubtitle(((e.statblock || {}).subtitle)) || "Medium")})</option>${SIZES.map(s => `<option${e.lootSize === s ? " selected" : ""}>${s}</option>`).join("")}</select></label>
+  return `    <div class="frow tight"><label><span>Size for harvesting</span><select id="loot-size"><option value="">From the stat block (${esc(sizeFromSubtitle(((e.statblock || {}).subtitle)) || "Medium")})</option>${SIZES.map(s => `<option${e.lootSize === s ? " selected" : ""}>${s}</option>`).join("")}</select></label>
       <div id="loot-gargwrap" class="gargpick"${creatureSize(e) === "Gargantuan" ? "" : " hidden"}><span class="flabel">How gargantuan? <strong id="loot-gargval">${gargClamp(e.lootGarg)}</strong></span>
         <div class="gargslide"><small id="loot-garglo">${gargRange()[0]}</small><input id="loot-garg" type="range" min="${gargRange()[0]}" max="${gargRange()[1]}" step="1" value="${gargClamp(e.lootGarg)}" aria-label="Size value for this Gargantuan creature"><small id="loot-garghi">${gargRange()[1]}</small></div></div>
-      <p class="muted small grow">Available and weight start as the part's formula (like “1 × size”) and work out from this size. Type a plain number to set one by hand; ↺ puts the formula back.</p></div>
+      <p class="muted small grow lthint">Amounts and weights follow each part, worked out at this size. ↺ undoes a change.</p></div>
     <div class="frow tight lootsetfind"><label class="grow"><span class="sr">Find a part set</span><input id="loot-setq" type="text" list="loot-setlist" placeholder="Find any part set by name…" autocomplete="off"></label><button type="button" class="btn ghost small" data-act="lootsetfind">Show</button></div>
     <datalist id="loot-setlist"></datalist>
     <div id="loot-suggest" class="lootsugs"></div>

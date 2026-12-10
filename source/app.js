@@ -1709,7 +1709,8 @@ function openModal(html, onReady) {
   m.hidden = false;
   document.body.classList.add("modal-open");
   if (onReady) onReady(m);
-  const first = m.querySelector("input,textarea,select,button.btn"); if (first) first.focus();
+  if (m.querySelector('form[data-form="entry"]') && typeof edSectionsInit === "function") setTimeout(edSectionsInit, 0);
+  const first = m.querySelector("input,textarea,select,button.btn"); if (first && !m.querySelector("form.edsecs")) first.focus();
 }
 function closeModal() { const m = $("#modal"); m.hidden = true; m.innerHTML = ""; document.body.classList.remove("modal-open"); }
 function confirmBox(text, yesLabel) {
