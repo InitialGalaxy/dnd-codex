@@ -27,6 +27,7 @@ function mdToEditable(src, base) {
     const raw = lines[k];
     if (typeof AOE_RE !== "undefined" && AOE_RE.test(raw)) { flushP(); flushL(); out.push(aoeAtom(raw.match(AOE_RE)[1])); continue; }
     if (typeof LIB_RE !== "undefined" && LIB_RE.test(raw)) { flushP(); flushL(); out.push(libAtom(raw)); continue; }
+    if (typeof LIST_RE !== "undefined" && LIST_RE.test(raw)) { flushP(); flushL(); out.push(listAtom(raw.match(LIST_RE)[1])); continue; }
     if (typeof EMBED_RE !== "undefined" && EMBED_RE.test(raw)) { flushP(); flushL(); out.push(embedAtom(raw.match(EMBED_RE)[1])); continue; }
     if (raw.trim().startsWith("|")) {
       const block = []; while (k < lines.length && lines[k].trim().startsWith("|")) block.push(lines[k++]); k--;

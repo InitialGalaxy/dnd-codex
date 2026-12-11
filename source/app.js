@@ -228,6 +228,8 @@ function md(src, opts) {
     if (fr) { flushP(); flushL(); out.push(fresStaticHtml(fr[1])); continue; }
     const lib = rawL.match(LIB_RE);
     if (lib) { flushP(); flushL(); out.push(libNoteHtml(lib[1], lib[2])); continue; }
+    const lst = !opts.noEmbed && typeof LIST_RE !== "undefined" && rawL.match(LIST_RE);
+    if (lst) { flushP(); flushL(); out.push(listBlockHtml(lst[1], opts)); continue; }
     const emb = !opts.noEmbed && rawL.match(EMBED_RE);
     if (emb) {
       flushP(); flushL();

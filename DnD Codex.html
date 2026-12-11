@@ -1458,6 +1458,15 @@ form.edsecs > .acts.edacts { display: none; } form.edsecs > [data-sec="lore"] > 
   form.edsecs [data-sec] + .edsechead { margin-top: 6px; }
   form.edsecs .lthint { display: none; }
 }
+/* Filtered lists in books */
+.booklisth { display: flex; align-items: baseline; gap: 8px; } .booklisth small { font: 600 .8rem var(--ui); opacity: .6; }
+.blgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 10px; margin: 6px 0 14px; }
+.blitem { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; align-items: center; padding: 5px 8px 5px 5px; border-radius: 6px; border: 1px solid rgba(110, 27, 20, .18); background: rgba(255, 255, 255, .25); color: inherit; text-decoration: none; }
+.blitem:hover { border-color: #6e1b14; background: rgba(255, 255, 255, .5); }
+.blitem img, .blnoimg { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: rgba(110, 27, 20, .1); display: grid; place-items: center; color: #8a6a3a; }
+.blitem b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6e1b14; } .blitem small { display: block; font-size: .8rem; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; } .blchips .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 6px 3px 10px; border-radius: 999px; background: #f0e2c0; color: #3b2412; font: 600 .85rem var(--ui); } .blchips .chip button { background: none; border: 0; color: #6e1b14; cursor: pointer; }
+.blprev { margin: 8px 0; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; font-size: .9rem; }
 /* Part sets as rolled shopping lists */
 .cscroll { display: inline-flex; align-items: center; gap: 7px; }
 .ccroll { width: 16px; height: 11px; border-radius: 6px; background: linear-gradient(#f3e7cc, #c9b48a 60%, #a8864a); box-shadow: inset 0 -2px 0 #7a5a2a; }
@@ -4565,6 +4574,7 @@ function mdToEditable(src, base) {
     const raw = lines[k];
     if (typeof AOE_RE !== "undefined" && AOE_RE.test(raw)) { flushP(); flushL(); out.push(aoeAtom(raw.match(AOE_RE)[1])); continue; }
     if (typeof LIB_RE !== "undefined" && LIB_RE.test(raw)) { flushP(); flushL(); out.push(libAtom(raw)); continue; }
+    if (typeof LIST_RE !== "undefined" && LIST_RE.test(raw)) { flushP(); flushL(); out.push(listAtom(raw.match(LIST_RE)[1])); continue; }
     if (typeof EMBED_RE !== "undefined" && EMBED_RE.test(raw)) { flushP(); flushL(); out.push(embedAtom(raw.match(EMBED_RE)[1])); continue; }
     if (raw.trim().startsWith("|")) {
       const block = []; while (k < lines.length && lines[k].trim().startsWith("|")) block.push(lines[k++]); k--;
@@ -10489,7 +10499,10 @@ function qcResources(cls, lvl, sub, mod) {
 // The book shows the live entry, so a stat block, subclass or item is only ever edited in one place.
 const EMBED_RE = /^\s*\{\{embed:([\w-]+)\}\}\s*$/;
 const embedToken = id => `{{embed:${id}}}`;
-const embedIds = body => [...String(body || "").matchAll(/\{\{embed:([\w-]+)\}\}/g)].map(m => m[1]);
+// Every entry a book shows: the ones inserted one by one, and every entry a filtered list in it picks up.
+const embedIds = body => { const s = String(body || ""), one = [...s.matchAll(/\{\{embed:([\w-]+)\}\}/g)].map(m => m[1]);
+  const many = typeof listIds === "function" ? [...s.matchAll(/\{\{list:([^}\n]*)\}\}/g)].flatMap(m => listIds(m[1])) : [];
+  return [...new Set(one.concat(many))]; };
 const BE = { id: null, ed: null, timer: null, dirty: false, saving: false, range: null, savedAt: null };
 const bookWords = body => String(body || "").replace(/\{\{embed:[\w-]+\}\}/g, " ").replace(/\|[^\n]*\|/g, " ").split(/\s+/).filter(Boolean).length;
 
@@ -10557,6 +10570,7 @@ function beMount() {
     <button type="button" class="insbtn" data-ins="creature">+ Creature</button>
     <button type="button" class="insbtn" data-ins="item">+ Item</button>
     <button type="button" class="insbtn" data-ins="spell">+ Spell</button>
+    <button type="button" class="insbtn" data-ins="list" title="Every entry with the tags you pick, kept up to date">☷ Filtered list</button>
     <button type="button" class="insbtn" data-ins="libentry" title="Keep the section under this heading in the library">📚 Library entry</button>
     <span class="rtsep" aria-hidden="true"></span><button type="button" class="insbtn" data-ins="spellcheck" title="Check the spelling of the whole book">✓ Spelling</button><button type="button" class="insbtn bsnarrow" data-ins="toc">☰ Contents</button>
     <span class="besave" id="besave" aria-live="polite">Saved</span>`);
@@ -10635,7 +10649,8 @@ document.addEventListener("selectionchange", () => {
 // Keep the previews current when an entry changes (edited here, or anywhere else).
 function beRefresh(force) {
   if (!BE.ed || !BE.ed.isConnected) return;
-  BE.ed.querySelectorAll(".embedblock").forEach(blk => {
+  BE.ed.querySelectorAll(".embedblock.listblock").forEach(blk => { if (force || blk.dataset.n !== String(listIds(blk.dataset.spec).length)) blk.replaceWith(listAtomNode(blk.dataset.spec, blk.classList.contains("open"))); });
+  BE.ed.querySelectorAll(".embedblock:not(.listblock)").forEach(blk => {
     const id = blk.dataset.embed, e = S.entries.get(id), key = e ? e.updated || "" : "missing";
     if (!force && blk.dataset.upd === key) return;
     const open = blk.classList.contains("open");
@@ -10649,6 +10664,8 @@ function beEmbedClick(ev) {
   const b = ev.target.closest("[data-embact]"); if (!b) return;
   ev.preventDefault(); ev.stopPropagation();
   const blk = b.closest(".embedblock"), id = blk.dataset.embed, a = b.dataset.embact, ed = BE.ed;
+  if (blk.classList.contains("listblock") && a === "edit") { listDialog(blk.dataset.spec, spec => { blk.replaceWith(listAtomNode(spec, blk.classList.contains("open"))); ed.dispatchEvent(new Event("input")); }); return; }
+  if (blk.classList.contains("listblock") && a === "remove") { blk.remove(); toast("Took the list out of the book. Its entries are still in the library."); ed.dispatchEvent(new Event("input")); return; }
   if (a === "edit") { if (BE.dirty) beSave(); openEditor(id, null, "stay"); return; }
   if (a === "more") { const o = blk.classList.toggle("open"); b.textContent = o ? "Collapse" : "Expand"; return; }
   if (a === "remove") { const t = (S.entries.get(id) || {}).title; blk.remove(); toast(`Took ${t ? "“" + t + "”" : "it"} out of the book. It's still in the library.`); }
@@ -10660,6 +10677,7 @@ function beEmbedClick(ev) {
 function beInsertAction(k) {
   if (k === "lib") { bePicker(); return; }
   if (k === "libentry") { beLibInsert(); return; }
+  if (k === "list") { listDialog("type=creature&show=cards", spec => beInsertBlock(listToken(spec), listAtom(spec), "the list")); return; }
   if (k === "spellcheck") { bsOpen("spell"); bsRun(); return; }
   if (k === "toc") { bsOpen("toc"); bsToc(); return; }
   if (BE.dirty) beSave();
@@ -10690,15 +10708,18 @@ function bePicker() {
   });
 }
 function beInsertEmbed(id) {
-  const ed = BE.ed; if (!ed || !ed.isConnected) return;
   const e = S.entries.get(id);
+  beInsertBlock(embedToken(id), embedAtom(id), e ? "“" + e.title + "”" : "the entry");
+}
+function beInsertBlock(token, atomHtml, label) {
+  const ed = BE.ed; if (!ed || !ed.isConnected) return;
   if (ed.hidden) { // Markdown mode: put the token at the cursor.
     const ta = $("#bk-body"), p = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
-    ta.value = ta.value.slice(0, p).replace(/\s*$/, "") + "\n\n" + embedToken(id) + "\n\n" + ta.value.slice(p).replace(/^\s*/, "");
+    ta.value = ta.value.slice(0, p).replace(/\s*$/, "") + "\n\n" + token + "\n\n" + ta.value.slice(p).replace(/^\s*/, "");
     ta.dispatchEvent(new Event("input", { bubbles: true }));
-    toast("Inserted " + (e ? "“" + e.title + "”" : "the entry")); return;
+    toast("Inserted " + label); return;
   }
-  const tmp = document.createElement("div"); tmp.innerHTML = embedAtom(id); const node = tmp.firstElementChild;
+  const tmp = document.createElement("div"); tmp.innerHTML = atomHtml; const node = tmp.firstElementChild;
   let block = null; const r = BE.range;
   if (r && ed.contains(r.startContainer)) {
     if (r.startContainer === ed) block = ed.childNodes[Math.max(0, r.startOffset - 1)] || null;
@@ -10714,7 +10735,7 @@ function beInsertEmbed(id) {
   ed.classList.remove("is-empty");
   ed.dispatchEvent(new Event("input"));
   node.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  toast("Inserted " + (e ? "“" + e.title + "”" : "the entry"));
+  toast("Inserted " + label);
 }
 async function beNewBook() {
   if (!S.db) return;
@@ -10723,6 +10744,86 @@ async function beNewBook() {
   S.books.set(id, doc);
   if (await safeWrite(() => S.db.doc("books/" + id).set(doc), "Book created")) location.hash = "bookedit-" + id;
   else S.books.delete(id);
+}
+
+// ----- Filtered lists in books -----
+// "{{list:type=creature&tags=dragon,drake&match=any&show=cards&title=…}}" on its own line shows every library entry
+// with those tags (and type), worked out each time, so a new dragon tagged Dragon turns up in the book by itself.
+// Every entry a list shows counts as "in the book" for the bestiary's book filter and the entry's "In books" line.
+const LIST_RE = /^\s*\{\{list:([^}\n]*)\}\}\s*$/;
+const listToken = spec => `{{list:${spec}}}`;
+function listParse(spec) {
+  const p = new URLSearchParams(String(spec || ""));
+  return { type: p.get("type") || "", tags: (p.get("tags") || "").split(",").map(s => s.trim()).filter(Boolean), match: p.get("match") === "all" ? "all" : "any", show: p.get("show") === "full" ? "full" : "cards", title: p.get("title") || "" };
+}
+function listSpec(o) {
+  const p = new URLSearchParams(); if (o.type) p.set("type", o.type); if (o.tags.length) p.set("tags", o.tags.join(",")); if (o.match === "all") p.set("match", "all"); p.set("show", o.show); if (o.title.trim()) p.set("title", o.title.trim());
+  return p.toString();
+}
+function listIds(spec) {
+  const o = typeof spec === "string" ? listParse(spec) : spec;
+  if (!o.tags.length && !o.type) return [];
+  const has = (e, t) => typeof entryHasTagDeep === "function" ? entryHasTagDeep(e, t) : (e.tags || []).includes(t);
+  return [...S.entries].filter(([, e]) => (!o.type || e.type === o.type) && (!READONLY || !e.hidden)
+    && (!o.tags.length || (o.match === "all" ? o.tags.every(t => has(e, t)) : o.tags.some(t => has(e, t)))))
+    .sort((a, b) => byName(a[1].title, b[1].title)).map(([id]) => id);
+}
+function listLabel(o) {
+  const ty = o.type ? (TYPE[o.type] || TYPE.general).plural : "Entries";
+  return o.title || (o.tags.length ? `${ty} tagged ${o.tags.map(tagName).join(o.match === "all" ? " and " : " or ")}` : `All ${ty.toLowerCase()}`);
+}
+// In the book: a heading, then the entries as cards (or each one in full, like a single insert).
+function listBlockHtml(spec, opts) {
+  const o = listParse(spec), ids = listIds(o);
+  const head = `<h3 class="booklisth">${esc(listLabel(o))} <small>${ids.length}</small></h3>`;
+  if (!ids.length) return READONLY ? "" : `<div class="booklist">${head}<p class="muted">Nothing has these tags yet.</p></div>`;
+  if (o.show === "full") return `<div class="booklist full">${head}${ids.map(id => { const h = embedHtml(id); return h ? `<div class="embedwrap">${h}</div>` : ""; }).join("")}</div>`;
+  // Compact cards: a picture, the name, and a line of what it is (CR and size for creatures), two or three across.
+  const sub = e => e.type === "creature" && e.statblock ? [e.statblock.cr ? "CR " + e.statblock.cr : "", e.statblock.size || ""].filter(Boolean).join(" · ") || "Stat block" : e.type === "creature" ? "Lore only" : (TYPE[e.type] || TYPE.general).label;
+  return `<div class="booklist">${head}<div class="blgrid">${ids.map(id => { const e = S.entries.get(id);
+    return `<a class="blitem" href="#entry-${esc(id)}">${e.image ? `<img src="${esc(e.image)}" alt="" loading="lazy">` : `<span class="blnoimg" aria-hidden="true">❦</span>`}<span><b>${esc(e.title)}</b><small>${esc(sub(e))}</small></span></a>`; }).join("")}</div></div>`;
+}
+// In the editor: a locked block like an inserted entry, with Edit to change the filter.
+function listAtom(spec) {
+  const o = listParse(spec), n = listIds(o).length;
+  return `<div class="mdblock embedblock listblock" contenteditable="false" data-md="${esc(listToken(spec))}" data-spec="${esc(spec)}" data-n="${n}" data-embed="">
+    <div class="embbar"><span class="pill t-general">List</span><b>${esc(listLabel(o))}</b><span class="muted small embnote">${n} entr${n === 1 ? "y" : "ies"} · ${o.show === "full" ? "shown in full" : "shown as cards"} · updates by itself</span><span class="spacer"></span>
+      <button type="button" class="btn small" data-embact="edit">Edit filter</button><button type="button" class="btn ghost small" data-embact="more">Expand</button><button type="button" class="btn ghost small" data-embact="up" title="Move up" aria-label="Move up">↑</button><button type="button" class="btn ghost small" data-embact="down" title="Move down" aria-label="Move down">↓</button><button type="button" class="btn ghost small danger" data-embact="remove" title="Take it out of the book" aria-label="Take it out of the book">✕</button></div>
+    <div class="embprev" inert>${listBlockHtml(spec)}</div></div>`;
+}
+function listAtomNode(spec, open) { const t = document.createElement("div"); t.innerHTML = listAtom(spec); const n = t.firstElementChild; if (open) { n.classList.add("open"); const b = n.querySelector('[data-embact="more"]'); if (b) b.textContent = "Collapse"; } return n; }
+// Picking the filter: a type, tags (any or all of them), how to show them, an optional heading. Shows the count live.
+function listDialog(spec, done) {
+  const o = listParse(spec);
+  const allTags = [...S.tags.keys()].sort((a, b) => byName(tagName(a), tagName(b)));
+  openModal(`<h2>${spec && o.tags.length ? "Change the list" : "Insert a filtered list"}</h2>
+    <p class="muted small">Every entry with these tags shows in the book, including ones you tag later.</p>
+    <div class="frow"><label><span>Type</span><select id="bl-type"><option value="">Any type</option>${TYPES.map(t => `<option value="${t.id}"${o.type === t.id ? " selected" : ""}>${t.plural}</option>`).join("")}</select></label>
+      <label class="grow"><span>Add a tag</span><input id="bl-tagq" type="text" list="bl-taglist" placeholder="e.g. Dragon" autocomplete="off"></label><datalist id="bl-taglist">${allTags.map(t => `<option value="${esc(tagName(t))}"></option>`).join("")}</datalist></div>
+    <div id="bl-tags" class="blchips"></div>
+    <div class="frow"><label><span>Entries need</span><select id="bl-match"><option value="any"${o.match === "any" ? " selected" : ""}>any of these tags</option><option value="all"${o.match === "all" ? " selected" : ""}>all of these tags</option></select></label>
+      <label><span>Show them as</span><select id="bl-show"><option value="cards"${o.show === "cards" ? " selected" : ""}>Cards (name and picture)</option><option value="full"${o.show === "full" ? " selected" : ""}>Full entries (stat blocks and all)</option></select></label>
+      <label class="grow"><span>Heading <small class="muted">optional</small></span><input id="bl-title" type="text" value="${esc(o.title)}" placeholder=""></label></div>
+    <div id="bl-prev" class="blprev"></div>
+    <div class="acts"><button class="btn" type="button" id="bl-ok">${spec && o.tags.length ? "Save the list" : "Insert"}</button><button class="btn ghost" type="button" data-act="closemodal">Cancel</button></div>`, m => {
+    const tags = o.tags.slice();
+    const cur = () => ({ type: m.querySelector("#bl-type").value, tags, match: m.querySelector("#bl-match").value, show: m.querySelector("#bl-show").value, title: m.querySelector("#bl-title").value });
+    const draw = () => {
+      m.querySelector("#bl-tags").innerHTML = tags.map(t => `<span class="chip">${esc(tagName(t))}<button type="button" data-bltag="${esc(t)}" aria-label="Remove ${esc(tagName(t))}">✕</button></span>`).join("") || `<span class="muted small">No tags yet: add one above.</span>`;
+      const c = cur(), ids = listIds(c);
+      m.querySelector("#bl-title").placeholder = listLabel(Object.assign({}, c, { title: "" }));
+      m.querySelector("#bl-prev").innerHTML = `<b>${ids.length} entr${ids.length === 1 ? "y" : "ies"}</b>${ids.length ? ": " + ids.slice(0, 12).map(id => esc(S.entries.get(id).title)).join(", ") + (ids.length > 12 ? `, and ${ids.length - 12} more` : "") : ""}`;
+    };
+    const addTag = () => { const inp = m.querySelector("#bl-tagq"), v = inp.value.trim().toLowerCase(); if (!v) return;
+      const t = allTags.find(x => tagName(x).toLowerCase() === v || x === v) || allTags.find(x => tagName(x).toLowerCase().includes(v));
+      if (!t) { toast("No tag called that.", "bad"); return; } if (!tags.includes(t)) tags.push(t); inp.value = ""; draw(); };
+    m.querySelector("#bl-tagq").addEventListener("change", addTag);
+    m.querySelector("#bl-tagq").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); addTag(); } });
+    m.addEventListener("click", ev => { const x = ev.target.closest("[data-bltag]"); if (x) { tags.splice(tags.indexOf(x.dataset.bltag), 1); draw(); } });
+    ["#bl-type", "#bl-match", "#bl-show"].forEach(s => m.querySelector(s).addEventListener("change", draw)); m.querySelector("#bl-title").addEventListener("input", draw);
+    m.querySelector("#bl-ok").onclick = () => { const c = cur(); if (!c.tags.length && !c.type) { toast("Pick a tag or a type first.", "bad"); return; } closeModal(); done(listSpec(c)); };
+    draw();
+  });
 }
 
 // ---------- Book editor side panel: contents to jump around, and a spelling pass over the whole book ----------
@@ -10753,6 +10854,7 @@ function bsToc() {
   const box = $("#bstoc"), ed = BE.ed; if (!box || !ed) return;
   const items = [...ed.children].filter(n => /^H[1-4]$/.test(n.tagName) || n.classList.contains("embedblock")).map((n, k) => {
     n.dataset.toc = k;
+    if (n.classList.contains("listblock")) return { k, lv: 3, t: listLabel(listParse(n.dataset.spec)), type: "" };
     if (n.classList.contains("embedblock")) { const e = S.entries.get(n.dataset.embed); return { k, lv: 3, t: e ? e.title : "Missing entry", type: e ? e.type : "" }; }
     return { k, lv: Number(n.tagName[1]), t: n.textContent.trim() };
   }).filter(i => i.t);
@@ -25320,6 +25422,8 @@ function md(src, opts) {
     if (fr) { flushP(); flushL(); out.push(fresStaticHtml(fr[1])); continue; }
     const lib = rawL.match(LIB_RE);
     if (lib) { flushP(); flushL(); out.push(libNoteHtml(lib[1], lib[2])); continue; }
+    const lst = !opts.noEmbed && typeof LIST_RE !== "undefined" && rawL.match(LIST_RE);
+    if (lst) { flushP(); flushL(); out.push(listBlockHtml(lst[1], opts)); continue; }
     const emb = !opts.noEmbed && rawL.match(EMBED_RE);
     if (emb) {
       flushP(); flushL();

@@ -3,7 +3,10 @@
 // The book shows the live entry, so a stat block, subclass or item is only ever edited in one place.
 const EMBED_RE = /^\s*\{\{embed:([\w-]+)\}\}\s*$/;
 const embedToken = id => `{{embed:${id}}}`;
-const embedIds = body => [...String(body || "").matchAll(/\{\{embed:([\w-]+)\}\}/g)].map(m => m[1]);
+// Every entry a book shows: the ones inserted one by one, and every entry a filtered list in it picks up.
+const embedIds = body => { const s = String(body || ""), one = [...s.matchAll(/\{\{embed:([\w-]+)\}\}/g)].map(m => m[1]);
+  const many = typeof listIds === "function" ? [...s.matchAll(/\{\{list:([^}\n]*)\}\}/g)].flatMap(m => listIds(m[1])) : [];
+  return [...new Set(one.concat(many))]; };
 const BE = { id: null, ed: null, timer: null, dirty: false, saving: false, range: null, savedAt: null };
 const bookWords = body => String(body || "").replace(/\{\{embed:[\w-]+\}\}/g, " ").replace(/\|[^\n]*\|/g, " ").split(/\s+/).filter(Boolean).length;
 
@@ -71,6 +74,7 @@ function beMount() {
     <button type="button" class="insbtn" data-ins="creature">+ Creature</button>
     <button type="button" class="insbtn" data-ins="item">+ Item</button>
     <button type="button" class="insbtn" data-ins="spell">+ Spell</button>
+    <button type="button" class="insbtn" data-ins="list" title="Every entry with the tags you pick, kept up to date">☷ Filtered list</button>
     <button type="button" class="insbtn" data-ins="libentry" title="Keep the section under this heading in the library">📚 Library entry</button>
     <span class="rtsep" aria-hidden="true"></span><button type="button" class="insbtn" data-ins="spellcheck" title="Check the spelling of the whole book">✓ Spelling</button><button type="button" class="insbtn bsnarrow" data-ins="toc">☰ Contents</button>
     <span class="besave" id="besave" aria-live="polite">Saved</span>`);
@@ -149,7 +153,8 @@ document.addEventListener("selectionchange", () => {
 // Keep the previews current when an entry changes (edited here, or anywhere else).
 function beRefresh(force) {
   if (!BE.ed || !BE.ed.isConnected) return;
-  BE.ed.querySelectorAll(".embedblock").forEach(blk => {
+  BE.ed.querySelectorAll(".embedblock.listblock").forEach(blk => { if (force || blk.dataset.n !== String(listIds(blk.dataset.spec).length)) blk.replaceWith(listAtomNode(blk.dataset.spec, blk.classList.contains("open"))); });
+  BE.ed.querySelectorAll(".embedblock:not(.listblock)").forEach(blk => {
     const id = blk.dataset.embed, e = S.entries.get(id), key = e ? e.updated || "" : "missing";
     if (!force && blk.dataset.upd === key) return;
     const open = blk.classList.contains("open");
@@ -163,6 +168,8 @@ function beEmbedClick(ev) {
   const b = ev.target.closest("[data-embact]"); if (!b) return;
   ev.preventDefault(); ev.stopPropagation();
   const blk = b.closest(".embedblock"), id = blk.dataset.embed, a = b.dataset.embact, ed = BE.ed;
+  if (blk.classList.contains("listblock") && a === "edit") { listDialog(blk.dataset.spec, spec => { blk.replaceWith(listAtomNode(spec, blk.classList.contains("open"))); ed.dispatchEvent(new Event("input")); }); return; }
+  if (blk.classList.contains("listblock") && a === "remove") { blk.remove(); toast("Took the list out of the book. Its entries are still in the library."); ed.dispatchEvent(new Event("input")); return; }
   if (a === "edit") { if (BE.dirty) beSave(); openEditor(id, null, "stay"); return; }
   if (a === "more") { const o = blk.classList.toggle("open"); b.textContent = o ? "Collapse" : "Expand"; return; }
   if (a === "remove") { const t = (S.entries.get(id) || {}).title; blk.remove(); toast(`Took ${t ? "“" + t + "”" : "it"} out of the book. It's still in the library.`); }
@@ -174,6 +181,7 @@ function beEmbedClick(ev) {
 function beInsertAction(k) {
   if (k === "lib") { bePicker(); return; }
   if (k === "libentry") { beLibInsert(); return; }
+  if (k === "list") { listDialog("type=creature&show=cards", spec => beInsertBlock(listToken(spec), listAtom(spec), "the list")); return; }
   if (k === "spellcheck") { bsOpen("spell"); bsRun(); return; }
   if (k === "toc") { bsOpen("toc"); bsToc(); return; }
   if (BE.dirty) beSave();
@@ -204,15 +212,18 @@ function bePicker() {
   });
 }
 function beInsertEmbed(id) {
-  const ed = BE.ed; if (!ed || !ed.isConnected) return;
   const e = S.entries.get(id);
+  beInsertBlock(embedToken(id), embedAtom(id), e ? "“" + e.title + "”" : "the entry");
+}
+function beInsertBlock(token, atomHtml, label) {
+  const ed = BE.ed; if (!ed || !ed.isConnected) return;
   if (ed.hidden) { // Markdown mode: put the token at the cursor.
     const ta = $("#bk-body"), p = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
-    ta.value = ta.value.slice(0, p).replace(/\s*$/, "") + "\n\n" + embedToken(id) + "\n\n" + ta.value.slice(p).replace(/^\s*/, "");
+    ta.value = ta.value.slice(0, p).replace(/\s*$/, "") + "\n\n" + token + "\n\n" + ta.value.slice(p).replace(/^\s*/, "");
     ta.dispatchEvent(new Event("input", { bubbles: true }));
-    toast("Inserted " + (e ? "“" + e.title + "”" : "the entry")); return;
+    toast("Inserted " + label); return;
   }
-  const tmp = document.createElement("div"); tmp.innerHTML = embedAtom(id); const node = tmp.firstElementChild;
+  const tmp = document.createElement("div"); tmp.innerHTML = atomHtml; const node = tmp.firstElementChild;
   let block = null; const r = BE.range;
   if (r && ed.contains(r.startContainer)) {
     if (r.startContainer === ed) block = ed.childNodes[Math.max(0, r.startOffset - 1)] || null;
@@ -228,7 +239,7 @@ function beInsertEmbed(id) {
   ed.classList.remove("is-empty");
   ed.dispatchEvent(new Event("input"));
   node.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  toast("Inserted " + (e ? "“" + e.title + "”" : "the entry"));
+  toast("Inserted " + label);
 }
 async function beNewBook() {
   if (!S.db) return;

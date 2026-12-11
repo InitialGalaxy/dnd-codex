@@ -26,6 +26,7 @@ function bsToc() {
   const box = $("#bstoc"), ed = BE.ed; if (!box || !ed) return;
   const items = [...ed.children].filter(n => /^H[1-4]$/.test(n.tagName) || n.classList.contains("embedblock")).map((n, k) => {
     n.dataset.toc = k;
+    if (n.classList.contains("listblock")) return { k, lv: 3, t: listLabel(listParse(n.dataset.spec)), type: "" };
     if (n.classList.contains("embedblock")) { const e = S.entries.get(n.dataset.embed); return { k, lv: 3, t: e ? e.title : "Missing entry", type: e ? e.type : "" }; }
     return { k, lv: Number(n.tagName[1]), t: n.textContent.trim() };
   }).filter(i => i.t);
