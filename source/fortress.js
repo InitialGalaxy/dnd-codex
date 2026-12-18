@@ -18,13 +18,14 @@ function genFortressTry(o, attempt) {
   const T = genType(o.type), seed = Number(o.seed) || 1, r = genRng(attempt ? seed + attempt * 100003 : seed), sm = o.size === "small", big = o.size === "large";
   const nf = o.floors === "auto" ? (sm ? 2 : 3) : Math.max(1, Math.min(3, Number(o.floors) || 2)); // the keep's storeys
   const tf = Math.min(2, Math.max(1, nf - 1)); // the towers' upper floors
-  const rings = sm ? 1 : big ? 2 : (r() < 0.6 ? 2 : 1), t = 2, RD = sm ? 5 : 6, pad = 5;
+  const rings = 2, t = 2, RD = sm ? 5 : 6, pad = 5; // always two rings, as the Tower: small and medium castles are smaller versions
   const est = rings === 2 ? r() < 0.75 : r() < 0.25; // established: a palace by the water, the keep turns armoury
   const pick = a => a[Math.floor(r() * a.length)], shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   // The inner ward and the margins of the outer ward on each side.
-  let IW = sm ? genInt(r, 26, 32) : big ? genInt(r, 38, 46) : genInt(r, 30, 38), IH = Math.round(IW * (0.62 + r() * 0.2)); if (r() < 0.35) { const q = IW; IW = Math.max(sm ? 24 : 28, IH + genInt(r, 0, 4)); IH = q; }
+  const KS0 = sm ? 8 : big ? 13 : 10, minI = KS0 + 2 * (RD + 2) + 2;
+  let IW = sm ? genInt(r, 24, 28) : big ? genInt(r, 38, 46) : genInt(r, 29, 35), IH = Math.max(minI, Math.round(IW * (0.62 + r() * 0.2))); if (r() < 0.35) { const q = IW; IW = Math.max(minI, IH + genInt(r, 0, 4)); IH = q; }
   const narrow = pick(["S", "S", "E", "W", "N"]), wide = pick(["N", "E", "W"].filter(s => s !== narrow));
-  const m = { N: 0, E: 0, S: 0, W: 0 }; if (rings === 2) { ["N", "E", "S", "W"].forEach(s => { m[s] = genInt(r, 10, 12); }); m[narrow] = 7; m[wide] = genInt(r, 14, 16); }
+  const m = { N: 0, E: 0, S: 0, W: 0 }; ["N", "E", "S", "W"].forEach(s => { m[s] = sm ? genInt(r, 8, 9) : big ? genInt(r, 10, 12) : genInt(r, 9, 11); }); m[narrow] = 7; m[wide] = sm ? genInt(r, 11, 12) : big ? genInt(r, 14, 16) : genInt(r, 13, 14);
   const bulgeRoom = 4; // room outside the outer ring for its pushed-out stretches
   const inner = { x0: pad + bulgeRoom + m.W, y0: pad + bulgeRoom + m.N }; inner.x1 = inner.x0 + IW + 2 * t; inner.y1 = inner.y0 + IH + 2 * t;
   const outer = rings === 2 ? { x0: inner.x0 - m.W, y0: inner.y0 - m.N, x1: inner.x1 + m.E, y1: inner.y1 + m.S } : Object.assign({}, inner);
@@ -112,11 +113,11 @@ function genFortressTry(o, attempt) {
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { if (isWall(SO, x, y) || (rings === 2 && isWall(SI, x, y))) take(x, y, "B"); }
   const inInnerWard = (x, y) => inRing(SI, x, y) && !isWall(SI, x, y), inOuterWard = (x, y) => rings === 2 && inRing(SO, x, y) && !isWall(SO, x, y) && !inRing(SI, x, y);
   // The inner ward: the keep first (off-centre, towards the water, clear all round), then the ranges against the walls.
-  const IR = { x: inner.x0 + t, y: inner.y0 + t, w: IW, h: IH }, KS = sm ? 10 : big ? genInt(r, 13, 14) : genInt(r, 11, 12);
+  const IR = { x: inner.x0 + t, y: inner.y0 + t, w: IW, h: IH }, KS = KS0 + (big ? genInt(r, 0, 1) : 0);
   const lean = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] }[narrow], sideX = r() < 0.5 ? -1 : 1;
   let keepR = null, best = -1e9;
-  for (let x = IR.x + RD + 3; x <= IR.x + IR.w - RD - 3 - KS; x++) for (let y = IR.y + RD + 3; y <= IR.y + IR.h - RD - 3 - KS; y++) {
-    const R = rect(x, y, KS, KS); if (!free(rect(x - 3, y - 3, KS + 6, KS + 6)) || !inInnerWard(x - 3, y - 3) || !inInnerWard(x + KS + 2, y - 3) || !inInnerWard(x - 3, y + KS + 2) || !inInnerWard(x + KS + 2, y + KS + 2)) continue;
+  for (let x = IR.x + RD + 2; x <= IR.x + IR.w - RD - 2 - KS; x++) for (let y = IR.y + RD + 2; y <= IR.y + IR.h - RD - 2 - KS; y++) {
+    const R = rect(x, y, KS, KS); if (!free(rect(x - 2, y - 2, KS + 4, KS + 4)) || !inInnerWard(x - 2, y - 2) || !inInnerWard(x + KS + 1, y - 2) || !inInnerWard(x - 2, y + KS + 1) || !inInnerWard(x + KS + 1, y + KS + 1)) continue;
     const cx = (x + KS / 2 - (IR.x + IR.w / 2)) / IR.w, cy = (y + KS / 2 - (IR.y + IR.h / 2)) / IR.h;
     const sc = (lean[0] ? cx * lean[0] : cy * lean[1]) * 3 + (lean[0] ? cy * sideX : cx * sideX) * 1.2 + r() * 0.6; if (sc > best) { best = sc; keepR = R; } }
   if (!keepR) keepR = rect(Math.round(IR.x + (IR.w - KS) / 2), Math.round(IR.y + (IR.h - KS) / 2), KS, KS);
@@ -125,7 +126,7 @@ function genFortressTry(o, attempt) {
   // opposite; the arsenal and the chapel's range on the others.
   const opp = { N: "S", S: "N", E: "W", W: "E" }, sidesLeft = ["N", "E", "S", "W"].filter(s => s !== narrow && s !== opp[narrow]);
   const roles = {}; roles[opp[narrow]] = "garrison"; roles[narrow] = est ? "palace" : "service"; const rest = shuffle(sidesLeft); roles[rest[0]] = "chapel"; roles[rest[1]] = "arsenal";
-  const ranges = {}, clearOf = R => { const g = rect(keepR.x - 3, keepR.y - 3, KS + 6, KS + 6); return !(R.x < g.x + g.w && g.x < R.x + R.w && R.y < g.y + g.h && g.y < R.y + R.h); };
+  const ranges = {}, clearOf = R => { const g = rect(keepR.x - 2, keepR.y - 2, KS + 4, KS + 4); return !(R.x < g.x + g.w && g.x < R.x + R.w && R.y < g.y + g.h && g.y < R.y + R.h); };
   ["N", "E", "S", "W"].forEach(s => { const hz = s === "N" || s === "S", len = hz ? IR.w : IR.h;
     // Each place along the side where a whole range's depth is clear (between the towers, away from the keep and the inner gate).
     const colAt = p => hz ? rect(IR.x + p, s === "N" ? IR.y : IR.y + IR.h - RD, 1, RD) : rect(s === "W" ? IR.x : IR.x + IR.w - RD, IR.y + p, RD, 1);
@@ -211,8 +212,9 @@ function genFortressTry(o, attempt) {
     if (k === 1) { const st = genStairSpot(r, rect(gate.x, gate.y, 2, gate.h), { longX: false, within: gate, avoid: busyAt(0) });
       if (st) { st.lo = 0; stairs.push(st); lv.push(Object.assign({ n: "Winch room", k: "office", fl: "castle:Winch room" }, rect(gate.x + 2, gate.y, 3, gate.h)), Object.assign({ n: "Constable's chamber", k: "bed", fl: "castle:Constable's chamber" }, rect(gate.x, gate.y, 2, gate.h)), Object.assign({ n: "Gatehouse store", k: "store", fl: "castle:Gatehouse store" }, rect(gate.x + 5, gate.y, 2, gate.h))); }
       if (igate) lv.push(Object.assign({ n: "Prison over the gate", k: "cell", fl: "-" }, igate));
+      [wgate, postern].forEach(P => { if (P) lv.push(Object.assign({ n: "Wall-walk", k: "walk", walk: 1, outdoor: 1, fl: "-", zone: "walk", hub: 1, nolabel: 1 }, P)); });
       const used = new Set(lv.flatMap(cellsOf)); rects(tagCells("B").filter(c => !used.has(c) && (() => { const [x, y] = c.split(",").map(Number); return isWall(SO, x, y) || (rings === 2 && isWall(SI, x, y)); })()))
-        .filter(R => R.w * R.h >= 2).forEach(R => lv.push(Object.assign({ n: "Wall-walk", k: "walk", walk: 1, outdoor: 1, fl: "-" }, R))); }
+        .forEach((R, i) => lv.push(Object.assign({ n: "Wall-walk", k: "walk", walk: 1, outdoor: 1, fl: "-", zone: "walk", hub: 1, nolabel: i % 6 !== 0 }, R))); }
     if (lv.length) levels.push({ level: k, rooms: lv, name: ["", "First floor", "Second floor", "Third floor"][k] }); }
   // Below the keep: the well, the stores, the dungeon and Little Ease.
   let down = null;
