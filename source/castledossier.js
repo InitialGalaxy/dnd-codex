@@ -3,9 +3,11 @@
 // password, the treasury (and a true dragon from the bestiary), a menagerie of Beasts and a Behemoth, the regalia as magic
 // items, prisoners and their graffiti, the castle's law, and hooks. Seeded, so the same castle always has the same dossier.
 // ----- names -----
+const CG_GATE = ["Warden's Tower", "Porter's Tower", "Sentinel Tower", "Toll Tower", "Ward Tower", "Drawbar Tower", "Stile Tower", "Keyward Tower"];
 const CG_PEOPLE = ["Varrow", "Hale", "Marten", "Corwin", "Devrel", "Aldane", "Brisk", "Osmund", "Telric", "Hawberk", "Quillon", "Seward", "Ravelle", "Thorne", "Wymark", "Ingold"];
-const CG_THINGS = ["Salt", "Flint", "Brick", "Lantern", "Bell", "Well", "Cradle", "Wardrobe", "Bowyer", "Mint", "Constable", "Broad Arrow", "Iron", "Develin", "Martin", "Wakeful"];
-const CG_DARK = ["Bloody", "Weeping", "Hollow", "Raven", "Traitor's", "Gallows", "Silent", "Widow's"];
+// Names of Conquest's own: none of the Tower of London's (no Salt, Flint, Bloody, Beauchamp, Byward and the rest).
+const CG_THINGS = ["Chalk", "Tallow", "Cinder", "Glover's", "Cooper's", "Mason's", "Herald's", "Tanner's", "Granary", "Candle", "Anvil", "Kestrel", "Rook", "Thistle", "Ember", "Hollin", "Sallow", "Quarry", "Weir", "Signal", "Copper", "Ash", "Gull", "Lark", "Furnace", "Chain", "Sundial", "Banner"];
+const CG_DARK = ["Hanging", "Weeping", "Hollow", "Grief", "Ashen", "Silent", "Widow's", "Oathbreaker's"];
 const CG_RULERS = ["King Aldric", "Queen Ysolde", "King Berengar", "Queen Maelis", "King Oswin", "Queen Elspeth", "King Torvald", "Queen Aurelle"];
 const CG_REALMS = ["the Marches of Kesh", "Valdemere", "the Isle of Ost", "Harrowfell", "the Southern Reach", "Corthane", "the Free City of Lisk", "Brennmark"];
 const CG_FIRST = ["Edric", "Mara", "Tobin", "Ansel", "Wynne", "Garrick", "Hester", "Rowan", "Cedric", "Isolde", "Pell", "Agna", "Bram", "Lettice", "Osric", "Joan"];

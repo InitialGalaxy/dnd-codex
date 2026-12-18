@@ -177,7 +177,7 @@ function genFortressTry(o, attempt) {
     return list.map((rm, i) => { const left = n - i - 1; let sz = i === n - 1 ? len - pos : Math.round(len * (rm.w || 1) / tot); sz = Math.max(3, Math.min(len - pos - left * 3, sz)); const o2 = Object.assign({}, rm, along ? { x: R.x + pos, y: R.y, w: sz, h: R.h } : { x: R.x, y: R.y + pos, w: R.w, h: sz }); pos += sz; return o2; }); };
   // Tower names (the inner ring's first, as the dossier lists them).
   const tNames = typeof cgTowerNames === "function" ? cgTowerNames(genRng(seed * 31 + 7), towers.length + 2) : towers.map((_, i) => "Tower " + (i + 1));
-  towers.forEach((tw, i) => { tw.nm = tw.role === "gate" ? (i === 0 ? "Middle Tower" : "Byward Tower") : tNames[i]; });
+  const gNames = cgDraw(genRng(seed * 13 + 5), CG_GATE, 2); towers.forEach((tw, i) => { tw.nm = tw.role === "gate" ? gNames[i] || "Gate Tower" : tNames[i]; });
   // The ground floor.
   const levels = [], stairs = [], cellsOf = q => { const out = []; for (let x = q.x; x < q.x + q.w; x++) for (let y = q.y; y < q.y + q.h; y++) out.push(K(x, y)); return out; };
   const busyAt = lo => new Set(stairs.filter(q => Math.abs(q.lo - lo) <= 1).flatMap(cellsOf));
