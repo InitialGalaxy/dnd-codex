@@ -16400,6 +16400,7 @@ function genBuilding(o) {
   // A plan written out from a generated building (gedFromB) keeps its fireplaces and chimneys as they were.
   const C = o.custom; if (C && Array.isArray(C.chimneys)) { B.chimneys = C.chimneys.map(h => Object.assign({}, h)); (C.levels || []).forEach(cl => { const L = B.levels.find(q => q.level === cl.level); if (L && Array.isArray(cl.hearths)) L.hearths = cl.hearths.map(h => Object.assign({}, h)); }); }
   if (C && C.castle) B.castle = 1;
+  B.type = o.type; if (C && C.roof) B.roofStyle = C.roof;
   if (typeof genFurnish === "function") genFurnish(o, B); return B;
 }
 function genBuildingTry(o, attempt) {
@@ -17713,15 +17714,65 @@ function genRoofFacets(U, W, H, P) {
 // The same roof plain-coloured and small, for a whole town at once (the town preview): drawn at 10 to a square, cached.
 const GEN_ROOF_FLAT = new WeakMap();
 function genRoofFlat(B, seed) { const hit = GEN_ROOF_FLAT.get(B); if (hit) return hit;
-  const r = genRng((Number(seed) || 1) * 7 + 3), hue = [[12, 38, 36], [25, 18, 32], [215, 10, 38], [30, 30, 30]][Math.floor(r() * 4)], P = 10, shade = ["rgba(255,240,210,.12)", "rgba(0,0,0,.08)", "rgba(0,0,0,.30)", "rgba(0,0,0,.18)"];
+  const r = genRng((Number(seed) || 1) * 7 + 3), st = B.castle ? "flat" : genRoofStyle(B, seed), hue0 = [[12, 38, 36], [25, 18, 32], [215, 10, 38], [30, 30, 30]][Math.floor(r() * 4)], hue = ({ thatch: [42, 40, 40], slate: [210, 7, 38], flat: [205, 6, 46], dome: [210, 7, 38], onion: [205, 6, 46], spire: [210, 7, 38] })[st] || hue0, P = 10, shade = ["rgba(255,240,210,.12)", "rgba(0,0,0,.08)", "rgba(0,0,0,.30)", "rgba(0,0,0,.18)"];
   const top = genRoofTops(B), steps = [...new Set(top.values())].sort((a, b) => a - b); let out = "";
   steps.forEach(v => { const U = new Set([...top].filter(([, t]) => t >= v).map(([c]) => c)); if (!U.size) return; const R = genRoofFacets(U, B.W, B.H, P);
     R.paths.forEach((d, k) => { if (d) out += `<path d="${d}" fill="hsl(${hue[0]} ${hue[1]}% ${hue[2] + 6}%)"/><path d="${d}" fill="${shade[k]}"/>`; });
     out += `<path d="${R.hip}${R.ridge}" stroke="rgba(0,0,0,.4)" stroke-width="1.2" fill="none"/><path d="${R.eave}" stroke="#2b2520" stroke-width="1.5" fill="none"/>`; });
   if (B.F.porch) { const g = B.F.porch; out += `<rect x="${g.x * P}" y="${g.y * P}" width="${g.w * P}" height="${g.h * P}" fill="hsl(${hue[0]} ${hue[1]}% ${hue[2] + 10}%)" stroke="#2b2520" stroke-width="1.2"/>`; }
   GEN_ROOF_FLAT.set(B, out); return out; }
+// ----- Roof styles -----
+// hip: wooden shingles (as ever); thatch; slate (stone slates, big and grey); flat: lead behind a battlemented parapet (castles,
+// magic buildings and a few grand city ones); and over a slate or lead roof, a feature: a spire, a dome or onion domes.
+// Which a building gets: by its type, from the seed (a roll of its own, so a building's layout and colours stay as they were).
+const GEN_ROOF_STYLES = {
+  village: [["thatch", 6], ["hip", 2.5], ["slate", 1.5]], "": [["hip", 6], ["slate", 3], ["thatch", 1]], city: [["slate", 5.5], ["hip", 4.5]], magic: [["flat", 3], ["dome", 2.5], ["onion", 1.5], ["slate", 3]],
+  manor: [["slate", 6], ["hip", 4]], chapel: [["spire", 3], ["slate", 4], ["thatch", 3]], barn: [["thatch", 7], ["hip", 3]], mill: [["thatch", 6], ["hip", 4]], temple: [["spire", 4.5], ["dome", 3], ["onion", 1], ["slate", 1.5]],
+  cathedral: [["spire", 5], ["dome", 3.5], ["onion", 1.5]], gatehouse: [["flat", 1]], guildhall: [["flat", 5], ["slate", 5]], cityhall: [["flat", 5], ["dome", 2], ["slate", 3]], mint: [["flat", 6], ["slate", 4]], gaol: [["flat", 7], ["slate", 3]],
+  college: [["dome", 3], ["slate", 7]], liveryhall: [["flat", 3], ["slate", 7]], relaypost: [["dome", 4], ["flat", 4], ["onion", 2]], bleedtower: [["spire", 4], ["flat", 6]], keep: [["flat", 1]], castle: [["flat", 1]], fortress: [["flat", 1]] };
+function genRoofStyle(B, seed) { if (B.roofStyle) return B.roofStyle; const T = genType(B.type || "house") || {}, list = GEN_ROOF_STYLES[T.id] || GEN_ROOF_STYLES[T.group || ""] || GEN_ROOF_STYLES[""];
+  const r = genRng((Number(seed) || 1) * 911 + 17), tot = list.reduce((a, q) => a + q[1], 0); let x = r() * tot; for (const [st, w] of list) { if ((x -= w) <= 0) return st; } return list[0][0]; }
+// Straw for thatch, slates for a stone roof: a tile of the pattern for slopes facing north or south (turned for east and west).
+function genRoofTile(style, P, r) { const TW = P * 3, TH = P; let sh = "";
+  if (style === "thatch") { sh += `<rect width="${TW}" height="${TH}" fill="hsl(42 42% 46%)"/>`; for (let i = 0; i < 70; i++) { const x = r() * TW, y = r() * TH, l = P * (0.25 + r() * 0.45); sh += `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x + (r() - 0.5) * 3).toFixed(1)}" y2="${(y + l).toFixed(1)}" stroke="hsl(${36 + r() * 14} ${35 + r() * 20}% ${30 + r() * 28}%)" stroke-width="${(1 + r() * 1.4).toFixed(1)}" stroke-linecap="round"/>`; }
+    for (let y = P * 0.48; y < TH; y += P * 0.5) sh += `<line x1="0" y1="${y.toFixed(1)}" x2="${TW}" y2="${y.toFixed(1)}" stroke="rgba(60,40,10,.25)" stroke-width="2"/>`; return { sh, TW, TH }; }
+  const hue = r() < 0.6 ? [210, 7, 40] : [32, 9, 38]; // blue-grey slate, or brown-grey stone slate
+  for (let y = 0; y < TH - 0.1; y += P / 2.5) { let x = -r() * P / 2; while (x < TW) { const w = Math.min(P * (0.5 + r() * 0.45), TW - x); if (w > 1) sh += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${(P / 2.5).toFixed(1)}" rx="1.5" fill="${genHsl(hue[0], hue[1], hue[2], 5, r)}" stroke="rgba(0,0,0,.45)" stroke-width="1.1"/>`; x += w; } }
+  return { sh, TW, TH }; }
+// A flat lead roof over these squares behind a stone parapet: merlons along the top of it when battlemented.
+function genFlatRoof(U, P, r, battle, H0) { const inU = (x, y) => U.has(x + "," + y), cells = [...U].map(c => c.split(",").map(Number)); if (!cells.length) return "";
+  const th = P * 0.32, F = v => v.toFixed(1); let lead = "", seam = "", band = "", mer = "", shadow = "";
+  cells.forEach(([x, y]) => { lead += `M${x * P} ${y * P}h${P}v${P}h${-P}Z`; if (x % 2 === 0) seam += `M${x * P + P * 0.5} ${y * P}v${P}`; });
+  let n = 0; cells.forEach(([x, y]) => { const X = x * P, Y = y * P;
+    [[!inU(x, y - 1), X, Y, P, th, "h"], [!inU(x, y + 1), X, Y + P - th, P, th, "h"], [!inU(x - 1, y), X, Y, th, P, "v"], [!inU(x + 1, y), X + P - th, Y, th, P, "v"]].forEach(([open, bx, by, bw, bh, d]) => { if (!open) return;
+      band += `M${F(bx)} ${F(by)}h${F(bw)}v${F(bh)}h${F(-bw)}Z`; shadow += d === "h" ? `M${F(bx)} ${F(by + (by === Y ? th : -4))}h${F(bw)}v4h${F(-bw)}Z` : `M${F(bx + (bx === X ? th : -4))} ${F(by)}h4v${F(bh)}h-4Z`;
+      if (battle && (x + y + n++) % 2 === 0) mer += d === "h" ? `<rect x="${F(bx + P * 0.2)}" y="${F(by - 1)}" width="${F(P * 0.6)}" height="${F(bh + 2)}" fill="#b3ab9c" stroke="#2b2520" stroke-width="1.6"/>` : `<rect x="${F(bx - 1)}" y="${F(by + P * 0.2)}" width="${F(bw + 2)}" height="${F(P * 0.6)}" fill="#b3ab9c" stroke="#2b2520" stroke-width="1.6"/>`; }); });
+  let eave = ""; cells.forEach(([x, y]) => { if (!inU(x, y - 1)) eave += `M${x * P} ${y * P}h${P}`; if (!inU(x, y + 1)) eave += `M${x * P} ${(y + 1) * P}h${P}`; if (!inU(x - 1, y)) eave += `M${x * P} ${y * P}v${P}`; if (!inU(x + 1, y)) eave += `M${(x + 1) * P} ${y * P}v${P}`; });
+  return `<path d="${lead}" fill="hsl(205 6% ${48 + (H0 || 0) * 3}%)"/><path d="${seam}" stroke="rgba(30,34,38,.35)" stroke-width="2.5"/><path d="${seam}" stroke="rgba(255,255,255,.12)" stroke-width="1" transform="translate(2 0)"/>`
+    + `<path d="${shadow}" fill="rgba(0,0,0,.28)"/><path d="${band}" fill="#968e80"/>${mer}<path d="${eave}" stroke="#2b2520" stroke-width="4" fill="none" stroke-linecap="square"/>`; }
+// The biggest square of roof wholly over these squares (where a dome or spire sits): [x, y, size].
+function genRoofSquare(U, W, H, pref) { const inU = (x, y) => U.has(x + "," + y), dp = new Map(); let best = null;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!inU(x, y)) continue; const v = 1 + Math.min(dp.get((x - 1) + "," + y) || 0, dp.get(x + "," + (y - 1)) || 0, dp.get((x - 1) + "," + (y - 1)) || 0); dp.set(x + "," + y, v);
+    const sc = v * 10 - (pref != null ? Math.abs(y - v + 1 - pref) * 0.01 : Math.hypot(x - v / 2 + 0.5 - W / 2, y - v / 2 + 0.5 - H / 2) * 0.01); if (!best || sc > best.sc) best = { x: x - v + 1, y: y - v + 1, s: v, sc }; } return best; }
+function genRoofFeature(style, sq, P, r, small) { if (!sq || sq.s < 2) return ""; const cx = (sq.x + sq.s / 2) * P, cy = (sq.y + sq.s / 2) * P, F = v => v.toFixed(1);
+  if (style === "spire") { // an eight-sided spire seen from above: each face shaded by the way it faces, a pinnacle at each corner of its tower
+    const s = Math.max(2, Math.min(sq.s, small ? 3 : 5)), R = s / 2 * P * 0.92, X0 = cx - s * P / 2, Y0 = cy - s * P / 2, pts = Array.from({ length: 8 }, (_, i) => { const a = (i + 0.5) * Math.PI / 4; return [cx + Math.cos(a) * R, cy + Math.sin(a) * R]; });
+    let o = `<rect x="${F(X0 + 5)}" y="${F(Y0 + 7)}" width="${F(s * P)}" height="${F(s * P)}" fill="rgba(0,0,0,.35)"/><rect x="${F(X0)}" y="${F(Y0)}" width="${F(s * P)}" height="${F(s * P)}" fill="#8f877a" stroke="#2b2520" stroke-width="4"/>`;
+    pts.forEach((p, i) => { const q = pts[(i + 1) % 8], a = (i + 1) * Math.PI / 4, lit = 0.5 + 0.5 * Math.cos(a + Math.PI * 0.75); o += `<path d="M${F(cx)} ${F(cy)}L${F(p[0])} ${F(p[1])}L${F(q[0])} ${F(q[1])}Z" fill="hsl(210 8% ${F(30 + lit * 28)}%)" stroke="#2b2520" stroke-width="2"/>`; });
+    [[X0, Y0], [X0 + s * P, Y0], [X0, Y0 + s * P], [X0 + s * P, Y0 + s * P]].forEach(([x, y]) => { o += `<circle cx="${F(x)}" cy="${F(y)}" r="${F(P * 0.22)}" fill="#a39b8c" stroke="#2b2520" stroke-width="2"/>`; });
+    return o + `<circle cx="${F(cx)}" cy="${F(cy)}" r="${F(P * 0.16)}" fill="#d9b45a" stroke="#2b2520" stroke-width="2"/>`; }
+  const onion = style === "onion", R = sq.s / 2 * P * (onion ? 0.78 : 0.88), col = onion ? [[170, 45, 38], [210, 50, 42], [350, 45, 40], [45, 70, 48]][Math.floor(r() * 4)] : [[165, 28, 46], [210, 6, 58], [40, 55, 52]][Math.floor(r() * 3)], id = "dm" + Math.floor(r() * 1e9);
+  let o = `<defs><radialGradient id="${id}" cx="35%" cy="32%" r="75%"><stop offset="0" stop-color="hsl(${col[0]} ${col[1]}% ${col[2] + 30}%)"/><stop offset=".55" stop-color="hsl(${col[0]} ${col[1]}% ${col[2]}%)"/><stop offset="1" stop-color="hsl(${col[0]} ${col[1]}% ${col[2] - 18}%)"/></radialGradient></defs>`;
+  const one = (x, y, rr) => { let d = `<circle cx="${F(x + 6)}" cy="${F(y + 8)}" r="${F(rr)}" fill="rgba(0,0,0,.35)"/><circle cx="${F(x)}" cy="${F(y)}" r="${F(rr + P * 0.18)}" fill="#a39b8c" stroke="#2b2520" stroke-width="3"/><circle cx="${F(x)}" cy="${F(y)}" r="${F(rr)}" fill="url(#${id})" stroke="#2b2520" stroke-width="3.5"/>`;
+    const nr = onion ? 8 : 12; for (let i = 0; i < nr; i++) { const a = i * 2 * Math.PI / nr; d += onion ? `<path d="M${F(x)} ${F(y)}Q${F(x + Math.cos(a + 0.5) * rr * 0.7)} ${F(y + Math.sin(a + 0.5) * rr * 0.7)} ${F(x + Math.cos(a) * rr)} ${F(y + Math.sin(a) * rr)}" stroke="rgba(0,0,0,.3)" stroke-width="2" fill="none"/>` : `<line x1="${F(x + Math.cos(a) * rr * 0.18)}" y1="${F(y + Math.sin(a) * rr * 0.18)}" x2="${F(x + Math.cos(a) * rr)}" y2="${F(y + Math.sin(a) * rr)}" stroke="rgba(0,0,0,.25)" stroke-width="2"/>`; }
+    return d + (onion ? `<circle cx="${F(x)}" cy="${F(y)}" r="${F(rr * 0.16)}" fill="#e2bd58" stroke="#2b2520" stroke-width="2"/><circle cx="${F(x)}" cy="${F(y)}" r="${F(rr * 0.05)}" fill="#fff3c4"/>` : `<circle cx="${F(x)}" cy="${F(y)}" r="${F(rr * 0.2)}" fill="#cfc6b5" stroke="#2b2520" stroke-width="2.5"/><circle cx="${F(x)}" cy="${F(y)}" r="${F(rr * 0.07)}" fill="#d9b45a"/>`); };
+  o += one(cx, cy, R);
+  if (onion && sq.s >= 5) { const d = sq.s / 2 * P * 0.78, rr = R * 0.32; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { o += one(cx + a * d, cy + b * d, rr); }); } // four little onions round the big one
+  return o; }
 function genRoofSvg(B, seed) {
   const hit = GEN_ROOF_CACHE.get(B); if (hit && hit.seed === seed) return hit.svg;
+  const style = genRoofStyle(B, seed); if (B.castle && !B.roofStyle) { const svg = genCastleRoofSvg(B, seed); GEN_ROOF_CACHE.set(B, { seed, svg }); return svg; }
+  if (style !== "hip") { const svg = genRoofSvgStyled(B, seed, style); GEN_ROOF_CACHE.set(B, { seed, svg }); return svg; }
   const r = genRng((Number(seed) || 1) * 7 + 3), P = GEN_PX, F = B.F, hue = [[12, 38, 36], [25, 18, 32], [215, 10, 38], [30, 30, 30]][Math.floor(r() * 4)];
   // Shingles as two tiles, courses running along the eaves: across the map on the north and south slopes, up it on the east and west.
   let sh = ""; const TW = P * 3, TH = P; for (let y = 0; y < TH - 0.1; y += P / 3) { let x = -r() * P / 2; while (x < TW) { const w = Math.min(P * (0.35 + r() * 0.3), TW - x); if (w > 1) sh += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${(P / 3).toFixed(1)}" fill="${genHsl(hue[0], hue[1], hue[2], 4, r)}" stroke="rgba(0,0,0,.35)" stroke-width=".8"/>`; x += w; } }
@@ -17751,6 +17802,76 @@ function genRoofSvg(B, seed) {
   if (B.castle) out = genCastleRoof(B, P, hue, r, "under") + out + genCastleRoof(B, P, hue, r, "over");
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${B.W * P} ${B.H * P}" width="${B.W * P}" height="${B.H * P}">${out}</svg>`;
   GEN_ROOF_CACHE.set(B, { seed, svg }); return svg;
+}
+// A castle from above: the courtyards paved, the walls with their walks and battlements, the keep, the gatehouses and the
+// square towers flat-roofed in lead behind battlements, the round towers likewise in a ring of merlons; only the halls,
+// lodgings, homes and workshops inside the walls have pitched roofs (of slate).
+function genCastleIsFlat(rm) { return !!(rm.keep || rm.k === "tower" || rm.gate || rm.pass || /gate|porter|winch|constable|gatehouse|prison over/i.test(rm.n || "")); }
+function genCastleRoofSvg(B, seed) {
+  const r2 = genRng((Number(seed) || 1) * 523 + 9), P = GEN_PX, G = B.levels.find(L => L.level === 0), top = genRoofTops(B), F = v => v.toFixed(1);
+  if (B.walls && typeof genWallsRoofSvg === "function") return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${B.W * P} ${B.H * P}" width="${B.W * P}" height="${B.H * P}">${genWallsRoofSvg(B, P, r2, top)}</svg>`;
+  let out = "";
+  // The courtyards, then the walls (with the wall-walks) and their battlements on the outward face.
+  G.rooms.filter(rm => rm.outdoor).forEach(rm => { out += `<rect x="${rm.x * P}" y="${rm.y * P}" width="${rm.w * P}" height="${rm.h * P}" fill="#9a9282"/>`; });
+  const wall = new Set(); G.rooms.filter(rm => rm.solid).forEach(rm => { for (let x = rm.x; x < rm.x + rm.w; x++) for (let y = rm.y; y < rm.y + rm.h; y++) if (!B.F.body.has(x + "," + y)) wall.add(x + "," + y); });
+  const L1 = B.levels.find(L => L.level === 1); if (L1) L1.rooms.filter(rm => rm.walk).forEach(rm => { for (let x = rm.x; x < rm.x + rm.w; x++) for (let y = rm.y; y < rm.y + rm.h; y++) wall.add(x + "," + y); });
+  out += genCastleWallTop(wall, B, P);
+  // Pitched (slate) and flat (lead) parts of the roofed buildings.
+  const flatC = new Set(); B.levels.forEach(L => { if (L.level < 0) return; L.rooms.forEach(rm => { if (rm.round || !genCastleIsFlat(rm)) return; for (let x = rm.x; x < rm.x + rm.w; x++) for (let y = rm.y; y < rm.y + rm.h; y++) if (top.has(x + "," + y)) flatC.add(x + "," + y); }); });
+  const tile = genRoofTile("slate", P, r2); out += `<defs><pattern id="rsh" patternUnits="userSpaceOnUse" width="${tile.TW}" height="${tile.TH}">${tile.sh}</pattern><pattern id="rsv" patternUnits="userSpaceOnUse" width="${tile.TH}" height="${tile.TW}"><g transform="matrix(0 1 1 0 0 0)">${tile.sh}</g></pattern></defs>`;
+  const shade = ["rgba(255,240,210,.10)", "rgba(0,0,0,.08)", "rgba(0,0,0,.30)", "rgba(0,0,0,.18)"], steps = [...new Set(top.values())].sort((a, b) => a - b);
+  steps.forEach(v => { const U = new Set([...top].filter(([c, t]) => t >= v && !flatC.has(c)).map(([c]) => c)); if (!U.size) return; const R = genRoofFacets(U, B.W, B.H, P);
+    out += [...U].map(c => { const [x, y] = c.split(",").map(Number); return `<rect x="${x * P + 5}" y="${y * P + 7}" width="${P}" height="${P}" fill="rgba(0,0,0,.25)"/>`; }).join("");
+    R.paths.forEach((d, k) => { if (d) out += `<path d="${d}" fill="url(#${k % 2 ? "rsv" : "rsh"})"/><path d="${d}" fill="${shade[k]}"/>`; });
+    out += `<path d="${R.hip}" stroke="#4d4a46" stroke-width="5" fill="none" stroke-linecap="round"/><path d="${R.ridge}" stroke="#3a3632" stroke-width="7" fill="none" stroke-linecap="round"/><path d="${R.eave}" stroke="#2b2520" stroke-width="5" fill="none" stroke-linecap="square"/>`; });
+  steps.forEach(v => { const U = new Set([...flatC].filter(c => top.get(c) >= v)); if (!U.size) return;
+    out += [...U].map(c => { const [x, y] = c.split(",").map(Number); return `<rect x="${x * P + 6}" y="${y * P + 9}" width="${P}" height="${P}" fill="rgba(0,0,0,.3)"/>`; }).join("") + genFlatRoof(U, P, r2, true, v); });
+  out += genCastleRoundTops(B, P);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${B.W * P} ${B.H * P}" width="${B.W * P}" height="${B.H * P}">${out}</svg>`;
+}
+// The top of a curtain wall: the walk in stone flags, a parapet with merlons along whichever face looks away from the castle's
+// middle, a low plain parapet on the inner face.
+function genCastleWallTop(wall, B, P) { if (!wall.size) return ""; const cx = B.W / 2, cy = B.H / 2, F = v => v.toFixed(1); let walk = "", outer = "", inner = "", mer = "", n = 0;
+  wall.forEach(c => { const [x, y] = c.split(",").map(Number); walk += `M${x * P} ${y * P}h${P}v${P}h${-P}Z`;
+    [[0, -1, "h"], [0, 1, "h"], [-1, 0, "v"], [1, 0, "v"]].forEach(([dx, dy, d]) => { if (wall.has((x + dx) + "," + (y + dy))) return;
+      const ex = x + 0.5 + dx * 0.5, ey = y + 0.5 + dy * 0.5, out = (ex - cx) * dx + (ey - cy) * dy > 0, th = P * (out ? 0.3 : 0.16);
+      const bx = dx > 0 ? (x + 1) * P - th : x * P, by = dy > 0 ? (y + 1) * P - th : y * P, bw = d === "h" ? P : th, bh = d === "h" ? th : P;
+      const seg = `M${F(bx)} ${F(by)}h${F(bw)}v${F(bh)}h${F(-bw)}Z`; if (out) { outer += seg; if ((x + y + n++) % 2 === 0) mer += d === "h" ? `<rect x="${F(bx + P * 0.2)}" y="${F(by - 1)}" width="${F(P * 0.6)}" height="${F(bh + 2)}" fill="#b3ab9c" stroke="#2b2520" stroke-width="1.6"/>` : `<rect x="${F(bx - 1)}" y="${F(by + P * 0.2)}" width="${F(bw + 2)}" height="${F(P * 0.6)}" fill="#b3ab9c" stroke="#2b2520" stroke-width="1.6"/>`; } else inner += seg; }); });
+  let edge = ""; wall.forEach(c => { const [x, y] = c.split(",").map(Number); if (!wall.has(x + "," + (y - 1))) edge += `M${x * P} ${y * P}h${P}`; if (!wall.has(x + "," + (y + 1))) edge += `M${x * P} ${(y + 1) * P}h${P}`; if (!wall.has((x - 1) + "," + y)) edge += `M${x * P} ${y * P}v${P}`; if (!wall.has((x + 1) + "," + y)) edge += `M${(x + 1) * P} ${y * P}v${P}`; });
+  return `<path d="${walk}" fill="#8a8274"/><path d="${walk}" fill="none" stroke="rgba(0,0,0,.12)" stroke-width="1"/><path d="${inner}" fill="#9a9284"/><path d="${outer}" fill="#968e80"/>${mer}<path d="${edge}" stroke="#2b2520" stroke-width="4" fill="none" stroke-linecap="square"/>`; }
+// Round towers from above: a lead roof inside a ring parapet with merlons all round, the stair turret's little hatch.
+function genCastleRoundTops(B, P) { const F = v => v.toFixed(1);
+  return (B.towers || []).map(t => { const cx = t.cx * P, cy = t.cy * P, R = (t.r + 0.25) * P, n = Math.max(10, Math.round(R / P * 5)) * 2, th = P * 0.32;
+    let mer = ""; for (let i = 0; i < n; i += 2) { const a0 = i * 2 * Math.PI / n, a1 = (i + 1) * 2 * Math.PI / n, ro = R, ri = R - th; mer += `<path d="M${F(cx + Math.cos(a0) * ri)} ${F(cy + Math.sin(a0) * ri)}L${F(cx + Math.cos(a0) * ro)} ${F(cy + Math.sin(a0) * ro)}A${F(ro)} ${F(ro)} 0 0 1 ${F(cx + Math.cos(a1) * ro)} ${F(cy + Math.sin(a1) * ro)}L${F(cx + Math.cos(a1) * ri)} ${F(cy + Math.sin(a1) * ri)}A${F(ri)} ${F(ri)} 0 0 0 ${F(cx + Math.cos(a0) * ri)} ${F(cy + Math.sin(a0) * ri)}Z" fill="#b3ab9c" stroke="#2b2520" stroke-width="1.5"/>`; }
+    return `<circle cx="${F(cx + 6)}" cy="${F(cy + 9)}" r="${F(R)}" fill="rgba(0,0,0,.35)"/><circle cx="${F(cx)}" cy="${F(cy)}" r="${F(R)}" fill="#968e80"/><circle cx="${F(cx)}" cy="${F(cy)}" r="${F(R - th)}" fill="hsl(205 6% 52%)"/><circle cx="${F(cx)}" cy="${F(cy)}" r="${F(R - th)}" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="4"/>`
+      + `<line x1="${F(cx - (R - th))}" y1="${F(cy)}" x2="${F(cx + (R - th))}" y2="${F(cy)}" stroke="rgba(30,34,38,.3)" stroke-width="2.5"/><line x1="${F(cx)}" y1="${F(cy - (R - th))}" x2="${F(cx)}" y2="${F(cy + (R - th))}" stroke="rgba(30,34,38,.3)" stroke-width="2.5"/>`
+      + mer + `<circle cx="${F(cx)}" cy="${F(cy)}" r="${F(R)}" fill="none" stroke="#2b2520" stroke-width="4"/><rect x="${F(cx + R * 0.15)}" y="${F(cy + R * 0.15)}" width="${F(P * 0.6)}" height="${F(P * 0.6)}" fill="#5e4a34" stroke="#2b2520" stroke-width="2"/>`; }).join(""); }
+// Every roof but plain shingles: the same slopes in thatch or slate, or flat lead behind a parapet; then the spire or dome.
+function genRoofSvgStyled(B, seed, style) {
+  const r = genRng((Number(seed) || 1) * 7 + 3), r2 = genRng((Number(seed) || 1) * 523 + 9), P = GEN_PX, F = B.F, top = genRoofTops(B), steps = [...new Set(top.values())].sort((a, b) => a - b);
+  const T = genType(B.type || "house") || {}, flat = style === "flat" || ((style === "dome" || style === "onion") && T.group === "magic"), slope = style === "thatch" ? "thatch" : "slate";
+  const tile = genRoofTile(slope, P, r2), thatch = slope === "thatch";
+  let out = flat ? "" : `<defs><pattern id="rsh" patternUnits="userSpaceOnUse" width="${tile.TW}" height="${tile.TH}">${tile.sh}</pattern><pattern id="rsv" patternUnits="userSpaceOnUse" width="${tile.TH}" height="${tile.TW}"><g transform="matrix(0 1 1 0 0 0)">${tile.sh}</g></pattern></defs>`;
+  const shade = ["rgba(255,240,210,.10)", "rgba(0,0,0,.08)", "rgba(0,0,0,.30)", "rgba(0,0,0,.18)"]; let prev = "", lastU = null;
+  steps.forEach((v, i) => { const U = new Set([...top].filter(([, t]) => t >= v).map(([c]) => c)); if (!U.size) return; lastU = U;
+    const cellsU = [...U].map(c => c.split(",").map(Number));
+    if (i > 0) out += `<clipPath id="rsc${i}"><path d="${prev}"/></clipPath><path clip-path="url(#rsc${i})" d="${cellsU.map(([x, y]) => `M${x * P + 4} ${y * P + 6}h${P}v${P}h${-P}Z`).join("")}" fill="rgba(0,0,0,.35)"/>`;
+    prev = cellsU.map(([x, y]) => `M${x * P} ${y * P}h${P}v${P}h${-P}Z`).join("");
+    if (flat) { out += genFlatRoof(U, P, r2, style === "flat", v); return; }
+    const R = genRoofFacets(U, B.W, B.H, P);
+    R.paths.forEach((d, k) => { if (d) out += `<path d="${d}" fill="url(#${k % 2 ? "rsv" : "rsh"})"/><path d="${d}" fill="${shade[k]}"/>`; });
+    out += thatch ? `<path d="${R.hip}" stroke="rgba(70,48,14,.45)" stroke-width="6" fill="none" stroke-linecap="round"/><path d="${R.ridge}" stroke="#6e5226" stroke-width="11" fill="none" stroke-linecap="round"/><path d="${R.ridge}" stroke="#9a7a3c" stroke-width="5" fill="none" stroke-linecap="round"/><path d="${R.eave}" stroke="#5e4520" stroke-width="7" fill="none" stroke-linecap="round"/>`
+      : `<path d="${R.hip}" stroke="#4d4a46" stroke-width="5" fill="none" stroke-linecap="round"/><path d="${R.ridge}" stroke="#3a3632" stroke-width="7" fill="none" stroke-linecap="round"/><path d="${R.ridge}" stroke="#7a756c" stroke-width="2.5" fill="none" stroke-dasharray="${P * 0.4} ${P * 0.15}"/><path d="${R.eave}" stroke="#2b2520" stroke-width="5" fill="none" stroke-linecap="square"/>`; });
+  if (F.porch) { const g = F.porch, X = g.x * P, Y = g.y * P, W = g.w * P, H = g.h * P; out += `<rect x="${X}" y="${Y}" width="${W}" height="${H}" fill="${thatch ? "hsl(42 40% 44%)" : flat ? "#8a8f93" : "hsl(210 7% 44%)"}" stroke="#2b2520" stroke-width="4"/>`; }
+  // The feature: a spire at the front of the church, a dome (or onion domes) over the middle of the biggest part.
+  if ((style === "spire" || style === "dome" || style === "onion") && lastU) { const front = style === "spire" ? (B.H - 3) : null; out += genRoofFeature(style, genRoofSquare(lastU, B.W, B.H, front), P, r2, false); }
+  // Chimneys and louvres as on any roof.
+  B.levels.forEach(L => (L.hearths || []).filter(h => h.central).forEach(h => { const cx = (h.x + 0.5) * P, cy = (h.y + 0.5) * P, w = P * 0.8;
+    out += `<rect x="${cx - w / 2 + 3}" y="${cy - w / 2 + 4}" width="${w}" height="${w}" fill="rgba(0,0,0,.3)"/><rect x="${cx - w / 2}" y="${cy - w / 2}" width="${w}" height="${w}" fill="#6b5a48" stroke="#2b2520" stroke-width="2.5"/>`; }));
+  const off = { t: [0, -0.15], b: [0, 0.15], l: [-0.15, 0], r: [0.15, 0] };
+  (B.chimneys || []).forEach(st => { const [dx, dy] = off[st.side], cx = (st.x + 0.5 + dx) * P, cy = (st.y + 0.5 + dy) * P, w = 0.7 * P;
+    out += `<rect x="${cx - w / 2 + 3}" y="${cy - w / 2 + 4}" width="${w}" height="${w}" fill="rgba(0,0,0,.35)"/><rect x="${cx - w / 2}" y="${cy - w / 2}" width="${w}" height="${w}" fill="#7d7266" stroke="#2b2520" stroke-width="3"/><rect x="${cx - P * .14}" y="${cy - P * .14}" width="${P * .28}" height="${P * .28}" fill="#1e1a16"/>`; });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${B.W * P} ${B.H * P}" width="${B.W * P}" height="${B.H * P}">${out}</svg>`;
 }
 // The yard: patchy grass with tufts, and a rough path from the door to the edge of the map with grass poking through.
 function genYardSvg(W, H, path, seed) {
