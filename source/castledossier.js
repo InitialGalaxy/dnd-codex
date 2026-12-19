@@ -15,7 +15,11 @@ const CG_LAST = ["Fletcher", "Moor", "Ashby", "Crane", "Holt", "Wyatt", "Pike", 
 const cgPick = (r, a) => a[Math.floor(r() * a.length)];
 const cgPerson = r => cgPick(r, CG_FIRST) + " " + cgPick(r, CG_LAST);
 function cgTowerNames(r, n) { const used = new Set(), out = [];
-  while (out.length < n) { const roll = r(), nm = roll < 0.4 ? cgPick(r, CG_PEOPLE) : roll < 0.88 ? cgPick(r, CG_THINGS) : cgPick(r, CG_DARK); if (used.has(nm)) continue; used.add(nm); out.push(nm + " Tower"); }
+  let tries = 0; const all = CG_PEOPLE.length + CG_THINGS.length + CG_DARK.length;
+  while (out.length < n) { const roll = r(), nm = roll < 0.4 ? cgPick(r, CG_PEOPLE) : roll < 0.88 ? cgPick(r, CG_THINGS) : cgPick(r, CG_DARK);
+    // A great castle can have more towers than there are names: once they run out, the rest are "Lesser …", "Little …".
+    if (used.has(nm)) { if (++tries < 200 && used.size < all) continue; const pre = ["Lesser", "Little", "Outer", "Old", "New"].find(q => !used.has(q + " " + nm)); if (!pre) continue; used.add(pre + " " + nm); out.push(pre + " " + nm + " Tower"); continue; }
+    used.add(nm); out.push(nm + " Tower"); }
   return out; }
 
 // ----- the bestiary: Beasts, Behemoths, True Dragons from the library -----

@@ -9,24 +9,26 @@
 // it), the palace between keep and water once the castle is established (the keep then turns armoury and records), the
 // arsenal, the chapel with the governor's and officers' houses. Upstairs: the towers, the wall-walks, the keep's floors;
 // below the keep the well, the stores, the dungeon and Little Ease.
-const GEN_FORTRESS = { id: "fortress", name: "Castle grounds", icon: "🛡", group: "castle", build: (o, a) => genFortressTry(o, a),
+const GEN_FORTRESS = { id: "fortress", name: "Castle grounds", icon: "🛡", group: "castle", build: (o, a) => genFortressTry(o, a), short: "A whole royal castle: two rings of walls and towers, the keep, its wards and everyone living in them.",
   blurb: "A whole castle: one or two rings of walls with corners cut, stretches pushed out and named towers along them; in at a corner through the gatehouse, out by a postern or the water gate; homes, stores, stables and the pub built into the outer wall, the mint in the wide strip; the keep off-centre in the inner ward with the garrison and jewel house, the palace, the arsenal and the chapel against the walls. Upstairs the towers, wall-walks and the keep's floors; under the keep the well, dungeon and Little Ease. Every seed is a different shape.",
-  cellar: 1, porch: 0, floorsMax: 3, doorBonus: 3 };
+  cellar: 1, porch: 0, floorsMax: 3, doorBonus: 3, sizes: ["small", "medium", "large", "huge"] };
 GEN_BUILDINGS.push(GEN_FORTRESS);
 
 function genFortressTry(o, attempt) {
-  const T = genType(o.type), seed = Number(o.seed) || 1, r = genRng(attempt ? seed + attempt * 100003 : seed), sm = o.size === "small", big = o.size === "large";
-  const nf = o.floors === "auto" ? (sm ? 2 : 3) : Math.max(1, Math.min(3, Number(o.floors) || 2)); // the keep's storeys
+  const T = genType(o.type), seed = Number(o.seed) || 1, r = genRng(attempt ? seed + attempt * 100003 : seed);
+  // Sizes: small a modest royal castle, medium a great one, large half as big again, huge twice (the scale of everything else).
+  const Z = { small: 0, medium: 1, large: 2, huge: 3 }[o.size] ?? 1, sm = false, big = Z >= 1, pickZ = a => a[Z];
+  const nf = o.floors === "auto" ? 3 : Math.max(1, Math.min(3, Number(o.floors) || 2)); // the keep's storeys
   const tf = Math.min(2, Math.max(1, nf - 1)); // the towers' upper floors
-  const rings = 2, t = 2, RD = sm ? 5 : 6, pad = 5; // always two rings, as the Tower: small and medium castles are smaller versions
+  const rings = 2, t = pickZ([2, 2, 3, 3]), RD = pickZ([6, 6, 7, 8]), pad = 5; // always two rings, as the Tower: small and medium castles are smaller versions
   const est = rings === 2 ? r() < 0.75 : r() < 0.25; // established: a palace by the water, the keep turns armoury
   const pick = a => a[Math.floor(r() * a.length)], shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   // The inner ward and the margins of the outer ward on each side.
-  const KS0 = sm ? 8 : big ? 13 : 10, minI = KS0 + 2 * (RD + 2) + 2;
-  let IW = sm ? genInt(r, 24, 28) : big ? genInt(r, 38, 46) : genInt(r, 29, 35), IH = Math.max(minI, Math.round(IW * (0.62 + r() * 0.2))); if (r() < 0.35) { const q = IW; IW = Math.max(minI, IH + genInt(r, 0, 4)); IH = q; }
+  const KS0 = pickZ([10, 13, 15, 17]), minI = KS0 + 2 * (RD + 2) + 2;
+  let IW = genInt(r, ...pickZ([[29, 35], [38, 46], [57, 66], [76, 88]])), IH = Math.max(minI, Math.round(IW * (0.62 + r() * 0.2))); if (r() < 0.35) { const q = IW; IW = Math.max(minI, IH + genInt(r, 0, 4)); IH = q; }
   const narrow = pick(["S", "S", "E", "W", "N"]), wide = pick(["N", "E", "W"].filter(s => s !== narrow));
-  const m = { N: 0, E: 0, S: 0, W: 0 }; ["N", "E", "S", "W"].forEach(s => { m[s] = sm ? genInt(r, 8, 9) : big ? genInt(r, 10, 12) : genInt(r, 9, 11); }); m[narrow] = 7; m[wide] = sm ? genInt(r, 11, 12) : big ? genInt(r, 14, 16) : genInt(r, 13, 14);
-  const bulgeRoom = 4; // room outside the outer ring for its pushed-out stretches
+  const m = { N: 0, E: 0, S: 0, W: 0 }; ["N", "E", "S", "W"].forEach(s => { m[s] = genInt(r, ...pickZ([[9, 11], [10, 12], [14, 17], [18, 21]])); }); m[narrow] = pickZ([7, 7, 8, 9]); m[wide] = genInt(r, ...pickZ([[13, 14], [14, 16], [20, 23], [26, 30]]));
+  const bulgeRoom = pickZ([4, 4, 5, 6]); // room outside the outer ring for its pushed-out stretches
   const inner = { x0: pad + bulgeRoom + m.W, y0: pad + bulgeRoom + m.N }; inner.x1 = inner.x0 + IW + 2 * t; inner.y1 = inner.y0 + IH + 2 * t;
   const outer = rings === 2 ? { x0: inner.x0 - m.W, y0: inner.y0 - m.N, x1: inner.x1 + m.E, y1: inner.y1 + m.S } : Object.assign({}, inner);
   const W = outer.x1 + bulgeRoom + pad, H = outer.y1 + 3;
@@ -153,6 +155,20 @@ function genFortressTry(o, attempt) {
           const nm = names[ni++ % names.length]; homes.push(Object.assign({ n: nm, k: { Home: "living", Store: "store", Pub: "tavern", Stable: "stall", Smithy: "forge" }[nm], home: 1 }, R)); fill(R, "H" + (homes.length - 1)); i += w; } run = []; };
       for (let p = lo; p < hi; p++) { if (okAt(p)) run.push(p); else flush(); } flush(); });
   }
+  // A great castle's wards are not empty: freestanding buildings in the open ground, each with a lane all round it and kept
+  // clear of the gates, the keep and each other (bigger castles, more of them; the inner ward's grander, the outer's busier).
+  const blocks = [];
+  const placeBlocks = (inWard, list, n, D, Lr, clr) => { let tries = 0; const xs = [], free2 = R => { for (let x = R.x - clr; x < R.x + R.w + clr; x++) for (let y = R.y - clr; y < R.y + R.h + clr; y++) if (cells.has(K(x, y)) || !inWard(x, y)) return false; return true; };
+    const gatesNear = R => [gate, igate, wgate, postern].some(g => g && R.x < g.x + g.w + 5 && g.x - 5 < R.x + R.w && R.y < g.y + g.h + 5 && g.y - 5 < R.y + R.h);
+    let i = 0; while (blocks.length < 200 && i < n && tries++ < n * 400) { const it = list[i % list.length], hz = r() < 0.5, L = genInt(r, Lr[0], Lr[1]), d = genInt(r, D[0], D[1]), w = hz ? L : d, h = hz ? d : L;
+      const R = rect(genInt(r, 0, W - w), genInt(r, 0, H - h), w, h); if (!free2(R) || gatesNear(R)) continue;
+      blocks.push(Object.assign({ list: it, hz }, R)); fill(R, "X" + (blocks.length - 1)); i++; } };
+  const INNER_BLOCKS = [[["Great hall", "hall", 2.2], ["Great kitchen", "kitchen", 1.2], ["Buttery", "store", 0.6]], [["Barracks", "bed", 2], ["Guardroom", "office", 0.8]], [["Stables", "stall", 2], ["Harness room", "store", 0.6]],
+      [["Lodgings", "bed", 1], ["Lodgings", "bed", 1], ["Hall", "living", 1]], [["Wardrobe", "store", 1.2], ["Clerk's office", "office", 0.8]], [["Mews", "stall", 1.2], ["Falconer's room", "living", 0.8]], [["Granary", "store", 1.4], ["Brewhouse", "bake", 1]], [["Treasury", "vault", 1, 1], ["Counting house", "office", 1]]],
+    OUTER_BLOCKS = [[["Menagerie", "stall", 2], ["Keeper's lodge", "living", 0.7]], [["Stables", "stall", 2], ["Forge", "forge", 0.8]], [["Barracks", "bed", 2], ["Mess", "hall", 1]], [["Storehouse", "store", 1.5], ["Cooperage", "work", 0.8]],
+      [["Workshops", "work", 1.5], ["Armourer", "forge", 1]], [["Inn", "tavern", 1.4], ["Rooms", "bed", 1]], [["Bakehouse", "bake", 1], ["Brewhouse", "bake", 1]], [["Chapel", "temple", 1.4], ["Priest's house", "living", 0.8]]];
+  if (Z >= 1) placeBlocks((x, y) => inInnerWard(x, y), shuffle(INNER_BLOCKS), [0, 1, 4, 7][Z], [6, 8], [10, 16], 3);
+  if (Z >= 2) placeBlocks((x, y) => inOuterWard(x, y), shuffle(OUTER_BLOCKS), [0, 0, 3, 7][Z], [5, 7], [9, 15], 2);
   // The courtyards: what's left inside each ward, reached from its gate; anything shut in becomes masonry.
   const flood = (x0, y0, okFn) => { const seen = new Set(); if (cells.has(K(x0, y0)) || !okFn(x0, y0)) return seen; const q = [[x0, y0]]; seen.add(K(x0, y0));
     while (q.length) { const [x, y] = q.pop(); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const nx = x + dx, ny = y + dy, k = K(nx, ny); if (!seen.has(k) && !cells.has(k) && okFn(nx, ny)) { seen.add(k); q.push([nx, ny]); } }); } return seen; };
@@ -160,9 +176,22 @@ function genFortressTry(o, attempt) {
   innerCourt.forEach(k => cells.set(k, "C"));
   let outerCourt = new Set(); if (rings === 2) { outerCourt = flood(gate.x + 3, gate.y - 1, inOuterWard); outerCourt.forEach(k => cells.set(k, "O")); }
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (!cells.has(K(x, y)) && (inInnerWard(x, y) || inOuterWard(x, y))) set(x, y, "B");
+  // Anything shut in (a tower whose only sides are the wall and the outside, a range behind a pocket of masonry) gets a
+  // passage cut through the masonry to the nearest courtyard, or to something that opens onto one.
+  { const grp = tg => tg && tg !== "B" && tg !== "C" && tg !== "O" ? (tg.startsWith("Pa") ? tg : tg) : null, N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const byGrp = new Map(); cells.forEach((tg, k) => { const g = grp(tg); if (!g) return; if (!byGrp.has(g)) byGrp.set(g, []); byGrp.get(g).push(k); });
+    const reached = new Set(), touches = (g, okTag) => byGrp.get(g).some(k => { const [x, y] = k.split(",").map(Number); return N4.some(([dx, dy]) => okTag(cells.get(K(x + dx, y + dy)))); });
+    const close = () => { let more = true; while (more) { more = false; for (const g of byGrp.keys()) if (!reached.has(g) && touches(g, tg => tg === "C" || tg === "O" || (tg && reached.has(grp(tg))))) { reached.add(g); more = true; } } };
+    close(); let np = 0;
+    for (const g of [...byGrp.keys()].sort()) { if (reached.has(g)) continue;
+      const prev = new Map(), q = []; byGrp.get(g).forEach(k => { prev.set(k, null); q.push(k); }); let hit = null;
+      while (q.length && !hit) { const k = q.shift(), [x, y] = k.split(",").map(Number); for (const [dx, dy] of N4) { const nk = K(x + dx, y + dy); if (prev.has(nk)) continue; const tg = cells.get(nk);
+          if (tg === "C" || tg === "O" || (tg && reached.has(grp(tg)))) { hit = k; break; } if (tg !== "B") continue; prev.set(nk, k); q.push(nk); } }
+      if (!hit) continue; const tag = "Pa" + np++; for (let k = hit; k && cells.get(k) === "B"; k = prev.get(k)) cells.set(k, tag);
+      byGrp.set(tag, [...cells].filter(([, tg]) => tg === tag).map(([k]) => k)); close(); } }
   // Rectangles out of a set of squares (as genCastleTry).
-  const rects = tagged => { const left = new Set(tagged), out = [];
-    while (left.size) { const [sx, sy] = [...left].map(k => k.split(",").map(Number)).sort((a, b2) => a[1] - b2[1] || a[0] - b2[0])[0]; let w = 1, h = 1;
+  const rects = tagged => { const left = new Set(tagged), out = [], order = [...left].map(k => k.split(",").map(Number)).sort((a, b2) => a[1] - b2[1] || a[0] - b2[0]); let oi = 0;
+    while (left.size) { while (!left.has(K(order[oi][0], order[oi][1]))) oi++; const [sx, sy] = order[oi]; let w = 1, h = 1;
       while (left.has(K(sx + w, sy))) w++; outer2: while (true) { for (let x = sx; x < sx + w; x++) if (!left.has(K(x, sy + h))) break outer2; h++; }
       for (let x = sx; x < sx + w; x++) for (let y = sy; y < sy + h; y++) left.delete(K(x, y)); out.push(rect(sx, sy, w, h)); } return out; };
   const tagCells = tag => [...cells].filter(([, tg]) => tg === tag).map(([k]) => k);
@@ -193,10 +222,12 @@ function genFortressTry(o, attempt) {
   if (wgate) g0.push(Object.assign({ n: "Water gate", k: "passage", gate: 1, pass: 1, gp: 1 }, wgate));
   if (postern) g0.push(Object.assign({ n: "Postern", k: "passage", gate: 1, pass: 1, gp: 1 }, postern));
   homes.forEach(h => g0.push(Object.assign({}, h)));
+  blocks.forEach(bk => g0.push(...split(bk, bk.list.map(([n, k, w, pv]) => genR(n, k, Object.assign({ w }, pv ? { priv: 1 } : {}))), bk.hz)));
   if (mint) { const hz = mint.w >= mint.h; g0.push(...split(mint, [genR("Coining hall", "work", { w: 1.3 }), genR("Melting house", "forge"), off("Strong room", "vault", { w: 0.8 })], hz)); }
   const courtRooms = (tag, name, zone) => { const cr = rects(tagCells(tag)), bi = cr.reduce((mx, R, i) => R.w * R.h > cr[mx].w * cr[mx].h ? i : mx, 0);
     cr.forEach((R, i) => g0.push(Object.assign({ n: name, k: "court", outdoor: 1, zone, hub: 1, fl: i === bi ? "castle:Courtyard" : "-", nolabel: i !== bi }, R))); };
   courtRooms("C", rings === 2 ? "Inner ward" : "Courtyard", "court"); if (rings === 2) courtRooms("O", "Outer ward", "court");
+  [...new Set([...cells.values()].filter(tg => tg.startsWith("Pa")))].forEach(tag => rects(tagCells(tag)).forEach((R, i) => g0.push(Object.assign({ n: "Wall passage", k: "passage", fl: "-", zone: tag, hub: 1, nolabel: i > 0 }, R))));
   g0.push(...rects(tagCells("B")).map(R => Object.assign({ n: "Wall", k: "masonry", solid: 1, fl: "-" }, R)));
   levels.push({ level: 0, rooms: g0, name: "Ground floor" });
   // Upstairs: the keep's floors, the towers, the gatehouse, the prison room over the inner gate, the wall-walks.
@@ -213,7 +244,7 @@ function genFortressTry(o, attempt) {
       if (st) { st.lo = 0; stairs.push(st); lv.push(Object.assign({ n: "Winch room", k: "office", fl: "castle:Winch room" }, rect(gate.x + 2, gate.y, 3, gate.h)), Object.assign({ n: "Constable's chamber", k: "bed", fl: "castle:Constable's chamber" }, rect(gate.x, gate.y, 2, gate.h)), Object.assign({ n: "Gatehouse store", k: "store", fl: "castle:Gatehouse store" }, rect(gate.x + 5, gate.y, 2, gate.h))); }
       if (igate) lv.push(Object.assign({ n: "Prison over the gate", k: "cell", fl: "-" }, igate));
       [wgate, postern].forEach(P => { if (P) lv.push(Object.assign({ n: "Wall-walk", k: "walk", walk: 1, outdoor: 1, fl: "-", zone: "walk", hub: 1, nolabel: 1 }, P)); });
-      const used = new Set(lv.flatMap(cellsOf)); rects(tagCells("B").filter(c => !used.has(c) && (() => { const [x, y] = c.split(",").map(Number); return isWall(SO, x, y) || (rings === 2 && isWall(SI, x, y)); })()))
+      const used = new Set(lv.flatMap(cellsOf)); rects(tagCells("B").concat([...cells].filter(([, tg]) => tg.startsWith("Pa")).map(([k]) => k)).filter(c => !used.has(c) && (() => { const [x, y] = c.split(",").map(Number); return isWall(SO, x, y) || (rings === 2 && isWall(SI, x, y)); })()))
         .forEach((R, i) => lv.push(Object.assign({ n: "Wall-walk", k: "walk", walk: 1, outdoor: 1, fl: "-", zone: "walk", hub: 1, nolabel: i % 6 !== 0 }, R))); }
     if (lv.length) levels.push({ level: k, rooms: lv, name: ["", "First floor", "Second floor", "Third floor"][k] }); }
   // Below the keep: the well, the stores, the dungeon and Little Ease.
@@ -255,4 +286,4 @@ function genFortressTry(o, attempt) {
 // The dossier under a castle's plans (GM only, like the generator).
 function genFortressDossierHtml(o, B) { if (!B || !B.fortress || typeof cgDossier !== "function") return "";
   const f = B.fortress, r = genRng((Number(o.seed) || 1) * 7919 + 3), info = { kind: f.kind, age: f.age, name: o.name || "The castle", ruler: cgPick(r, CG_RULERS), towers: f.towers, notes: f.notes.slice() };
-  cgDossier(r, Object.assign({ menagerie: "auto", regalia: "auto", dragon: "auto" }, o), info); return `<div class="cgdoss"><h2 class="sect">Dossier <span class="muted small">GM only</span></h2>${cgDossierHtml(info)}</div>`; }
+  cgDossier(r, Object.assign({ menagerie: "auto", regalia: "auto", dragon: "auto" }, o), info); return `<details class="cgdoss"><summary><h2 class="sect">Dossier <span class="muted small">GM only · tap to open</span></h2></summary>${cgDossierHtml(info)}</details>`; }

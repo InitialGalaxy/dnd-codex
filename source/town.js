@@ -660,12 +660,7 @@ function tnTerrainSvg(T, s, vb) {
       (B.F.wings && B.F.wings.length ? B.F.wings : [{ x: 0, y: 0, w: B.W, h: B.H }]).forEach(g => { const R = tnRectTurn(tf, g); sh += `<rect x="${(b.x + R.x + 0.15) * s}" y="${(b.y + R.y + 0.25) * s}" width="${R.w * s}" height="${R.h * s}"/>`; }); });
     if (sh) out.push(`<filter id="tnsh" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${(s * 0.4).toFixed(1)}"/></filter><g filter="url(#tnsh)" fill="rgba(20,25,10,.5)">${sh}</g>`); }
   const vbx = box[0] * s, vby = box[1] * s;
-  // A city's mana grid: conduits set in the cobbles down one side of each main street from the market to the wall, glowing
-  // faintly, a node plate every so often (fed from the bleed towers, feeding the lamps).
-  if (T.city && (T.lamps || []).length) { let cd = "", nd = ""; T.streets.forEach(st2 => { let on = false; for (let t = 1; t < st2.tW - 3; t++) { const c = st2.cs[t], [x, y] = st2.horiz ? [st2.x0 + st2.ux * t, c - 2] : [c - 2, st2.y0 + st2.uy * t], v = at(x, y);
-      const good = (v === TNT.STREET || v === TNT.BRIDGE) && x >= x0 - 2 && x <= x1 + 1 && y >= y0 - 2 && y <= y1 + 1 && (t === 1 || st2.cs[t - 1] === c); const px = (x + (st2.horiz ? 0.5 : 0.72)) * s, py = (y + (st2.horiz ? 0.72 : 0.5)) * s;
-      if (good) { cd += `${on ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`; on = true; if (t % 14 === 7) nd += `<rect x="${(px - s * 0.3).toFixed(1)}" y="${(py - s * 0.3).toFixed(1)}" width="${(s * 0.6).toFixed(1)}" height="${(s * 0.6).toFixed(1)}" transform="rotate(45 ${px.toFixed(1)} ${py.toFixed(1)})"/>`; } else on = false; } });
-    if (cd) out.push(`<path d="${cd}" stroke="#55d6ff" stroke-width="${(s * 0.6).toFixed(1)}" opacity=".12" fill="none" stroke-linecap="round"/><path d="${cd}" stroke="#2a3338" stroke-width="${Math.max(1, s * 0.2).toFixed(1)}" fill="none"/><path d="${cd}" stroke="#a8f2ff" stroke-width="${Math.max(0.6, s * 0.08).toFixed(2)}" opacity=".85" fill="none"/><g fill="#2a3338" stroke="#a8f2ff" stroke-width="${Math.max(0.5, s * 0.05).toFixed(2)}">${nd}</g>`); }
+  // (The mana grid runs underground beneath the main streets: nothing shows on the cobbles.)
   // Core lamps: a post at the edge of the way with a glowing core on top.
   (T.lamps || []).forEach(l => { if (!inBox(l.x, l.y, 1, 1, 2)) return; const px = (l.x + 0.5 + l.side[0] * 0.3) * s, py = (l.y + 0.5 + l.side[1] * 0.3) * s;
     out.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${(s * 1.6).toFixed(1)}" fill="#ffe3a0" opacity=".13"/><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${(s * 0.22).toFixed(1)}" fill="#3a3530"/><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${(s * 0.12).toFixed(1)}" fill="#f5d36a"/>`); });
@@ -847,7 +842,7 @@ function viewCityGen(camp, c) {
     <div class="genlayout"><div class="genopts">
       <label><span>River <small class="muted">through the city, with bridges and quays</small></span>${seg("river", [["yes", "Yes"], ["no", "No"]])}</label>
       <label><span>Castle <small class="muted">at the edge, part of the wall</small></span>${seg("castle", [["yes", "Yes"], ["no", "No"]])}</label>
-      <label><span>Magic <small class="muted">the relay tower, transponder and core shops, bleed towers, the mana grid down the main streets and the lamps</small></span>${seg("magic", [["yes", "Yes"], ["no", "No"]])}</label>
+      <label><span>Magic <small class="muted">the relay tower, transponder and core shops, bleed towers and the lamps (the mana grid runs underground)</small></span>${seg("magic", [["yes", "Yes"], ["no", "No"]])}</label>
       <label><span>Roads in <small class="muted">to the gates</small></span>${seg("roads", [["centre", "From the centre"], ["edges", "From the map edges"]])}</label>
       <div class="tvents"><button class="btn small ${TNV.pick ? "" : "ghost"}" data-act="tvpick" aria-pressed="${!!TNV.pick}">📍 ${TNV.pick ? "Done picking" : "Pick road entrances"}</button>${(o.entries || []).length ? `<span class="small muted">${o.entries.length} entrance${o.entries.length === 1 ? "" : "s"} · <button class="linkbtn" data-act="tventclear">let it choose</button></span>` : ""}</div>
       ${TNV.pick ? `<p class="small muted gedhint">Click near the edge of the map to add an entrance, drag one along the edge to move it, click one to take it away. Each side with an entrance gets a gate.</p>` : ""}

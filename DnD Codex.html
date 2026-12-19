@@ -3691,6 +3691,11 @@ a.gencard:hover { transform:translateY(-2px); border-color:var(--brass); } a.gen
 .gedprobs { margin:10px 0; padding:10px 14px; border:1px solid #b5653a; border-radius:10px; background:rgba(181,101,58,.12); } .gedprobs ul { margin:6px 0 0; padding-left:18px; } .gedprobs li { margin:3px 0; } .gedprobs .linkbtn { text-align:left; }
 .gedok { color:#8fc27a; margin:10px 0; } .gencustom { border-style:dashed; }
 .genfl { position:relative; width:100%; } .genfloors .genfl img { padding:0; background:none; box-shadow:none; border-radius:0; max-width:none; } .genfl > img:first-child { width:100%; height:100%; } .genfl .genfp { position:absolute; display:block; } .genfl .gentop { left:0; top:0; width:100%; height:100%; pointer-events:none; }
+.genwhat { margin:-6px 0 12px; } .genwhat summary { cursor:pointer; color:var(--gold, #d8b26a); font-size:.9rem; } .genwhat p { margin:6px 0 0; }
+details.cgdoss > summary { cursor:pointer; list-style:none; } details.cgdoss > summary::-webkit-details-marker { display:none; } details.cgdoss > summary h2 { display:inline-block; } details.cgdoss > summary h2::before { content:"▸ "; } details.cgdoss[open] > summary h2::before { content:"▾ "; }
+.genzoombtn { display:block; position:relative; padding:0; margin:0; border:0; background:none; cursor:zoom-in; width:100%; text-align:left; color:inherit; font:inherit; } .genzoomhint { position:absolute; right:8px; top:8px; width:28px; height:28px; border-radius:50%; background:rgba(12,14,19,.7); color:#f1e6cf; display:grid; place-items:center; font-size:15px; pointer-events:none; }
+.genzoom { position:fixed; inset:0; z-index:9000; background:#0d0f14; display:flex; flex-direction:column; } .genzbar { display:flex; align-items:center; gap:6px; padding:8px 10px; padding-top:max(8px, env(safe-area-inset-top)); background:#151821; border-bottom:1px solid rgba(255,255,255,.08); } .genzname { flex:1; min-width:0; font-family:var(--display); font-size:1.05rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .genzsp { flex:1; } .genzdice.on { background:var(--gold, #d8b26a); color:#1a1410; }
+.genzstage { position:relative; flex:1; overflow:hidden; touch-action:none; background:#7d9a5c; } .genzin { position:absolute; left:0; top:0; transform-origin:0 0; } .genzin .genfl { width:100%; height:100%; } .genzin .genreroom { opacity:.9; transform:scale(var(--zk, 1)); transform-origin:0 0; } .genfl > img.genghost { position:absolute; inset:0; width:100%; height:100%; opacity:.4; filter:grayscale(.6) brightness(.85); } .genfl > img.genovr { position:relative; display:block; width:100%; height:100%; } html.genzoomed, html.genzoomed body { overflow:hidden; }
 .genfloors figcaption { text-align:center; font-size:.85rem; margin-top:4px; opacity:.8; }
 .gentags { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 12px; } .gensaved { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px; }
 .gensave { display:flex; gap:12px; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--panel); } .genthumb { width:96px; height:96px; flex:none; background:#7d9a5c; border-radius:8px; display:grid; place-items:center; overflow:hidden; }
@@ -16497,7 +16502,8 @@ function genStairEntry(L, t) {
 // Can everything on floor L be reached on foot without crossing any stairs? From the front door (ground floor) or the foot of
 // the stairs arriving from below: every room, both sides of every door, and the squares at the foot and head of every stair.
 function genReachable(L, F, front) {
-  const W = F.W, H = F.H, own = L.own, stair = new Set(); (L.stairs || []).forEach(t => { for (let x = t.x; x < t.x + t.w; x++) for (let y = t.y; y < t.y + t.h; y++) stair.add(x + "," + y); });
+  const W = F.W, H = F.H, stair = new Set(), G = new Int32Array(W * H).fill(-1); for (let i = L.rooms.length - 1; i >= 0; i--) { const rm = L.rooms[i]; for (let x = Math.max(0, rm.x); x < Math.min(W, rm.x + rm.w); x++) for (let y = Math.max(0, rm.y); y < Math.min(H, rm.y + rm.h); y++) G[y * W + x] = i; }
+  const own = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? -1 : G[y * W + x]; (L.stairs || []).forEach(t => { for (let x = t.x; x < t.x + t.w; x++) for (let y = t.y; y < t.y + t.h; y++) stair.add(x + "," + y); });
   const porch = i => i >= 0 && L.rooms[i].porch, pass = (x, y) => own(x, y) >= 0 && !L.rooms[own(x, y)].solid && !stair.has(x + "," + y);
   const canStep = (x, y, nx, ny, key) => { if (!pass(nx, ny)) return false; const a = own(x, y), b = own(nx, ny); return a === b || L.doors.has(key) || (porch(a) && porch(b)) || genOpen(L.rooms[a], L.rooms[b]); };
   let start = null, more = [];
@@ -16516,7 +16522,7 @@ function genReachable(L, F, front) {
   const stairsOk = (L.stairs || []).every(t => { const e = genStairEntry(L, t); return e.ok && e.cells.every(c => seen.has(c)); });
   const doorsOk = [...L.doors].every(k => { const [d, x, y] = k.split(",").map((v, i) => i ? Number(v) : v); const [a, b] = d === "h" ? [[x, y - 1], [x, y]] : [[x - 1, y], [x, y]];
     return [a, b].every(([cx, cy]) => own(cx, cy) < 0 || seen.has(cx + "," + cy)); });
-  if (typeof window !== "undefined" && window.GEN_WHY) window.GEN_WHY.push(L.level + ":" + (roomOk ? "" : "room ") + (stairsOk ? "" : "stairs ") + (doorsOk ? "" : "door"));
+  if (typeof window !== "undefined" && window.GEN_WHY) window.GEN_WHY.push(L.level + ":" + (roomOk ? "" : "room ") + (stairsOk ? "" : "stairs ") + (doorsOk ? "" : "door") + (window.GEN_WHY_ROOMS ? L.rooms.filter(rm => { if (rm.solid) return false; for (let x = rm.x; x < rm.x + rm.w; x++) for (let y = rm.y; y < rm.y + rm.h; y++) if (seen.has(x + "," + y)) return false; return true; }).map(rm => rm.n + "@" + rm.x + "," + rm.y).slice(0, 4).join(";") : ""));
   return roomOk && stairsOk && doorsOk;
 }
 // Fireplaces: the rooms that would have a fire get a hearth against a wall, an outside wall if they can (that's where the
@@ -16963,7 +16969,7 @@ GEN_BUILDINGS.push(...GEN_MAGIC);
 // straight from the mana station, the floors laid out round its gallery. A small keep hauls its goods up by a pulley hoist.
 // The richest keep a master smith at an imbuement station, and a waystone, a permanent circle to the capital, under guard.
 const GEN_CASTLE = [
-  { id: "keep", name: "Keep", icon: "🏰", group: "castle", mirror: 1, porchName: "Forebuilding", blurb: "A lord's keep: the great hall with its high table, kitchen, buttery and pantry; the keep three or four storeys high, with the guard hall, the great chamber, the lord's and lady's chambers, the council chamber, the study, magical workshop, library and ward room. A richer keep is built round a magic lift well; the richest have an imbuement workshop and a guarded waystone to the capital. Below: the undercroft and the mana station, and under that the prison, the family crypt and a sally passage.",
+  { id: "keep", name: "Keep", icon: "🏰", group: "castle", mirror: 1, porchName: "Forebuilding", short: "A lord's keep on its own: hall, chambers and magic rooms stacked three or four storeys high, the vaults below.", blurb: "A lord's keep: the great hall with its high table, kitchen, buttery and pantry; the keep three or four storeys high, with the guard hall, the great chamber, the lord's and lady's chambers, the council chamber, the study, magical workshop, library and ward room. A richer keep is built round a magic lift well; the richest have an imbuement workshop and a guarded waystone to the capital. Below: the undercroft and the mana station, and under that the prison, the family crypt and a sally passage.",
     cellar: 1, porch: 0.9, floorsMax: 4, doorBonus: 3,
     under: [{ n: "Undercroft", k: "cellar", w: 1.6 }, { n: "Wine cellar", k: "cellar", w: 0.9 }, { n: "Well chamber", k: "cellar", w: 0.6 }, { n: "Mana station", k: "mana", w: 1.2 }, { n: "Core vault", k: "vault", w: 0.7, priv: 1 }, { n: "Treasury", k: "vault", w: 0.7, priv: 1 }],
     under2: [{ n: "Guardroom", k: "office", w: 1 }, { n: "Cells", k: "cell", w: 1.2 }, { n: "Cells", k: "cell", w: 1.2, opt: 0.6 }, { n: "Oubliette", k: "cell", w: 0.35, priv: 1 }, { n: "Family crypt", k: "vault", w: 1.4 }, { n: "Sally passage", k: "passage", w: 0.8, secret: 1 }],
@@ -17002,7 +17008,7 @@ const GEN_CASTLE = [
         units.push(genU(genInt(r, 10, 11), [genR("Guard hall", "hall", { w: 1.4, fl: "keep:Guard hall (hoist)" }), off("Steward's room", "office"), genR("Chapel", "temple", { w: 1.2 })],
           Object.assign({ back: genInt(r, 3, 4) }, nf > 1 ? { up: L1 } : {}, nf > 2 ? { up2: L2 } : {}, nf > 3 ? { up3: L3 } : {}))); }
       return { D, name: sm ? "Tower keep" : big ? "Great keep" : "Keep", units }; } },
-  { id: "castle", name: "Castle", icon: "🏯", group: "castle", build: (o, a) => genCastleTry(o, a), blurb: "A walled castle round its courtyard: the curtain wall with a round tower at each corner (spiral stairs, guard rooms, a ward chamber at the top) and a wall-walk along the bare walls, the gatehouse with its gate passage, porter's lodge and the portcullis winch above, and the ranges built against the walls: the hall range with the kitchen and great hall, the lord's range with the chapel, chambers and the magic rooms, in bigger castles barracks and lodgings. Below the hall range, the undercroft with the mana station, and under it the prison, the crypt and the sally passage.",
+  { id: "castle", name: "Castle", icon: "🏯", group: "castle", build: (o, a) => genCastleTry(o, a), short: "A walled castle round one courtyard: corner towers, the gatehouse, and the ranges against the walls.", blurb: "A walled castle round its courtyard: the curtain wall with a round tower at each corner (spiral stairs, guard rooms, a ward chamber at the top) and a wall-walk along the bare walls, the gatehouse with its gate passage, porter's lodge and the portcullis winch above, and the ranges built against the walls: the hall range with the kitchen and great hall, the lord's range with the chapel, chambers and the magic rooms, in bigger castles barracks and lodgings. Below the hall range, the undercroft with the mana station, and under it the prison, the crypt and the sally passage.",
     cellar: 1, porch: 0, floorsMax: 3, doorBonus: 3,
     under: [{ n: "Undercroft", k: "cellar", w: 1.6 }, { n: "Wine cellar", k: "cellar", w: 0.9 }, { n: "Well chamber", k: "cellar", w: 0.6 }, { n: "Mana station", k: "mana", w: 1.2 }, { n: "Core vault", k: "vault", w: 0.7, priv: 1 }, { n: "Treasury", k: "vault", w: 0.7, priv: 1 }],
     under2: [{ n: "Guardroom", k: "office", w: 1 }, { n: "Cells", k: "cell", w: 1.2 }, { n: "Cells", k: "cell", w: 1.2, opt: 0.6 }, { n: "Oubliette", k: "cell", w: 0.35, priv: 1 }, { n: "Family crypt", k: "vault", w: 1.4 }, { n: "Sally passage", k: "passage", w: 0.8, secret: 1 }] },
@@ -17431,12 +17437,18 @@ function genPorchOnDoor(F, levels, front, span) { const p = F.porch; if (!p) ret
   const pr = levels.find(L => L.level === 0).rooms.find(x => x.porch); if (pr) pr.x = p.x; }
 // Unit wall edges: "h,x,y" is the edge along the top of square (x, y); "v,x,y" along its left side.
 function genOpenings(r, L, F, stairs, front) {
-  const W = F.W, H = F.H, own = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return -1; return L.rooms.findIndex(rm => x >= rm.x && x < rm.x + rm.w && y >= rm.y && y < rm.y + rm.h); };
-  L.own = own; L.doors = new Set(); L.wins = new Set(); L.front = new Set(); L.secret = new Set();
+  const W = F.W, H = F.H, slow = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return -1; return L.rooms.findIndex(rm => x >= rm.x && x < rm.x + rm.w && y >= rm.y && y < rm.y + rm.h); };
+  // Who owns each square, worked out once for this pass (the rooms don't move while the doors are placed): a big castle has
+  // hundreds of rooms, and asking each of them about every square was most of the time it took.
+  const G = new Int32Array(W * H).fill(-1); for (let i = L.rooms.length - 1; i >= 0; i--) { const rm = L.rooms[i]; for (let x = Math.max(0, rm.x); x < Math.min(W, rm.x + rm.w); x++) for (let y = Math.max(0, rm.y); y < Math.min(H, rm.y + rm.h); y++) G[y * W + x] = i; }
+  const own = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? -1 : G[y * W + x];
+  L.own = slow; L.doors = new Set(); L.wins = new Set(); L.front = new Set(); L.secret = new Set();
   const isPorch = i => i >= 0 && L.rooms[i].porch;
-  const shared = (a, b) => { const out = []; L.rooms.forEach((rm, i) => { if (i !== a) return;
-      for (let x = rm.x; x < rm.x + rm.w; x++) { if (own(x, rm.y - 1) === b) out.push(`h,${x},${rm.y}`); if (own(x, rm.y + rm.h) === b) out.push(`h,${x},${rm.y + rm.h}`); }
-      for (let y = rm.y; y < rm.y + rm.h; y++) { if (own(rm.x - 1, y) === b) out.push(`v,${rm.x},${y}`); if (own(rm.x + rm.w, y) === b) out.push(`v,${rm.x + rm.w},${y}`); } }); return out; };
+  // Each room's neighbours, worked out once: which rooms touch it, and the edges between.
+  const nb = L.rooms.map((rm, a) => { const m = new Map(), add = (b, k) => { if (b < 0) return; let l = m.get(b); if (!l) m.set(b, l = []); l.push(k); };
+    for (let x = rm.x; x < rm.x + rm.w; x++) { add(own(x, rm.y - 1), `h,${x},${rm.y}`); add(own(x, rm.y + rm.h), `h,${x},${rm.y + rm.h}`); }
+    for (let y = rm.y; y < rm.y + rm.h; y++) { add(own(rm.x - 1, y), `v,${rm.x},${y}`); add(own(rm.x + rm.w, y), `v,${rm.x + rm.w},${y}`); } return m; });
+  const shared = (a, b) => (nb[a].get(b) || []).slice();
   const st = (stairs || [])[0], n = L.rooms.length, inStairs = rm => st && st.x >= rm.x && st.x < rm.x + rm.w && st.y >= rm.y && st.y < rm.y + rm.h;
   const stairSq = new Set(); (stairs || []).forEach(t => { for (let x = t.x; x < t.x + t.w; x++) for (let y = t.y; y < t.y + t.h; y++) stairSq.add(x + "," + y); });
   const onStairs = k => { const [d, x, y] = k.split(",").map((v, i) => i ? Number(v) : v); return d === "h" ? stairSq.has(x + "," + (y - 1)) || stairSq.has(x + "," + y) : stairSq.has((x - 1) + "," + y) || stairSq.has(x + "," + y); };
@@ -17449,7 +17461,7 @@ function genOpenings(r, L, F, stairs, front) {
   // there's no other way.
   let privOK = false; const priv = i => !privOK && L.rooms[i].priv && i !== root;
   const solid = i => L.rooms[i].solid; // (the thickness of a castle's walls: never a door)
-  const connect = (secretPass, byStairs) => { const q = [...seen].filter(i => !priv(i) && !solid(i)); while (q.length) { const a = q.shift(); for (let b = 0; b < n; b++) {
+  const connect = (secretPass, byStairs) => { const q = [...seen].filter(i => !priv(i) && !solid(i)); while (q.length) { const a = q.shift(); for (const b of [...nb[a].keys()].sort((u, v) => u - v)) {
       if (seen.has(b) || isPorch(b) || solid(b) || !!L.rooms[b].secret !== secretPass) continue; let e = shared(a, b); if (!e.length) continue;
       if (genOpen(L.rooms[a], L.rooms[b])) { seen.add(b); if (!priv(b)) q.push(b); continue; } // open to each other: no door needed
       if (L.rooms[a].cub && L.rooms[b].cub) continue; // a bath chamber, cell or almsman's room opens onto its passage, never through the next one
@@ -17875,13 +17887,13 @@ function viewGen(camp, kind, type) {
     const T = genType(type); if (!GEN.o || GEN.o.type !== T.id || GEN.o.camp !== camp) GEN.o = Object.assign(genDefaults(T.id), { camp });
     const o = GEN.o, seg = (k, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button class="${String(o[k]) === String(v) ? "on" : ""}" data-act="genopt" data-k="${k}" data-v="${v}" aria-pressed="${String(o[k]) === String(v)}">${l}</button>`).join("")}</div>`;
     return `<section class="page genpage"><a href="${genH(camp)}/building" class="vback">← Buildings</a>
-      <h1>${T.icon} ${esc(T.name)}</h1><p class="muted">${esc(T.blurb)}</p>
+      <h1>${T.icon} ${esc(T.name)}</h1><p class="muted genshort">${esc(genShort(T))}</p>${T.blurb && T.blurb !== genShort(T) ? `<details class="genwhat"><summary>What's in it</summary><p class="muted">${esc(T.blurb)}</p></details>` : ""}
       <div class="genlayout"><div class="genopts">
-        <label><span>Size</span>${seg("size", [["small", "Small"], ["medium", "Medium"], ["large", "Large"]])}</label>
+        <label><span>Size</span>${seg("size", (T.sizes || ["small", "medium", "large"]).map(v => [v, v[0].toUpperCase() + v.slice(1)]))}</label>
         <label><span>Floors</span>${seg("floors", [["auto", "Any"], [1, "1"], [2, "2"], [3, "3"], [4, "4"]].slice(0, T.plan || T.build ? 1 + (T.floorsMax || 1) : 4))}</label>
-        <label><span>Cellar</span>${seg("cellar", [["auto", "Maybe"], ["yes", "Yes"], ["no", "No"]])}</label>
+        ${T.group === "castle" ? "" : `<label><span>Cellar</span>${seg("cellar", [["auto", "Maybe"], ["yes", "Yes"], ["no", "No"]])}</label>`}
         ${T.plan || T.build ? "" : `<label><span>Shape</span>${seg("shape", [["auto", "Any"], ...Object.keys(T.shapes).map(k => [k, ({ rect: "Box", L: "L", U: "U", long: "Long" })[k]])])}</label>`}
-        <label><span>Porch</span>${seg("porch", [["auto", "Maybe"], ["yes", "Yes"], ["no", "No"]])}</label>
+        ${T.porch === 0 ? "" : `<label><span>${esc(T.porchName || "Porch")}</span>${seg("porch", [["auto", "Maybe"], ["yes", "Yes"], ["no", "No"]])}</label>`}
         <label class="genchk"><input type="checkbox" data-act="genchk" data-k="furn"${o.furn !== false ? " checked" : ""}> <span>Furniture <small class="muted">each piece movable on the tabletop · <a href="${genH(camp)}/furniture">the pieces</a></small></span></label>
         <label class="genchk"><input type="checkbox" data-act="genchk" data-k="overlay"${o.overlay ? " checked" : ""}> <span>Show grid, walls, doors &amp; windows <small class="muted">as the tabletop will use them</small></span></label>
         ${genDetailSeg()}
@@ -17896,15 +17908,65 @@ function viewGen(camp, kind, type) {
   }
   return `<section class="page">${back}<p class="muted">Nothing here yet.</p></section>`;
 }
-function genPreviewHtml(o) {
-  const B = genBuilding(o), levels = B.levels.slice().sort((a, b) => b.level - a.level), rooms = B.levels.reduce((a, L) => a + L.rooms.filter(x => !x.circ && !x.porch).length, 0);
-  const lib = genFurnLib(), nF = B.levels.reduce((a, L) => a + (L.furn || []).length, 0), TW = B.W + GEN_PAD * 2, TH = B.H + GEN_PAD * 2;
-  // A floor: its picture, the furniture on it (each piece its own picture, turned, as on the tabletop), then names and the overlay.
-  const floor = L => `<div class="genflw" style="width:min(${TW * GEN_PX + 20}px, 100%)"><div class="genfl" style="aspect-ratio:${TW} / ${TH}"><img src="${genUrl(genFloorSvg(B, L, false, o.seed, false, "base"))}" alt="${esc(L.name)}">${genFurnBoxes(L, lib).map(f => `<img class="genfp" src="${esc(f.src)}" alt="" title="${esc(f.a.name)}" style="left:${((f.x + GEN_PAD) / TW * 100).toFixed(3)}%;top:${((f.y + GEN_PAD) / TH * 100).toFixed(3)}%;width:${(f.w / TW * 100).toFixed(3)}%;height:${(f.h / TH * 100).toFixed(3)}%${f.rot ? `;transform:rotate(${f.rot}deg)` : ""}">`).join("")}<img class="genfp gentop" src="${genUrl(genFloorSvg(B, L, true, o.seed, o.overlay, "top"))}" alt="">${o.furn !== false ? L.rooms.map((rm, i) => (rm.circ && rm.n !== "Cellar stairs") || rm.solid || rm.fl === "-" ? "" : `<button class="genreroom" data-act="genreroom" data-k="${L.level}:${i}" title="New furniture for the ${esc(rm.n.toLowerCase())}" aria-label="New furniture for the ${esc(rm.n.toLowerCase())}" style="left:${((rm.x + GEN_PAD + 0.12) / TW * 100).toFixed(3)}%;top:${((rm.y + GEN_PAD + 0.12) / TH * 100).toFixed(3)}%">🎲</button>`).join("") : ""}</div></div>`;
-  return `<p class="small"><strong>${B.W} × ${B.H} squares</strong> <span class="muted">(${B.W * 5} × ${B.H * 5} ft) · ${esc(B.F.shapeName || GEN_SHAPES[B.F.shape])}${B.F.porch ? " with a porch" : ""} · ${B.floors} floor${B.floors === 1 ? "" : "s"}${B.cellar ? " and a cellar" : ""} · ${rooms} rooms${o.furn !== false ? ` · ${nF} pieces of furniture` : ""}</span>${o.furn !== false ? `<br><span class="muted">🎲 on a room gives it new furniture${Object.keys(o.furnRe || {}).length ? ` · <button class="linkbtn" data-act="genrereset">put every room back as it was</button>` : ""}</span>` : ""}${B.rare.length ? `<br><span class="genrare">✦ Something unusual: ${esc(B.rare.join(", "))}</span>` : ""}</p>
-    <div class="genfloors"><figure><img src="${genUrl(genRoofSvg(B, o.seed))}" alt="The roof"><figcaption>Roof</figcaption></figure>${levels.map(L => `<figure>${floor(L)}<figcaption>${esc(L.name)}</figcaption></figure>`).join("")}</div>${typeof genFortressDossierHtml === "function" ? genFortressDossierHtml(o, B) : ""}`;
+// A type's description in one line (the whole of it behind "What's in it").
+const genShort = T => T.short || String(T.blurb || "").split(/[:;]/)[0].replace(/[,.]\s*$/, "") + ".";
+// The building for these options, made once (the page, the zoomed plan and a furniture change all share it).
+function genB(o) { const k = JSON.stringify([genKeep(o), o.overlay ? 1 : 0]); if (GEN.bKey !== k) { GEN.bKey = k; GEN.b = genBuilding(o); } return GEN.b; }
+// One floor: its picture, the furniture on it (each piece its own picture, turned, as on the tabletop), names and the overlay;
+// with dice, a 🎲 on each furnished room for new furniture (only in the zoomed plan).
+function genFloorHtml(B, o, L, dice) {
+  const lib = genFurnLib(), TW = B.W + GEN_PAD * 2, TH = B.H + GEN_PAD * 2;
+  // An upper floor of a castle (towers and wall-walks over open ground) shows the floor below faintly underneath, so you can see where you are.
+  const below = L.level > 0 && B.castle ? B.levels.find(q => q.level === L.level - 1) : null;
+  return `<div class="genfl" style="aspect-ratio:${TW} / ${TH}">${below ? `<img class="genghost" src="${genUrl(genFloorSvg(B, below, false, o.seed, false, "base"))}" alt="">` : ""}<img src="${genUrl(genFloorSvg(B, L, false, o.seed, false, "base"))}" alt="${esc(L.name)}"${below ? ` class="genovr"` : ""}>${genFurnBoxes(L, lib).map(f => `<img class="genfp" src="${esc(f.src)}" alt="" title="${esc(f.a.name)}" style="left:${((f.x + GEN_PAD) / TW * 100).toFixed(3)}%;top:${((f.y + GEN_PAD) / TH * 100).toFixed(3)}%;width:${(f.w / TW * 100).toFixed(3)}%;height:${(f.h / TH * 100).toFixed(3)}%${f.rot ? `;transform:rotate(${f.rot}deg)` : ""}">`).join("")}<img class="genfp gentop" src="${genUrl(genFloorSvg(B, L, true, o.seed, o.overlay, "top"))}" alt="">${dice && o.furn !== false ? L.rooms.map((rm, i) => (rm.circ && rm.n !== "Cellar stairs") || rm.solid || rm.fl === "-" || rm.outdoor ? "" : `<button class="genreroom" data-act="genreroom" data-k="${L.level}:${i}" title="New furniture for the ${esc(rm.n.toLowerCase())}" aria-label="New furniture for the ${esc(rm.n.toLowerCase())}" style="left:${((rm.x + GEN_PAD + 0.12) / TW * 100).toFixed(3)}%;top:${((rm.y + GEN_PAD + 0.12) / TH * 100).toFixed(3)}%">🎲</button>`).join("") : ""}</div>`;
 }
-const genRefresh = () => { const el = document.getElementById("genpreview"); if (el && GEN.o) el.innerHTML = genPreviewHtml(GEN.o); if (GEN.o && GEN.o.custom && typeof gedPaint === "function") gedPaint(false); };
+function genPreviewHtml(o) {
+  const B = genB(o), levels = B.levels.slice().sort((a, b) => b.level - a.level), rooms = B.levels.reduce((a, L) => a + L.rooms.filter(x => !x.circ && !x.porch && !x.solid && !x.walk).length, 0);
+  const TW = B.W + GEN_PAD * 2, below = B.levels.filter(L => L.level < 0).length;
+  const fig = (lv, inner, cap) => `<figure><button class="genzoombtn" data-act="genzoom" data-l="${lv}" aria-label="Open the ${esc(cap.toLowerCase())} full screen">${inner}<span class="genzoomhint" aria-hidden="true">⤢</span></button><figcaption>${esc(cap)}</figcaption></figure>`;
+  return `<p class="small genstat"><strong>${B.W} × ${B.H} squares</strong> <span class="muted">· ${B.floors} floor${B.floors === 1 ? "" : "s"}${below ? ` · ${below} below ground` : ""} · ${rooms} rooms</span>${Object.keys(o.furnRe || {}).length ? ` · <button class="linkbtn" data-act="genrereset">put the furniture back</button>` : ""}${B.rare.length ? `<br><span class="genrare">✦ ${esc(B.rare.join(", "))}</span>` : ""}<br><span class="muted">Tap a plan to open it full screen and zoom${o.furn !== false ? "; change a room's furniture there" : ""}.</span></p>
+    <div class="genfloors">${fig("roof", `<img src="${genUrl(genRoofSvg(B, o.seed))}" alt="The roof">`, "Roof")}${levels.map(L => fig(L.level, `<div class="genflw" style="width:min(${TW * GEN_PX + 20}px, 100%)">${genFloorHtml(B, o, L, false)}</div>`, L.name)).join("")}</div>${typeof genFortressDossierHtml === "function" ? genFortressDossierHtml(o, B) : ""}`;
+}
+// ----- A plan full screen: pinch or wheel to zoom, drag to move, double-tap to fit; arrows step through the floors -----
+function genZoomOrder(B) { return ["roof", ...B.levels.slice().sort((a, b) => b.level - a.level).map(L => String(L.level))]; }
+function genZoomInner(B, o, lv) { const TW = B.W + GEN_PAD * 2, TH = B.H + GEN_PAD * 2;
+  if (lv === "roof") return { html: `<img src="${genUrl(genRoofSvg(B, o.seed))}" alt="The roof" style="width:100%;height:100%;display:block">`, w: B.W * GEN_PX, h: B.H * GEN_PX, name: "Roof" };
+  const L = B.levels.find(q => String(q.level) === String(lv)) || B.levels.find(q => q.level === 0); return { html: genFloorHtml(B, o, L, GEN.zDice), w: TW * GEN_PX, h: TH * GEN_PX, name: L.name }; }
+function genZoomOpen(lv) { if (!GEN.o) return; GEN.zLv = String(lv); let v = document.getElementById("genzoom");
+  if (!v) { v = document.createElement("div"); v.id = "genzoom"; v.className = "genzoom"; v.innerHTML = `<div class="genzbar"><button class="btn ghost small" data-act="genzstep" data-d="-1" aria-label="Floor above">▲</button><button class="btn ghost small" data-act="genzstep" data-d="1" aria-label="Floor below">▼</button><strong class="genzname"></strong><button class="btn ghost small genzdice" data-act="genzdice" aria-pressed="false" title="New furniture for a room">🎲</button><button class="btn ghost small" data-act="genzfit" aria-label="Fit to screen">⤢</button><button class="btn ghost small" data-act="genzclose" aria-label="Close">✕</button></div><div class="genzstage"><div class="genzin"></div></div>`;
+    document.body.appendChild(v); genZoomWire(v); document.documentElement.classList.add("genzoomed"); }
+  genZoomPaint(true); }
+function genZoomPaint(fit) { const v = document.getElementById("genzoom"); if (!v || !GEN.o) return; const B = genB(GEN.o), z = genZoomInner(B, GEN.o, GEN.zLv), inn = v.querySelector(".genzin");
+  inn.style.width = z.w + "px"; inn.style.height = z.h + "px"; inn.innerHTML = z.html; v.querySelector(".genzname").textContent = z.name;
+  const d = v.querySelector(".genzdice"); d.hidden = GEN.zLv === "roof" || GEN.o.furn === false; d.classList.toggle("on", !!GEN.zDice); d.setAttribute("aria-pressed", !!GEN.zDice);
+  const ord = genZoomOrder(B), i = ord.indexOf(GEN.zLv); v.querySelectorAll("[data-act=genzstep]").forEach(b => { b.disabled = b.dataset.d === "-1" ? i <= 0 : i >= ord.length - 1; });
+  if (fit || !GEN.zT) genZoomFit(); else genZoomApply(); }
+function genZoomFit() { const v = document.getElementById("genzoom"); if (!v) return; const st = v.querySelector(".genzstage"), inn = v.querySelector(".genzin"), w = parseFloat(inn.style.width), h = parseFloat(inn.style.height);
+  const k = Math.min(st.clientWidth / w, st.clientHeight / h) * 0.96; GEN.zT = { k, x: (st.clientWidth - w * k) / 2, y: (st.clientHeight - h * k) / 2, fit: k }; genZoomApply(); }
+function genZoomApply() { const v = document.getElementById("genzoom"), t = GEN.zT; if (v && t) { const inn = v.querySelector(".genzin"); inn.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.k})`; inn.style.setProperty("--zk", (1 / t.k).toFixed(4)); } }
+function genZoomAt(px, py, f) { const t = GEN.zT; if (!t) return; const k = Math.max(t.fit * 0.5, Math.min(t.fit * 40, t.k * f)); f = k / t.k; t.x = px - (px - t.x) * f; t.y = py - (py - t.y) * f; t.k = k; genZoomApply(); }
+function genZoomClose() { const v = document.getElementById("genzoom"); if (v) v.remove(); document.documentElement.classList.remove("genzoomed"); GEN.zT = null; }
+function genZoomWire(v) { const st = v.querySelector(".genzstage"), pts = new Map(); let last = null, lastTap = 0;
+  const rel = ev => { const b = st.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; };
+  st.addEventListener("pointerdown", ev => { pts.set(ev.pointerId, rel(ev)); last = null;
+    if (pts.size === 1) { const now = Date.now(), p = rel(ev); if (now - lastTap < 300 && !ev.target.closest("button")) { const t = GEN.zT; if (t && t.k > t.fit * 1.3) genZoomFit(); else genZoomAt(p[0], p[1], 2.5); lastTap = 0; } else lastTap = now; } });
+  const move = ev => { if (!pts.has(ev.pointerId) || !GEN.zT) return; const p = rel(ev), old = pts.get(ev.pointerId); pts.set(ev.pointerId, p);
+    if (pts.size === 1) { GEN.zT.x += p[0] - old[0]; GEN.zT.y += p[1] - old[1]; genZoomApply(); return; }
+    const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    if (last) { GEN.zT.x += m[0] - last.m[0]; GEN.zT.y += m[1] - last.m[1]; genZoomAt(m[0], m[1], d / last.d); } last = { d, m }; };
+  const up = ev => { pts.delete(ev.pointerId); last = null; };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+  new MutationObserver((_, ob) => { if (!v.isConnected) { ob.disconnect(); window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); } }).observe(document.body, { childList: true });
+  st.addEventListener("wheel", ev => { ev.preventDefault(); const p = rel(ev); genZoomAt(p[0], p[1], Math.exp(-ev.deltaY * 0.0015)); }, { passive: false });
+  window.addEventListener("resize", () => { if (v.isConnected) genZoomFit(); }); }
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && document.getElementById("genzoom")) genZoomClose(); });
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act^=genz]"); if (!b) return; const a = b.dataset.act;
+  if (a === "genzoom") { genZoomOpen(b.dataset.l); return; }
+  if (a === "genzclose") { genZoomClose(); return; }
+  if (a === "genzfit") { genZoomFit(); return; }
+  if (a === "genzdice") { GEN.zDice = !GEN.zDice; genZoomPaint(false); return; }
+  if (a === "genzstep" && GEN.o) { const ord = genZoomOrder(genB(GEN.o)), i = ord.indexOf(GEN.zLv) + Number(b.dataset.d); if (i >= 0 && i < ord.length) { GEN.zLv = ord[i]; genZoomPaint(true); } } });
+const genRefresh = () => { const el = document.getElementById("genpreview"); if (el && GEN.o) el.innerHTML = genPreviewHtml(GEN.o); if (document.getElementById("genzoom")) genZoomPaint(false); if (GEN.o && GEN.o.custom && typeof gedPaint === "function") gedPaint(false); };
 const genReadForm = () => { const o = GEN.o; if (!o) return; const n = document.getElementById("gen-name"), t = document.getElementById("gen-tags"); if (n) o.name = n.value.trim(); if (t) o.tags = t.value.split(",").map(x => x.trim()).filter(Boolean); };
 // The pictures as files: each drawn once onto a canvas and uploaded (WebP where the browser can, else PNG), so a map is a
 // few small links instead of megabytes of drawing that every screen redraws. Without uploads they stay in the map as drawings.
@@ -17994,7 +18056,11 @@ const CG_LAST = ["Fletcher", "Moor", "Ashby", "Crane", "Holt", "Wyatt", "Pike", 
 const cgPick = (r, a) => a[Math.floor(r() * a.length)];
 const cgPerson = r => cgPick(r, CG_FIRST) + " " + cgPick(r, CG_LAST);
 function cgTowerNames(r, n) { const used = new Set(), out = [];
-  while (out.length < n) { const roll = r(), nm = roll < 0.4 ? cgPick(r, CG_PEOPLE) : roll < 0.88 ? cgPick(r, CG_THINGS) : cgPick(r, CG_DARK); if (used.has(nm)) continue; used.add(nm); out.push(nm + " Tower"); }
+  let tries = 0; const all = CG_PEOPLE.length + CG_THINGS.length + CG_DARK.length;
+  while (out.length < n) { const roll = r(), nm = roll < 0.4 ? cgPick(r, CG_PEOPLE) : roll < 0.88 ? cgPick(r, CG_THINGS) : cgPick(r, CG_DARK);
+    // A great castle can have more towers than there are names: once they run out, the rest are "Lesser …", "Little …".
+    if (used.has(nm)) { if (++tries < 200 && used.size < all) continue; const pre = ["Lesser", "Little", "Outer", "Old", "New"].find(q => !used.has(q + " " + nm)); if (!pre) continue; used.add(pre + " " + nm); out.push(pre + " " + nm + " Tower"); continue; }
+    used.add(nm); out.push(nm + " Tower"); }
   return out; }
 
 // ----- the bestiary: Beasts, Behemoths, True Dragons from the library -----
@@ -18056,24 +18122,26 @@ function cgDossierMd(info) { return info.dossier.map(([h, items]) => `## ${h}\n\
 // it), the palace between keep and water once the castle is established (the keep then turns armoury and records), the
 // arsenal, the chapel with the governor's and officers' houses. Upstairs: the towers, the wall-walks, the keep's floors;
 // below the keep the well, the stores, the dungeon and Little Ease.
-const GEN_FORTRESS = { id: "fortress", name: "Castle grounds", icon: "🛡", group: "castle", build: (o, a) => genFortressTry(o, a),
+const GEN_FORTRESS = { id: "fortress", name: "Castle grounds", icon: "🛡", group: "castle", build: (o, a) => genFortressTry(o, a), short: "A whole royal castle: two rings of walls and towers, the keep, its wards and everyone living in them.",
   blurb: "A whole castle: one or two rings of walls with corners cut, stretches pushed out and named towers along them; in at a corner through the gatehouse, out by a postern or the water gate; homes, stores, stables and the pub built into the outer wall, the mint in the wide strip; the keep off-centre in the inner ward with the garrison and jewel house, the palace, the arsenal and the chapel against the walls. Upstairs the towers, wall-walks and the keep's floors; under the keep the well, dungeon and Little Ease. Every seed is a different shape.",
-  cellar: 1, porch: 0, floorsMax: 3, doorBonus: 3 };
+  cellar: 1, porch: 0, floorsMax: 3, doorBonus: 3, sizes: ["small", "medium", "large", "huge"] };
 GEN_BUILDINGS.push(GEN_FORTRESS);
 
 function genFortressTry(o, attempt) {
-  const T = genType(o.type), seed = Number(o.seed) || 1, r = genRng(attempt ? seed + attempt * 100003 : seed), sm = o.size === "small", big = o.size === "large";
-  const nf = o.floors === "auto" ? (sm ? 2 : 3) : Math.max(1, Math.min(3, Number(o.floors) || 2)); // the keep's storeys
+  const T = genType(o.type), seed = Number(o.seed) || 1, r = genRng(attempt ? seed + attempt * 100003 : seed);
+  // Sizes: small a modest royal castle, medium a great one, large half as big again, huge twice (the scale of everything else).
+  const Z = { small: 0, medium: 1, large: 2, huge: 3 }[o.size] ?? 1, sm = false, big = Z >= 1, pickZ = a => a[Z];
+  const nf = o.floors === "auto" ? 3 : Math.max(1, Math.min(3, Number(o.floors) || 2)); // the keep's storeys
   const tf = Math.min(2, Math.max(1, nf - 1)); // the towers' upper floors
-  const rings = 2, t = 2, RD = sm ? 5 : 6, pad = 5; // always two rings, as the Tower: small and medium castles are smaller versions
+  const rings = 2, t = pickZ([2, 2, 3, 3]), RD = pickZ([6, 6, 7, 8]), pad = 5; // always two rings, as the Tower: small and medium castles are smaller versions
   const est = rings === 2 ? r() < 0.75 : r() < 0.25; // established: a palace by the water, the keep turns armoury
   const pick = a => a[Math.floor(r() * a.length)], shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   // The inner ward and the margins of the outer ward on each side.
-  const KS0 = sm ? 8 : big ? 13 : 10, minI = KS0 + 2 * (RD + 2) + 2;
-  let IW = sm ? genInt(r, 24, 28) : big ? genInt(r, 38, 46) : genInt(r, 29, 35), IH = Math.max(minI, Math.round(IW * (0.62 + r() * 0.2))); if (r() < 0.35) { const q = IW; IW = Math.max(minI, IH + genInt(r, 0, 4)); IH = q; }
+  const KS0 = pickZ([10, 13, 15, 17]), minI = KS0 + 2 * (RD + 2) + 2;
+  let IW = genInt(r, ...pickZ([[29, 35], [38, 46], [57, 66], [76, 88]])), IH = Math.max(minI, Math.round(IW * (0.62 + r() * 0.2))); if (r() < 0.35) { const q = IW; IW = Math.max(minI, IH + genInt(r, 0, 4)); IH = q; }
   const narrow = pick(["S", "S", "E", "W", "N"]), wide = pick(["N", "E", "W"].filter(s => s !== narrow));
-  const m = { N: 0, E: 0, S: 0, W: 0 }; ["N", "E", "S", "W"].forEach(s => { m[s] = sm ? genInt(r, 8, 9) : big ? genInt(r, 10, 12) : genInt(r, 9, 11); }); m[narrow] = 7; m[wide] = sm ? genInt(r, 11, 12) : big ? genInt(r, 14, 16) : genInt(r, 13, 14);
-  const bulgeRoom = 4; // room outside the outer ring for its pushed-out stretches
+  const m = { N: 0, E: 0, S: 0, W: 0 }; ["N", "E", "S", "W"].forEach(s => { m[s] = genInt(r, ...pickZ([[9, 11], [10, 12], [14, 17], [18, 21]])); }); m[narrow] = pickZ([7, 7, 8, 9]); m[wide] = genInt(r, ...pickZ([[13, 14], [14, 16], [20, 23], [26, 30]]));
+  const bulgeRoom = pickZ([4, 4, 5, 6]); // room outside the outer ring for its pushed-out stretches
   const inner = { x0: pad + bulgeRoom + m.W, y0: pad + bulgeRoom + m.N }; inner.x1 = inner.x0 + IW + 2 * t; inner.y1 = inner.y0 + IH + 2 * t;
   const outer = rings === 2 ? { x0: inner.x0 - m.W, y0: inner.y0 - m.N, x1: inner.x1 + m.E, y1: inner.y1 + m.S } : Object.assign({}, inner);
   const W = outer.x1 + bulgeRoom + pad, H = outer.y1 + 3;
@@ -18200,6 +18268,20 @@ function genFortressTry(o, attempt) {
           const nm = names[ni++ % names.length]; homes.push(Object.assign({ n: nm, k: { Home: "living", Store: "store", Pub: "tavern", Stable: "stall", Smithy: "forge" }[nm], home: 1 }, R)); fill(R, "H" + (homes.length - 1)); i += w; } run = []; };
       for (let p = lo; p < hi; p++) { if (okAt(p)) run.push(p); else flush(); } flush(); });
   }
+  // A great castle's wards are not empty: freestanding buildings in the open ground, each with a lane all round it and kept
+  // clear of the gates, the keep and each other (bigger castles, more of them; the inner ward's grander, the outer's busier).
+  const blocks = [];
+  const placeBlocks = (inWard, list, n, D, Lr, clr) => { let tries = 0; const xs = [], free2 = R => { for (let x = R.x - clr; x < R.x + R.w + clr; x++) for (let y = R.y - clr; y < R.y + R.h + clr; y++) if (cells.has(K(x, y)) || !inWard(x, y)) return false; return true; };
+    const gatesNear = R => [gate, igate, wgate, postern].some(g => g && R.x < g.x + g.w + 5 && g.x - 5 < R.x + R.w && R.y < g.y + g.h + 5 && g.y - 5 < R.y + R.h);
+    let i = 0; while (blocks.length < 200 && i < n && tries++ < n * 400) { const it = list[i % list.length], hz = r() < 0.5, L = genInt(r, Lr[0], Lr[1]), d = genInt(r, D[0], D[1]), w = hz ? L : d, h = hz ? d : L;
+      const R = rect(genInt(r, 0, W - w), genInt(r, 0, H - h), w, h); if (!free2(R) || gatesNear(R)) continue;
+      blocks.push(Object.assign({ list: it, hz }, R)); fill(R, "X" + (blocks.length - 1)); i++; } };
+  const INNER_BLOCKS = [[["Great hall", "hall", 2.2], ["Great kitchen", "kitchen", 1.2], ["Buttery", "store", 0.6]], [["Barracks", "bed", 2], ["Guardroom", "office", 0.8]], [["Stables", "stall", 2], ["Harness room", "store", 0.6]],
+      [["Lodgings", "bed", 1], ["Lodgings", "bed", 1], ["Hall", "living", 1]], [["Wardrobe", "store", 1.2], ["Clerk's office", "office", 0.8]], [["Mews", "stall", 1.2], ["Falconer's room", "living", 0.8]], [["Granary", "store", 1.4], ["Brewhouse", "bake", 1]], [["Treasury", "vault", 1, 1], ["Counting house", "office", 1]]],
+    OUTER_BLOCKS = [[["Menagerie", "stall", 2], ["Keeper's lodge", "living", 0.7]], [["Stables", "stall", 2], ["Forge", "forge", 0.8]], [["Barracks", "bed", 2], ["Mess", "hall", 1]], [["Storehouse", "store", 1.5], ["Cooperage", "work", 0.8]],
+      [["Workshops", "work", 1.5], ["Armourer", "forge", 1]], [["Inn", "tavern", 1.4], ["Rooms", "bed", 1]], [["Bakehouse", "bake", 1], ["Brewhouse", "bake", 1]], [["Chapel", "temple", 1.4], ["Priest's house", "living", 0.8]]];
+  if (Z >= 1) placeBlocks((x, y) => inInnerWard(x, y), shuffle(INNER_BLOCKS), [0, 1, 4, 7][Z], [6, 8], [10, 16], 3);
+  if (Z >= 2) placeBlocks((x, y) => inOuterWard(x, y), shuffle(OUTER_BLOCKS), [0, 0, 3, 7][Z], [5, 7], [9, 15], 2);
   // The courtyards: what's left inside each ward, reached from its gate; anything shut in becomes masonry.
   const flood = (x0, y0, okFn) => { const seen = new Set(); if (cells.has(K(x0, y0)) || !okFn(x0, y0)) return seen; const q = [[x0, y0]]; seen.add(K(x0, y0));
     while (q.length) { const [x, y] = q.pop(); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const nx = x + dx, ny = y + dy, k = K(nx, ny); if (!seen.has(k) && !cells.has(k) && okFn(nx, ny)) { seen.add(k); q.push([nx, ny]); } }); } return seen; };
@@ -18207,9 +18289,22 @@ function genFortressTry(o, attempt) {
   innerCourt.forEach(k => cells.set(k, "C"));
   let outerCourt = new Set(); if (rings === 2) { outerCourt = flood(gate.x + 3, gate.y - 1, inOuterWard); outerCourt.forEach(k => cells.set(k, "O")); }
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (!cells.has(K(x, y)) && (inInnerWard(x, y) || inOuterWard(x, y))) set(x, y, "B");
+  // Anything shut in (a tower whose only sides are the wall and the outside, a range behind a pocket of masonry) gets a
+  // passage cut through the masonry to the nearest courtyard, or to something that opens onto one.
+  { const grp = tg => tg && tg !== "B" && tg !== "C" && tg !== "O" ? (tg.startsWith("Pa") ? tg : tg) : null, N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const byGrp = new Map(); cells.forEach((tg, k) => { const g = grp(tg); if (!g) return; if (!byGrp.has(g)) byGrp.set(g, []); byGrp.get(g).push(k); });
+    const reached = new Set(), touches = (g, okTag) => byGrp.get(g).some(k => { const [x, y] = k.split(",").map(Number); return N4.some(([dx, dy]) => okTag(cells.get(K(x + dx, y + dy)))); });
+    const close = () => { let more = true; while (more) { more = false; for (const g of byGrp.keys()) if (!reached.has(g) && touches(g, tg => tg === "C" || tg === "O" || (tg && reached.has(grp(tg))))) { reached.add(g); more = true; } } };
+    close(); let np = 0;
+    for (const g of [...byGrp.keys()].sort()) { if (reached.has(g)) continue;
+      const prev = new Map(), q = []; byGrp.get(g).forEach(k => { prev.set(k, null); q.push(k); }); let hit = null;
+      while (q.length && !hit) { const k = q.shift(), [x, y] = k.split(",").map(Number); for (const [dx, dy] of N4) { const nk = K(x + dx, y + dy); if (prev.has(nk)) continue; const tg = cells.get(nk);
+          if (tg === "C" || tg === "O" || (tg && reached.has(grp(tg)))) { hit = k; break; } if (tg !== "B") continue; prev.set(nk, k); q.push(nk); } }
+      if (!hit) continue; const tag = "Pa" + np++; for (let k = hit; k && cells.get(k) === "B"; k = prev.get(k)) cells.set(k, tag);
+      byGrp.set(tag, [...cells].filter(([, tg]) => tg === tag).map(([k]) => k)); close(); } }
   // Rectangles out of a set of squares (as genCastleTry).
-  const rects = tagged => { const left = new Set(tagged), out = [];
-    while (left.size) { const [sx, sy] = [...left].map(k => k.split(",").map(Number)).sort((a, b2) => a[1] - b2[1] || a[0] - b2[0])[0]; let w = 1, h = 1;
+  const rects = tagged => { const left = new Set(tagged), out = [], order = [...left].map(k => k.split(",").map(Number)).sort((a, b2) => a[1] - b2[1] || a[0] - b2[0]); let oi = 0;
+    while (left.size) { while (!left.has(K(order[oi][0], order[oi][1]))) oi++; const [sx, sy] = order[oi]; let w = 1, h = 1;
       while (left.has(K(sx + w, sy))) w++; outer2: while (true) { for (let x = sx; x < sx + w; x++) if (!left.has(K(x, sy + h))) break outer2; h++; }
       for (let x = sx; x < sx + w; x++) for (let y = sy; y < sy + h; y++) left.delete(K(x, y)); out.push(rect(sx, sy, w, h)); } return out; };
   const tagCells = tag => [...cells].filter(([, tg]) => tg === tag).map(([k]) => k);
@@ -18240,10 +18335,12 @@ function genFortressTry(o, attempt) {
   if (wgate) g0.push(Object.assign({ n: "Water gate", k: "passage", gate: 1, pass: 1, gp: 1 }, wgate));
   if (postern) g0.push(Object.assign({ n: "Postern", k: "passage", gate: 1, pass: 1, gp: 1 }, postern));
   homes.forEach(h => g0.push(Object.assign({}, h)));
+  blocks.forEach(bk => g0.push(...split(bk, bk.list.map(([n, k, w, pv]) => genR(n, k, Object.assign({ w }, pv ? { priv: 1 } : {}))), bk.hz)));
   if (mint) { const hz = mint.w >= mint.h; g0.push(...split(mint, [genR("Coining hall", "work", { w: 1.3 }), genR("Melting house", "forge"), off("Strong room", "vault", { w: 0.8 })], hz)); }
   const courtRooms = (tag, name, zone) => { const cr = rects(tagCells(tag)), bi = cr.reduce((mx, R, i) => R.w * R.h > cr[mx].w * cr[mx].h ? i : mx, 0);
     cr.forEach((R, i) => g0.push(Object.assign({ n: name, k: "court", outdoor: 1, zone, hub: 1, fl: i === bi ? "castle:Courtyard" : "-", nolabel: i !== bi }, R))); };
   courtRooms("C", rings === 2 ? "Inner ward" : "Courtyard", "court"); if (rings === 2) courtRooms("O", "Outer ward", "court");
+  [...new Set([...cells.values()].filter(tg => tg.startsWith("Pa")))].forEach(tag => rects(tagCells(tag)).forEach((R, i) => g0.push(Object.assign({ n: "Wall passage", k: "passage", fl: "-", zone: tag, hub: 1, nolabel: i > 0 }, R))));
   g0.push(...rects(tagCells("B")).map(R => Object.assign({ n: "Wall", k: "masonry", solid: 1, fl: "-" }, R)));
   levels.push({ level: 0, rooms: g0, name: "Ground floor" });
   // Upstairs: the keep's floors, the towers, the gatehouse, the prison room over the inner gate, the wall-walks.
@@ -18260,7 +18357,7 @@ function genFortressTry(o, attempt) {
       if (st) { st.lo = 0; stairs.push(st); lv.push(Object.assign({ n: "Winch room", k: "office", fl: "castle:Winch room" }, rect(gate.x + 2, gate.y, 3, gate.h)), Object.assign({ n: "Constable's chamber", k: "bed", fl: "castle:Constable's chamber" }, rect(gate.x, gate.y, 2, gate.h)), Object.assign({ n: "Gatehouse store", k: "store", fl: "castle:Gatehouse store" }, rect(gate.x + 5, gate.y, 2, gate.h))); }
       if (igate) lv.push(Object.assign({ n: "Prison over the gate", k: "cell", fl: "-" }, igate));
       [wgate, postern].forEach(P => { if (P) lv.push(Object.assign({ n: "Wall-walk", k: "walk", walk: 1, outdoor: 1, fl: "-", zone: "walk", hub: 1, nolabel: 1 }, P)); });
-      const used = new Set(lv.flatMap(cellsOf)); rects(tagCells("B").filter(c => !used.has(c) && (() => { const [x, y] = c.split(",").map(Number); return isWall(SO, x, y) || (rings === 2 && isWall(SI, x, y)); })()))
+      const used = new Set(lv.flatMap(cellsOf)); rects(tagCells("B").concat([...cells].filter(([, tg]) => tg.startsWith("Pa")).map(([k]) => k)).filter(c => !used.has(c) && (() => { const [x, y] = c.split(",").map(Number); return isWall(SO, x, y) || (rings === 2 && isWall(SI, x, y)); })()))
         .forEach((R, i) => lv.push(Object.assign({ n: "Wall-walk", k: "walk", walk: 1, outdoor: 1, fl: "-", zone: "walk", hub: 1, nolabel: i % 6 !== 0 }, R))); }
     if (lv.length) levels.push({ level: k, rooms: lv, name: ["", "First floor", "Second floor", "Third floor"][k] }); }
   // Below the keep: the well, the stores, the dungeon and Little Ease.
@@ -18302,7 +18399,7 @@ function genFortressTry(o, attempt) {
 // The dossier under a castle's plans (GM only, like the generator).
 function genFortressDossierHtml(o, B) { if (!B || !B.fortress || typeof cgDossier !== "function") return "";
   const f = B.fortress, r = genRng((Number(o.seed) || 1) * 7919 + 3), info = { kind: f.kind, age: f.age, name: o.name || "The castle", ruler: cgPick(r, CG_RULERS), towers: f.towers, notes: f.notes.slice() };
-  cgDossier(r, Object.assign({ menagerie: "auto", regalia: "auto", dragon: "auto" }, o), info); return `<div class="cgdoss"><h2 class="sect">Dossier <span class="muted small">GM only</span></h2>${cgDossierHtml(info)}</div>`; }
+  cgDossier(r, Object.assign({ menagerie: "auto", regalia: "auto", dragon: "auto" }, o), info); return `<details class="cgdoss"><summary><h2 class="sect">Dossier <span class="muted small">GM only · tap to open</span></h2></summary>${cgDossierHtml(info)}</details>`; }
 
 // ===== Furniture for generated buildings =====
 // Every piece sits on the grid: a footprint of whole squares, turned in quarter turns. A piece is drawn facing "south": its
@@ -23065,12 +23162,7 @@ function tnTerrainSvg(T, s, vb) {
       (B.F.wings && B.F.wings.length ? B.F.wings : [{ x: 0, y: 0, w: B.W, h: B.H }]).forEach(g => { const R = tnRectTurn(tf, g); sh += `<rect x="${(b.x + R.x + 0.15) * s}" y="${(b.y + R.y + 0.25) * s}" width="${R.w * s}" height="${R.h * s}"/>`; }); });
     if (sh) out.push(`<filter id="tnsh" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${(s * 0.4).toFixed(1)}"/></filter><g filter="url(#tnsh)" fill="rgba(20,25,10,.5)">${sh}</g>`); }
   const vbx = box[0] * s, vby = box[1] * s;
-  // A city's mana grid: conduits set in the cobbles down one side of each main street from the market to the wall, glowing
-  // faintly, a node plate every so often (fed from the bleed towers, feeding the lamps).
-  if (T.city && (T.lamps || []).length) { let cd = "", nd = ""; T.streets.forEach(st2 => { let on = false; for (let t = 1; t < st2.tW - 3; t++) { const c = st2.cs[t], [x, y] = st2.horiz ? [st2.x0 + st2.ux * t, c - 2] : [c - 2, st2.y0 + st2.uy * t], v = at(x, y);
-      const good = (v === TNT.STREET || v === TNT.BRIDGE) && x >= x0 - 2 && x <= x1 + 1 && y >= y0 - 2 && y <= y1 + 1 && (t === 1 || st2.cs[t - 1] === c); const px = (x + (st2.horiz ? 0.5 : 0.72)) * s, py = (y + (st2.horiz ? 0.72 : 0.5)) * s;
-      if (good) { cd += `${on ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`; on = true; if (t % 14 === 7) nd += `<rect x="${(px - s * 0.3).toFixed(1)}" y="${(py - s * 0.3).toFixed(1)}" width="${(s * 0.6).toFixed(1)}" height="${(s * 0.6).toFixed(1)}" transform="rotate(45 ${px.toFixed(1)} ${py.toFixed(1)})"/>`; } else on = false; } });
-    if (cd) out.push(`<path d="${cd}" stroke="#55d6ff" stroke-width="${(s * 0.6).toFixed(1)}" opacity=".12" fill="none" stroke-linecap="round"/><path d="${cd}" stroke="#2a3338" stroke-width="${Math.max(1, s * 0.2).toFixed(1)}" fill="none"/><path d="${cd}" stroke="#a8f2ff" stroke-width="${Math.max(0.6, s * 0.08).toFixed(2)}" opacity=".85" fill="none"/><g fill="#2a3338" stroke="#a8f2ff" stroke-width="${Math.max(0.5, s * 0.05).toFixed(2)}">${nd}</g>`); }
+  // (The mana grid runs underground beneath the main streets: nothing shows on the cobbles.)
   // Core lamps: a post at the edge of the way with a glowing core on top.
   (T.lamps || []).forEach(l => { if (!inBox(l.x, l.y, 1, 1, 2)) return; const px = (l.x + 0.5 + l.side[0] * 0.3) * s, py = (l.y + 0.5 + l.side[1] * 0.3) * s;
     out.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${(s * 1.6).toFixed(1)}" fill="#ffe3a0" opacity=".13"/><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${(s * 0.22).toFixed(1)}" fill="#3a3530"/><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${(s * 0.12).toFixed(1)}" fill="#f5d36a"/>`); });
@@ -23252,7 +23344,7 @@ function viewCityGen(camp, c) {
     <div class="genlayout"><div class="genopts">
       <label><span>River <small class="muted">through the city, with bridges and quays</small></span>${seg("river", [["yes", "Yes"], ["no", "No"]])}</label>
       <label><span>Castle <small class="muted">at the edge, part of the wall</small></span>${seg("castle", [["yes", "Yes"], ["no", "No"]])}</label>
-      <label><span>Magic <small class="muted">the relay tower, transponder and core shops, bleed towers, the mana grid down the main streets and the lamps</small></span>${seg("magic", [["yes", "Yes"], ["no", "No"]])}</label>
+      <label><span>Magic <small class="muted">the relay tower, transponder and core shops, bleed towers and the lamps (the mana grid runs underground)</small></span>${seg("magic", [["yes", "Yes"], ["no", "No"]])}</label>
       <label><span>Roads in <small class="muted">to the gates</small></span>${seg("roads", [["centre", "From the centre"], ["edges", "From the map edges"]])}</label>
       <div class="tvents"><button class="btn small ${TNV.pick ? "" : "ghost"}" data-act="tvpick" aria-pressed="${!!TNV.pick}">📍 ${TNV.pick ? "Done picking" : "Pick road entrances"}</button>${(o.entries || []).length ? `<span class="small muted">${o.entries.length} entrance${o.entries.length === 1 ? "" : "s"} · <button class="linkbtn" data-act="tventclear">let it choose</button></span>` : ""}</div>
       ${TNV.pick ? `<p class="small muted gedhint">Click near the edge of the map to add an entrance, drag one along the edge to move it, click one to take it away. Each side with an entrance gets a gate.</p>` : ""}

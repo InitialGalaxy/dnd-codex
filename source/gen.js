@@ -257,7 +257,8 @@ function genStairEntry(L, t) {
 // Can everything on floor L be reached on foot without crossing any stairs? From the front door (ground floor) or the foot of
 // the stairs arriving from below: every room, both sides of every door, and the squares at the foot and head of every stair.
 function genReachable(L, F, front) {
-  const W = F.W, H = F.H, own = L.own, stair = new Set(); (L.stairs || []).forEach(t => { for (let x = t.x; x < t.x + t.w; x++) for (let y = t.y; y < t.y + t.h; y++) stair.add(x + "," + y); });
+  const W = F.W, H = F.H, stair = new Set(), G = new Int32Array(W * H).fill(-1); for (let i = L.rooms.length - 1; i >= 0; i--) { const rm = L.rooms[i]; for (let x = Math.max(0, rm.x); x < Math.min(W, rm.x + rm.w); x++) for (let y = Math.max(0, rm.y); y < Math.min(H, rm.y + rm.h); y++) G[y * W + x] = i; }
+  const own = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? -1 : G[y * W + x]; (L.stairs || []).forEach(t => { for (let x = t.x; x < t.x + t.w; x++) for (let y = t.y; y < t.y + t.h; y++) stair.add(x + "," + y); });
   const porch = i => i >= 0 && L.rooms[i].porch, pass = (x, y) => own(x, y) >= 0 && !L.rooms[own(x, y)].solid && !stair.has(x + "," + y);
   const canStep = (x, y, nx, ny, key) => { if (!pass(nx, ny)) return false; const a = own(x, y), b = own(nx, ny); return a === b || L.doors.has(key) || (porch(a) && porch(b)) || genOpen(L.rooms[a], L.rooms[b]); };
   let start = null, more = [];
@@ -276,7 +277,7 @@ function genReachable(L, F, front) {
   const stairsOk = (L.stairs || []).every(t => { const e = genStairEntry(L, t); return e.ok && e.cells.every(c => seen.has(c)); });
   const doorsOk = [...L.doors].every(k => { const [d, x, y] = k.split(",").map((v, i) => i ? Number(v) : v); const [a, b] = d === "h" ? [[x, y - 1], [x, y]] : [[x - 1, y], [x, y]];
     return [a, b].every(([cx, cy]) => own(cx, cy) < 0 || seen.has(cx + "," + cy)); });
-  if (typeof window !== "undefined" && window.GEN_WHY) window.GEN_WHY.push(L.level + ":" + (roomOk ? "" : "room ") + (stairsOk ? "" : "stairs ") + (doorsOk ? "" : "door"));
+  if (typeof window !== "undefined" && window.GEN_WHY) window.GEN_WHY.push(L.level + ":" + (roomOk ? "" : "room ") + (stairsOk ? "" : "stairs ") + (doorsOk ? "" : "door") + (window.GEN_WHY_ROOMS ? L.rooms.filter(rm => { if (rm.solid) return false; for (let x = rm.x; x < rm.x + rm.w; x++) for (let y = rm.y; y < rm.y + rm.h; y++) if (seen.has(x + "," + y)) return false; return true; }).map(rm => rm.n + "@" + rm.x + "," + rm.y).slice(0, 4).join(";") : ""));
   return roomOk && stairsOk && doorsOk;
 }
 // Fireplaces: the rooms that would have a fire get a hearth against a wall, an outside wall if they can (that's where the
@@ -723,7 +724,7 @@ GEN_BUILDINGS.push(...GEN_MAGIC);
 // straight from the mana station, the floors laid out round its gallery. A small keep hauls its goods up by a pulley hoist.
 // The richest keep a master smith at an imbuement station, and a waystone, a permanent circle to the capital, under guard.
 const GEN_CASTLE = [
-  { id: "keep", name: "Keep", icon: "🏰", group: "castle", mirror: 1, porchName: "Forebuilding", blurb: "A lord's keep: the great hall with its high table, kitchen, buttery and pantry; the keep three or four storeys high, with the guard hall, the great chamber, the lord's and lady's chambers, the council chamber, the study, magical workshop, library and ward room. A richer keep is built round a magic lift well; the richest have an imbuement workshop and a guarded waystone to the capital. Below: the undercroft and the mana station, and under that the prison, the family crypt and a sally passage.",
+  { id: "keep", name: "Keep", icon: "🏰", group: "castle", mirror: 1, porchName: "Forebuilding", short: "A lord's keep on its own: hall, chambers and magic rooms stacked three or four storeys high, the vaults below.", blurb: "A lord's keep: the great hall with its high table, kitchen, buttery and pantry; the keep three or four storeys high, with the guard hall, the great chamber, the lord's and lady's chambers, the council chamber, the study, magical workshop, library and ward room. A richer keep is built round a magic lift well; the richest have an imbuement workshop and a guarded waystone to the capital. Below: the undercroft and the mana station, and under that the prison, the family crypt and a sally passage.",
     cellar: 1, porch: 0.9, floorsMax: 4, doorBonus: 3,
     under: [{ n: "Undercroft", k: "cellar", w: 1.6 }, { n: "Wine cellar", k: "cellar", w: 0.9 }, { n: "Well chamber", k: "cellar", w: 0.6 }, { n: "Mana station", k: "mana", w: 1.2 }, { n: "Core vault", k: "vault", w: 0.7, priv: 1 }, { n: "Treasury", k: "vault", w: 0.7, priv: 1 }],
     under2: [{ n: "Guardroom", k: "office", w: 1 }, { n: "Cells", k: "cell", w: 1.2 }, { n: "Cells", k: "cell", w: 1.2, opt: 0.6 }, { n: "Oubliette", k: "cell", w: 0.35, priv: 1 }, { n: "Family crypt", k: "vault", w: 1.4 }, { n: "Sally passage", k: "passage", w: 0.8, secret: 1 }],
@@ -762,7 +763,7 @@ const GEN_CASTLE = [
         units.push(genU(genInt(r, 10, 11), [genR("Guard hall", "hall", { w: 1.4, fl: "keep:Guard hall (hoist)" }), off("Steward's room", "office"), genR("Chapel", "temple", { w: 1.2 })],
           Object.assign({ back: genInt(r, 3, 4) }, nf > 1 ? { up: L1 } : {}, nf > 2 ? { up2: L2 } : {}, nf > 3 ? { up3: L3 } : {}))); }
       return { D, name: sm ? "Tower keep" : big ? "Great keep" : "Keep", units }; } },
-  { id: "castle", name: "Castle", icon: "🏯", group: "castle", build: (o, a) => genCastleTry(o, a), blurb: "A walled castle round its courtyard: the curtain wall with a round tower at each corner (spiral stairs, guard rooms, a ward chamber at the top) and a wall-walk along the bare walls, the gatehouse with its gate passage, porter's lodge and the portcullis winch above, and the ranges built against the walls: the hall range with the kitchen and great hall, the lord's range with the chapel, chambers and the magic rooms, in bigger castles barracks and lodgings. Below the hall range, the undercroft with the mana station, and under it the prison, the crypt and the sally passage.",
+  { id: "castle", name: "Castle", icon: "🏯", group: "castle", build: (o, a) => genCastleTry(o, a), short: "A walled castle round one courtyard: corner towers, the gatehouse, and the ranges against the walls.", blurb: "A walled castle round its courtyard: the curtain wall with a round tower at each corner (spiral stairs, guard rooms, a ward chamber at the top) and a wall-walk along the bare walls, the gatehouse with its gate passage, porter's lodge and the portcullis winch above, and the ranges built against the walls: the hall range with the kitchen and great hall, the lord's range with the chapel, chambers and the magic rooms, in bigger castles barracks and lodgings. Below the hall range, the undercroft with the mana station, and under it the prison, the crypt and the sally passage.",
     cellar: 1, porch: 0, floorsMax: 3, doorBonus: 3,
     under: [{ n: "Undercroft", k: "cellar", w: 1.6 }, { n: "Wine cellar", k: "cellar", w: 0.9 }, { n: "Well chamber", k: "cellar", w: 0.6 }, { n: "Mana station", k: "mana", w: 1.2 }, { n: "Core vault", k: "vault", w: 0.7, priv: 1 }, { n: "Treasury", k: "vault", w: 0.7, priv: 1 }],
     under2: [{ n: "Guardroom", k: "office", w: 1 }, { n: "Cells", k: "cell", w: 1.2 }, { n: "Cells", k: "cell", w: 1.2, opt: 0.6 }, { n: "Oubliette", k: "cell", w: 0.35, priv: 1 }, { n: "Family crypt", k: "vault", w: 1.4 }, { n: "Sally passage", k: "passage", w: 0.8, secret: 1 }] },
@@ -1191,12 +1192,18 @@ function genPorchOnDoor(F, levels, front, span) { const p = F.porch; if (!p) ret
   const pr = levels.find(L => L.level === 0).rooms.find(x => x.porch); if (pr) pr.x = p.x; }
 // Unit wall edges: "h,x,y" is the edge along the top of square (x, y); "v,x,y" along its left side.
 function genOpenings(r, L, F, stairs, front) {
-  const W = F.W, H = F.H, own = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return -1; return L.rooms.findIndex(rm => x >= rm.x && x < rm.x + rm.w && y >= rm.y && y < rm.y + rm.h); };
-  L.own = own; L.doors = new Set(); L.wins = new Set(); L.front = new Set(); L.secret = new Set();
+  const W = F.W, H = F.H, slow = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return -1; return L.rooms.findIndex(rm => x >= rm.x && x < rm.x + rm.w && y >= rm.y && y < rm.y + rm.h); };
+  // Who owns each square, worked out once for this pass (the rooms don't move while the doors are placed): a big castle has
+  // hundreds of rooms, and asking each of them about every square was most of the time it took.
+  const G = new Int32Array(W * H).fill(-1); for (let i = L.rooms.length - 1; i >= 0; i--) { const rm = L.rooms[i]; for (let x = Math.max(0, rm.x); x < Math.min(W, rm.x + rm.w); x++) for (let y = Math.max(0, rm.y); y < Math.min(H, rm.y + rm.h); y++) G[y * W + x] = i; }
+  const own = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? -1 : G[y * W + x];
+  L.own = slow; L.doors = new Set(); L.wins = new Set(); L.front = new Set(); L.secret = new Set();
   const isPorch = i => i >= 0 && L.rooms[i].porch;
-  const shared = (a, b) => { const out = []; L.rooms.forEach((rm, i) => { if (i !== a) return;
-      for (let x = rm.x; x < rm.x + rm.w; x++) { if (own(x, rm.y - 1) === b) out.push(`h,${x},${rm.y}`); if (own(x, rm.y + rm.h) === b) out.push(`h,${x},${rm.y + rm.h}`); }
-      for (let y = rm.y; y < rm.y + rm.h; y++) { if (own(rm.x - 1, y) === b) out.push(`v,${rm.x},${y}`); if (own(rm.x + rm.w, y) === b) out.push(`v,${rm.x + rm.w},${y}`); } }); return out; };
+  // Each room's neighbours, worked out once: which rooms touch it, and the edges between.
+  const nb = L.rooms.map((rm, a) => { const m = new Map(), add = (b, k) => { if (b < 0) return; let l = m.get(b); if (!l) m.set(b, l = []); l.push(k); };
+    for (let x = rm.x; x < rm.x + rm.w; x++) { add(own(x, rm.y - 1), `h,${x},${rm.y}`); add(own(x, rm.y + rm.h), `h,${x},${rm.y + rm.h}`); }
+    for (let y = rm.y; y < rm.y + rm.h; y++) { add(own(rm.x - 1, y), `v,${rm.x},${y}`); add(own(rm.x + rm.w, y), `v,${rm.x + rm.w},${y}`); } return m; });
+  const shared = (a, b) => (nb[a].get(b) || []).slice();
   const st = (stairs || [])[0], n = L.rooms.length, inStairs = rm => st && st.x >= rm.x && st.x < rm.x + rm.w && st.y >= rm.y && st.y < rm.y + rm.h;
   const stairSq = new Set(); (stairs || []).forEach(t => { for (let x = t.x; x < t.x + t.w; x++) for (let y = t.y; y < t.y + t.h; y++) stairSq.add(x + "," + y); });
   const onStairs = k => { const [d, x, y] = k.split(",").map((v, i) => i ? Number(v) : v); return d === "h" ? stairSq.has(x + "," + (y - 1)) || stairSq.has(x + "," + y) : stairSq.has((x - 1) + "," + y) || stairSq.has(x + "," + y); };
@@ -1209,7 +1216,7 @@ function genOpenings(r, L, F, stairs, front) {
   // there's no other way.
   let privOK = false; const priv = i => !privOK && L.rooms[i].priv && i !== root;
   const solid = i => L.rooms[i].solid; // (the thickness of a castle's walls: never a door)
-  const connect = (secretPass, byStairs) => { const q = [...seen].filter(i => !priv(i) && !solid(i)); while (q.length) { const a = q.shift(); for (let b = 0; b < n; b++) {
+  const connect = (secretPass, byStairs) => { const q = [...seen].filter(i => !priv(i) && !solid(i)); while (q.length) { const a = q.shift(); for (const b of [...nb[a].keys()].sort((u, v) => u - v)) {
       if (seen.has(b) || isPorch(b) || solid(b) || !!L.rooms[b].secret !== secretPass) continue; let e = shared(a, b); if (!e.length) continue;
       if (genOpen(L.rooms[a], L.rooms[b])) { seen.add(b); if (!priv(b)) q.push(b); continue; } // open to each other: no door needed
       if (L.rooms[a].cub && L.rooms[b].cub) continue; // a bath chamber, cell or almsman's room opens onto its passage, never through the next one
@@ -1635,13 +1642,13 @@ function viewGen(camp, kind, type) {
     const T = genType(type); if (!GEN.o || GEN.o.type !== T.id || GEN.o.camp !== camp) GEN.o = Object.assign(genDefaults(T.id), { camp });
     const o = GEN.o, seg = (k, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button class="${String(o[k]) === String(v) ? "on" : ""}" data-act="genopt" data-k="${k}" data-v="${v}" aria-pressed="${String(o[k]) === String(v)}">${l}</button>`).join("")}</div>`;
     return `<section class="page genpage"><a href="${genH(camp)}/building" class="vback">← Buildings</a>
-      <h1>${T.icon} ${esc(T.name)}</h1><p class="muted">${esc(T.blurb)}</p>
+      <h1>${T.icon} ${esc(T.name)}</h1><p class="muted genshort">${esc(genShort(T))}</p>${T.blurb && T.blurb !== genShort(T) ? `<details class="genwhat"><summary>What's in it</summary><p class="muted">${esc(T.blurb)}</p></details>` : ""}
       <div class="genlayout"><div class="genopts">
-        <label><span>Size</span>${seg("size", [["small", "Small"], ["medium", "Medium"], ["large", "Large"]])}</label>
+        <label><span>Size</span>${seg("size", (T.sizes || ["small", "medium", "large"]).map(v => [v, v[0].toUpperCase() + v.slice(1)]))}</label>
         <label><span>Floors</span>${seg("floors", [["auto", "Any"], [1, "1"], [2, "2"], [3, "3"], [4, "4"]].slice(0, T.plan || T.build ? 1 + (T.floorsMax || 1) : 4))}</label>
-        <label><span>Cellar</span>${seg("cellar", [["auto", "Maybe"], ["yes", "Yes"], ["no", "No"]])}</label>
+        ${T.group === "castle" ? "" : `<label><span>Cellar</span>${seg("cellar", [["auto", "Maybe"], ["yes", "Yes"], ["no", "No"]])}</label>`}
         ${T.plan || T.build ? "" : `<label><span>Shape</span>${seg("shape", [["auto", "Any"], ...Object.keys(T.shapes).map(k => [k, ({ rect: "Box", L: "L", U: "U", long: "Long" })[k]])])}</label>`}
-        <label><span>Porch</span>${seg("porch", [["auto", "Maybe"], ["yes", "Yes"], ["no", "No"]])}</label>
+        ${T.porch === 0 ? "" : `<label><span>${esc(T.porchName || "Porch")}</span>${seg("porch", [["auto", "Maybe"], ["yes", "Yes"], ["no", "No"]])}</label>`}
         <label class="genchk"><input type="checkbox" data-act="genchk" data-k="furn"${o.furn !== false ? " checked" : ""}> <span>Furniture <small class="muted">each piece movable on the tabletop · <a href="${genH(camp)}/furniture">the pieces</a></small></span></label>
         <label class="genchk"><input type="checkbox" data-act="genchk" data-k="overlay"${o.overlay ? " checked" : ""}> <span>Show grid, walls, doors &amp; windows <small class="muted">as the tabletop will use them</small></span></label>
         ${genDetailSeg()}
@@ -1656,15 +1663,65 @@ function viewGen(camp, kind, type) {
   }
   return `<section class="page">${back}<p class="muted">Nothing here yet.</p></section>`;
 }
-function genPreviewHtml(o) {
-  const B = genBuilding(o), levels = B.levels.slice().sort((a, b) => b.level - a.level), rooms = B.levels.reduce((a, L) => a + L.rooms.filter(x => !x.circ && !x.porch).length, 0);
-  const lib = genFurnLib(), nF = B.levels.reduce((a, L) => a + (L.furn || []).length, 0), TW = B.W + GEN_PAD * 2, TH = B.H + GEN_PAD * 2;
-  // A floor: its picture, the furniture on it (each piece its own picture, turned, as on the tabletop), then names and the overlay.
-  const floor = L => `<div class="genflw" style="width:min(${TW * GEN_PX + 20}px, 100%)"><div class="genfl" style="aspect-ratio:${TW} / ${TH}"><img src="${genUrl(genFloorSvg(B, L, false, o.seed, false, "base"))}" alt="${esc(L.name)}">${genFurnBoxes(L, lib).map(f => `<img class="genfp" src="${esc(f.src)}" alt="" title="${esc(f.a.name)}" style="left:${((f.x + GEN_PAD) / TW * 100).toFixed(3)}%;top:${((f.y + GEN_PAD) / TH * 100).toFixed(3)}%;width:${(f.w / TW * 100).toFixed(3)}%;height:${(f.h / TH * 100).toFixed(3)}%${f.rot ? `;transform:rotate(${f.rot}deg)` : ""}">`).join("")}<img class="genfp gentop" src="${genUrl(genFloorSvg(B, L, true, o.seed, o.overlay, "top"))}" alt="">${o.furn !== false ? L.rooms.map((rm, i) => (rm.circ && rm.n !== "Cellar stairs") || rm.solid || rm.fl === "-" ? "" : `<button class="genreroom" data-act="genreroom" data-k="${L.level}:${i}" title="New furniture for the ${esc(rm.n.toLowerCase())}" aria-label="New furniture for the ${esc(rm.n.toLowerCase())}" style="left:${((rm.x + GEN_PAD + 0.12) / TW * 100).toFixed(3)}%;top:${((rm.y + GEN_PAD + 0.12) / TH * 100).toFixed(3)}%">🎲</button>`).join("") : ""}</div></div>`;
-  return `<p class="small"><strong>${B.W} × ${B.H} squares</strong> <span class="muted">(${B.W * 5} × ${B.H * 5} ft) · ${esc(B.F.shapeName || GEN_SHAPES[B.F.shape])}${B.F.porch ? " with a porch" : ""} · ${B.floors} floor${B.floors === 1 ? "" : "s"}${B.cellar ? " and a cellar" : ""} · ${rooms} rooms${o.furn !== false ? ` · ${nF} pieces of furniture` : ""}</span>${o.furn !== false ? `<br><span class="muted">🎲 on a room gives it new furniture${Object.keys(o.furnRe || {}).length ? ` · <button class="linkbtn" data-act="genrereset">put every room back as it was</button>` : ""}</span>` : ""}${B.rare.length ? `<br><span class="genrare">✦ Something unusual: ${esc(B.rare.join(", "))}</span>` : ""}</p>
-    <div class="genfloors"><figure><img src="${genUrl(genRoofSvg(B, o.seed))}" alt="The roof"><figcaption>Roof</figcaption></figure>${levels.map(L => `<figure>${floor(L)}<figcaption>${esc(L.name)}</figcaption></figure>`).join("")}</div>${typeof genFortressDossierHtml === "function" ? genFortressDossierHtml(o, B) : ""}`;
+// A type's description in one line (the whole of it behind "What's in it").
+const genShort = T => T.short || String(T.blurb || "").split(/[:;]/)[0].replace(/[,.]\s*$/, "") + ".";
+// The building for these options, made once (the page, the zoomed plan and a furniture change all share it).
+function genB(o) { const k = JSON.stringify([genKeep(o), o.overlay ? 1 : 0]); if (GEN.bKey !== k) { GEN.bKey = k; GEN.b = genBuilding(o); } return GEN.b; }
+// One floor: its picture, the furniture on it (each piece its own picture, turned, as on the tabletop), names and the overlay;
+// with dice, a 🎲 on each furnished room for new furniture (only in the zoomed plan).
+function genFloorHtml(B, o, L, dice) {
+  const lib = genFurnLib(), TW = B.W + GEN_PAD * 2, TH = B.H + GEN_PAD * 2;
+  // An upper floor of a castle (towers and wall-walks over open ground) shows the floor below faintly underneath, so you can see where you are.
+  const below = L.level > 0 && B.castle ? B.levels.find(q => q.level === L.level - 1) : null;
+  return `<div class="genfl" style="aspect-ratio:${TW} / ${TH}">${below ? `<img class="genghost" src="${genUrl(genFloorSvg(B, below, false, o.seed, false, "base"))}" alt="">` : ""}<img src="${genUrl(genFloorSvg(B, L, false, o.seed, false, "base"))}" alt="${esc(L.name)}"${below ? ` class="genovr"` : ""}>${genFurnBoxes(L, lib).map(f => `<img class="genfp" src="${esc(f.src)}" alt="" title="${esc(f.a.name)}" style="left:${((f.x + GEN_PAD) / TW * 100).toFixed(3)}%;top:${((f.y + GEN_PAD) / TH * 100).toFixed(3)}%;width:${(f.w / TW * 100).toFixed(3)}%;height:${(f.h / TH * 100).toFixed(3)}%${f.rot ? `;transform:rotate(${f.rot}deg)` : ""}">`).join("")}<img class="genfp gentop" src="${genUrl(genFloorSvg(B, L, true, o.seed, o.overlay, "top"))}" alt="">${dice && o.furn !== false ? L.rooms.map((rm, i) => (rm.circ && rm.n !== "Cellar stairs") || rm.solid || rm.fl === "-" || rm.outdoor ? "" : `<button class="genreroom" data-act="genreroom" data-k="${L.level}:${i}" title="New furniture for the ${esc(rm.n.toLowerCase())}" aria-label="New furniture for the ${esc(rm.n.toLowerCase())}" style="left:${((rm.x + GEN_PAD + 0.12) / TW * 100).toFixed(3)}%;top:${((rm.y + GEN_PAD + 0.12) / TH * 100).toFixed(3)}%">🎲</button>`).join("") : ""}</div>`;
 }
-const genRefresh = () => { const el = document.getElementById("genpreview"); if (el && GEN.o) el.innerHTML = genPreviewHtml(GEN.o); if (GEN.o && GEN.o.custom && typeof gedPaint === "function") gedPaint(false); };
+function genPreviewHtml(o) {
+  const B = genB(o), levels = B.levels.slice().sort((a, b) => b.level - a.level), rooms = B.levels.reduce((a, L) => a + L.rooms.filter(x => !x.circ && !x.porch && !x.solid && !x.walk).length, 0);
+  const TW = B.W + GEN_PAD * 2, below = B.levels.filter(L => L.level < 0).length;
+  const fig = (lv, inner, cap) => `<figure><button class="genzoombtn" data-act="genzoom" data-l="${lv}" aria-label="Open the ${esc(cap.toLowerCase())} full screen">${inner}<span class="genzoomhint" aria-hidden="true">⤢</span></button><figcaption>${esc(cap)}</figcaption></figure>`;
+  return `<p class="small genstat"><strong>${B.W} × ${B.H} squares</strong> <span class="muted">· ${B.floors} floor${B.floors === 1 ? "" : "s"}${below ? ` · ${below} below ground` : ""} · ${rooms} rooms</span>${Object.keys(o.furnRe || {}).length ? ` · <button class="linkbtn" data-act="genrereset">put the furniture back</button>` : ""}${B.rare.length ? `<br><span class="genrare">✦ ${esc(B.rare.join(", "))}</span>` : ""}<br><span class="muted">Tap a plan to open it full screen and zoom${o.furn !== false ? "; change a room's furniture there" : ""}.</span></p>
+    <div class="genfloors">${fig("roof", `<img src="${genUrl(genRoofSvg(B, o.seed))}" alt="The roof">`, "Roof")}${levels.map(L => fig(L.level, `<div class="genflw" style="width:min(${TW * GEN_PX + 20}px, 100%)">${genFloorHtml(B, o, L, false)}</div>`, L.name)).join("")}</div>${typeof genFortressDossierHtml === "function" ? genFortressDossierHtml(o, B) : ""}`;
+}
+// ----- A plan full screen: pinch or wheel to zoom, drag to move, double-tap to fit; arrows step through the floors -----
+function genZoomOrder(B) { return ["roof", ...B.levels.slice().sort((a, b) => b.level - a.level).map(L => String(L.level))]; }
+function genZoomInner(B, o, lv) { const TW = B.W + GEN_PAD * 2, TH = B.H + GEN_PAD * 2;
+  if (lv === "roof") return { html: `<img src="${genUrl(genRoofSvg(B, o.seed))}" alt="The roof" style="width:100%;height:100%;display:block">`, w: B.W * GEN_PX, h: B.H * GEN_PX, name: "Roof" };
+  const L = B.levels.find(q => String(q.level) === String(lv)) || B.levels.find(q => q.level === 0); return { html: genFloorHtml(B, o, L, GEN.zDice), w: TW * GEN_PX, h: TH * GEN_PX, name: L.name }; }
+function genZoomOpen(lv) { if (!GEN.o) return; GEN.zLv = String(lv); let v = document.getElementById("genzoom");
+  if (!v) { v = document.createElement("div"); v.id = "genzoom"; v.className = "genzoom"; v.innerHTML = `<div class="genzbar"><button class="btn ghost small" data-act="genzstep" data-d="-1" aria-label="Floor above">▲</button><button class="btn ghost small" data-act="genzstep" data-d="1" aria-label="Floor below">▼</button><strong class="genzname"></strong><button class="btn ghost small genzdice" data-act="genzdice" aria-pressed="false" title="New furniture for a room">🎲</button><button class="btn ghost small" data-act="genzfit" aria-label="Fit to screen">⤢</button><button class="btn ghost small" data-act="genzclose" aria-label="Close">✕</button></div><div class="genzstage"><div class="genzin"></div></div>`;
+    document.body.appendChild(v); genZoomWire(v); document.documentElement.classList.add("genzoomed"); }
+  genZoomPaint(true); }
+function genZoomPaint(fit) { const v = document.getElementById("genzoom"); if (!v || !GEN.o) return; const B = genB(GEN.o), z = genZoomInner(B, GEN.o, GEN.zLv), inn = v.querySelector(".genzin");
+  inn.style.width = z.w + "px"; inn.style.height = z.h + "px"; inn.innerHTML = z.html; v.querySelector(".genzname").textContent = z.name;
+  const d = v.querySelector(".genzdice"); d.hidden = GEN.zLv === "roof" || GEN.o.furn === false; d.classList.toggle("on", !!GEN.zDice); d.setAttribute("aria-pressed", !!GEN.zDice);
+  const ord = genZoomOrder(B), i = ord.indexOf(GEN.zLv); v.querySelectorAll("[data-act=genzstep]").forEach(b => { b.disabled = b.dataset.d === "-1" ? i <= 0 : i >= ord.length - 1; });
+  if (fit || !GEN.zT) genZoomFit(); else genZoomApply(); }
+function genZoomFit() { const v = document.getElementById("genzoom"); if (!v) return; const st = v.querySelector(".genzstage"), inn = v.querySelector(".genzin"), w = parseFloat(inn.style.width), h = parseFloat(inn.style.height);
+  const k = Math.min(st.clientWidth / w, st.clientHeight / h) * 0.96; GEN.zT = { k, x: (st.clientWidth - w * k) / 2, y: (st.clientHeight - h * k) / 2, fit: k }; genZoomApply(); }
+function genZoomApply() { const v = document.getElementById("genzoom"), t = GEN.zT; if (v && t) { const inn = v.querySelector(".genzin"); inn.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.k})`; inn.style.setProperty("--zk", (1 / t.k).toFixed(4)); } }
+function genZoomAt(px, py, f) { const t = GEN.zT; if (!t) return; const k = Math.max(t.fit * 0.5, Math.min(t.fit * 40, t.k * f)); f = k / t.k; t.x = px - (px - t.x) * f; t.y = py - (py - t.y) * f; t.k = k; genZoomApply(); }
+function genZoomClose() { const v = document.getElementById("genzoom"); if (v) v.remove(); document.documentElement.classList.remove("genzoomed"); GEN.zT = null; }
+function genZoomWire(v) { const st = v.querySelector(".genzstage"), pts = new Map(); let last = null, lastTap = 0;
+  const rel = ev => { const b = st.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; };
+  st.addEventListener("pointerdown", ev => { pts.set(ev.pointerId, rel(ev)); last = null;
+    if (pts.size === 1) { const now = Date.now(), p = rel(ev); if (now - lastTap < 300 && !ev.target.closest("button")) { const t = GEN.zT; if (t && t.k > t.fit * 1.3) genZoomFit(); else genZoomAt(p[0], p[1], 2.5); lastTap = 0; } else lastTap = now; } });
+  const move = ev => { if (!pts.has(ev.pointerId) || !GEN.zT) return; const p = rel(ev), old = pts.get(ev.pointerId); pts.set(ev.pointerId, p);
+    if (pts.size === 1) { GEN.zT.x += p[0] - old[0]; GEN.zT.y += p[1] - old[1]; genZoomApply(); return; }
+    const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    if (last) { GEN.zT.x += m[0] - last.m[0]; GEN.zT.y += m[1] - last.m[1]; genZoomAt(m[0], m[1], d / last.d); } last = { d, m }; };
+  const up = ev => { pts.delete(ev.pointerId); last = null; };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+  new MutationObserver((_, ob) => { if (!v.isConnected) { ob.disconnect(); window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); } }).observe(document.body, { childList: true });
+  st.addEventListener("wheel", ev => { ev.preventDefault(); const p = rel(ev); genZoomAt(p[0], p[1], Math.exp(-ev.deltaY * 0.0015)); }, { passive: false });
+  window.addEventListener("resize", () => { if (v.isConnected) genZoomFit(); }); }
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && document.getElementById("genzoom")) genZoomClose(); });
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-act^=genz]"); if (!b) return; const a = b.dataset.act;
+  if (a === "genzoom") { genZoomOpen(b.dataset.l); return; }
+  if (a === "genzclose") { genZoomClose(); return; }
+  if (a === "genzfit") { genZoomFit(); return; }
+  if (a === "genzdice") { GEN.zDice = !GEN.zDice; genZoomPaint(false); return; }
+  if (a === "genzstep" && GEN.o) { const ord = genZoomOrder(genB(GEN.o)), i = ord.indexOf(GEN.zLv) + Number(b.dataset.d); if (i >= 0 && i < ord.length) { GEN.zLv = ord[i]; genZoomPaint(true); } } });
+const genRefresh = () => { const el = document.getElementById("genpreview"); if (el && GEN.o) el.innerHTML = genPreviewHtml(GEN.o); if (document.getElementById("genzoom")) genZoomPaint(false); if (GEN.o && GEN.o.custom && typeof gedPaint === "function") gedPaint(false); };
 const genReadForm = () => { const o = GEN.o; if (!o) return; const n = document.getElementById("gen-name"), t = document.getElementById("gen-tags"); if (n) o.name = n.value.trim(); if (t) o.tags = t.value.split(",").map(x => x.trim()).filter(Boolean); };
 // The pictures as files: each drawn once onto a canvas and uploaded (WebP where the browser can, else PNG), so a map is a
 // few small links instead of megabytes of drawing that every screen redraws. Without uploads they stay in the map as drawings.
