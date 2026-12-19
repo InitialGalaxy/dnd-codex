@@ -25,7 +25,7 @@ const TN_DIR = { E: [1, 0], W: [-1, 0], N: [0, -1], S: [0, 1] }, TN_K = { S: 0, 
 const TN_BC = new Map();
 // A building, with no furniture (the outside is all a town needs until someone goes in). Cached: the same plot, the same building.
 function tnB(o) { const k = [o.type, o.seed, o.size].join("|"); let B = TN_BC.get(k);
-  if (!B) { B = genBuilding(Object.assign({ floors: "auto", cellar: "auto", shape: "auto", porch: "no" }, o, { furn: false })); if (TN_BC.size > 3000) TN_BC.clear(); TN_BC.set(k, B); } return B; }
+  if (!B) { B = genBuilding(Object.assign({ floors: "auto", cellar: "auto", shape: "auto", porch: "no" }, o, { furn: false, dungeon: "no" })); if (TN_BC.size > 3000) TN_BC.clear(); TN_BC.set(k, B); } return B; }
 const tnBo = (type, seed, size, furn) => ({ type, seed, size, floors: "auto", cellar: "auto", shape: "auto", porch: "no", furn: furn !== false, furnRe: {} });
 // A building's footprint turned to face f: its size on the map and the turn.
 function tnTurn(B, f) { const k = TN_K[f]; return { k, w: k % 2 ? B.H : B.W, h: k % 2 ? B.W : B.H, tf: vgTurn(k, B.W, B.H) }; }

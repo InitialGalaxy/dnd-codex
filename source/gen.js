@@ -151,6 +151,9 @@ function genShare(r, F, rooms, filler) {
 function genBuilding(o) {
   let B = null;
   for (let attempt = 0; attempt < 12; attempt++) { B = genBuildingTry(o, attempt); if (B.ok) break; }
+  if (typeof genDungeon === "function" && (genType(o.type) || {}).group === "castle") genDungeon(o, B); // the maze under a castle (dungeon.js)
+  // The rooms are where they'll stay: from here on each level answers "whose square is this?" from a grid.
+  B.levels.forEach(L => { if (L.own && L.own.std) { const f = genOwnGrid(L, L.own.W, L.own.H); f.std = 1; f.W = L.own.W; f.H = L.own.H; L.own = f; } });
   genHearths(o, B);
   // A plan written out from a generated building (gedFromB) keeps its fireplaces and chimneys as they were.
   const C = o.custom; if (C && Array.isArray(C.chimneys)) { B.chimneys = C.chimneys.map(h => Object.assign({}, h)); (C.levels || []).forEach(cl => { const L = B.levels.find(q => q.level === cl.level); if (L && Array.isArray(cl.hearths)) L.hearths = cl.hearths.map(h => Object.assign({}, h)); }); }
@@ -1198,7 +1201,7 @@ function genOpenings(r, L, F, stairs, front) {
   // hundreds of rooms, and asking each of them about every square was most of the time it took.
   const G = new Int32Array(W * H).fill(-1); for (let i = L.rooms.length - 1; i >= 0; i--) { const rm = L.rooms[i]; for (let x = Math.max(0, rm.x); x < Math.min(W, rm.x + rm.w); x++) for (let y = Math.max(0, rm.y); y < Math.min(H, rm.y + rm.h); y++) G[y * W + x] = i; }
   const own = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? -1 : G[y * W + x];
-  L.own = slow; L.doors = new Set(); L.wins = new Set(); L.front = new Set(); L.secret = new Set();
+  slow.std = 1; slow.W = W; slow.H = H; L.own = slow; L.doors = new Set(); L.wins = new Set(); L.front = new Set(); L.secret = new Set();
   const isPorch = i => i >= 0 && L.rooms[i].porch;
   // Each room's neighbours, worked out once: which rooms touch it, and the edges between.
   const nb = L.rooms.map((rm, a) => { const m = new Map(), add = (b, k) => { if (b < 0) return; let l = m.get(b); if (!l) m.set(b, l = []); l.push(k); };
@@ -1248,8 +1251,11 @@ function genOpenings(r, L, F, stairs, front) {
   });
 }
 // Every wall edge of a floor: between two rooms, or a room and the outside. A porch has no walls to the outside, only posts.
+// A level's squares, who owns each, as one grid (for a level whose owner is the plain first-room-containing-it rule).
+function genOwnGrid(L, W, H) { const G = new Int32Array(W * H).fill(-1); for (let i = L.rooms.length - 1; i >= 0; i--) { const rm = L.rooms[i]; for (let x = Math.max(0, rm.x); x < Math.min(W, rm.x + rm.w); x++) for (let y = Math.max(0, rm.y); y < Math.min(H, rm.y + rm.h); y++) G[y * W + x] = i; }
+  return (x, y) => x < 0 || y < 0 || x >= W || y >= H ? -1 : G[y * W + x]; }
 function genEdges(L, W, H) {
-  const out = [], own = L.own, porch = i => i >= 0 && L.rooms[i].porch, arc = i => i >= 0 && L.rooms[i].arcade;
+  const out = [], own = L.own && L.own.std && L.own.W === W && L.own.H === H ? genOwnGrid(L, W, H) : L.own, porch = i => i >= 0 && L.rooms[i].porch, arc = i => i >= 0 && L.rooms[i].arcade;
   const sol = i => i >= 0 && L.rooms[i].solid, sky = i => i >= 0 && L.rooms[i].outdoor;
   const wall = (a, b) => a !== b && !(sol(a) && sol(b)) && !((porch(a) || arc(a)) && b < 0) && !((porch(b) || arc(b)) && a < 0) && !(a >= 0 && b >= 0 && genOpen(L.rooms[a], L.rooms[b]));
   for (let y = 0; y <= H; y++) for (let x = 0; x < W; x++) { const a = own(x, y - 1), b = own(x, y); if (wall(a, b)) out.push({ k: `h,${x},${y}`, x1: x, y1: y, x2: x + 1, y2: y, ext: a < 0 || b < 0 || porch(a) || porch(b) || sky(a) || sky(b) || sol(a) || sol(b) }); }
@@ -1412,8 +1418,14 @@ function genFloorSvg(B, L, labels, seed, overlay, part) {
     return [x, y]; };
   const lab = labels ? L.rooms.filter(rm => !rm.solid && !rm.nolabel).map(rm => `<text x="${labAt(rm)[0] * P}" y="${labAt(rm)[1] * P}" font-family="system-ui, sans-serif" font-size="${Math.min(13, rm.w * P / Math.max(4, rm.n.length) * 1.7).toFixed(1)}" font-weight="700" fill="#2a2016" stroke="#f3e9d2" stroke-width="2.5" paint-order="stroke" text-anchor="middle" dominant-baseline="central">${esc(rm.n)}${rm.secret ? " 🔒" : ""}</text>`).join("") : "";
   const pd = GEN_PAD * P;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-pd} ${-pd} ${W * P + pd * 2} ${H * P + pd * 2}" width="${W * P + pd * 2}" height="${H * P + pd * 2}">${part === "top" ? `${lab}${over}` : `<defs>${clips}</defs>${rooms}${stairs}${hearth}${walls}${towerSvg}${merlons}${posts}${arcPosts}${grand}${part === "base" ? "" : lab + over}`}</svg>`;
+  const rock = L.maze && part !== "top" ? genRockSvg(W, H, P, pd, r) : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-pd} ${-pd} ${W * P + pd * 2} ${H * P + pd * 2}" width="${W * P + pd * 2}" height="${H * P + pd * 2}">${part === "top" ? `${lab}${over}` : `<defs>${clips}</defs>${rock}${rooms}${stairs}${hearth}${walls}${towerSvg}${merlons}${posts}${arcPosts}${grand}${part === "base" ? "" : lab + over}`}</svg>`;
 }
+// Solid rock round a maze level: dark, with cracks and the odd boulder.
+function genRockSvg(W, H, P, pd, r) { let d = `<rect x="${-pd}" y="${-pd}" width="${W * P + pd * 2}" height="${H * P + pd * 2}" fill="#2a2622"/>`;
+  for (let i = 0; i < W * H * 0.08; i++) { const x = r() * W * P, y = r() * H * P, s = P * (0.3 + r() * 1.1); d += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${s.toFixed(1)}" ry="${(s * (0.5 + r() * 0.5)).toFixed(1)}" fill="hsl(30 ${6 + r() * 6}% ${13 + r() * 9}%)" opacity=".7"/>`; }
+  for (let i = 0; i < W * H * 0.03; i++) { let x = r() * W * P, y = r() * H * P, p = `M${x.toFixed(1)} ${y.toFixed(1)}`; for (let k = 0; k < 3; k++) { x += (r() - 0.5) * P; y += (r() - 0.5) * P; p += `L${x.toFixed(1)} ${y.toFixed(1)}`; } d += `<path d="${p}" stroke="rgba(0,0,0,.5)" stroke-width="1.5" fill="none"/>`; }
+  return d; }
 // The roof follows the whole outline of the building: a hipped roof whose slopes meet in ridges, hips and valleys wherever the
 // wings join (its height anywhere is how far in from the nearest eave, taken square-wise, which is just what a hipped roof
 // on an outline of straight walls does). Where part of the building stands taller (more floors, or a hall or church open to
@@ -1651,7 +1663,7 @@ const genUrl = svg => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s
 
 // ----- Turning a building into a tabletop page -----
 function genPage(o, opt) {
-  const B = genBuilding(o), ext = [], F = B.F, m = 3, ox = m, oy = m, W = B.W + m * 2, H = B.H + m * 2 + 1, id = () => vid("o");
+  const B = genBuilding(opt && opt.split ? Object.assign({}, o, { dungeon: "no" }) : o), ext = [], F = B.F, m = 3, ox = m, oy = m, W = B.W + m * 2, H = B.H + m * 2 + 1, id = () => vid("o");
   const objs = [], walls = [], areas = [], links = [], names = {}, P = GEN_PX;
   const cells = set => [...set].map(k => { const [x, y] = k.split(",").map(Number); return [ox + x, oy + y]; });
   const porchCells = F.porch ? Array.from({ length: F.porch.w * F.porch.h }, (_, i) => (F.porch.x + i % F.porch.w) + "," + (F.porch.y + Math.floor(i / F.porch.w))) : [];
@@ -1685,7 +1697,7 @@ function genPage(o, opt) {
     if (x.furn) { const f = genFurnBoxes.last && genFurnBoxes.last.get(x); if (f) { x.fa = f; x.img = ""; } return; }
     x.rc = "r" + n++; x._svg = decodeURIComponent(x.img.slice(LIVE_SVG.length)); x.img = ""; }); }
   if (opt && opt.split) return { B, walls, ext, page: { objs, areas, links, roofLvl } }; // a town loads a building's inside on its own (town.js)
-  return { B, page: { w: W, h: H, bg: "#6f8f4f", grid: true, light: false, fogMem: true, objs, walls: genMergeWalls(walls), areas, links, levelNames: names, minLevel: B.cellar ? -1 : 0, maxLevel: roofLvl } };
+  return { B, page: { w: W, h: H, bg: "#6f8f4f", grid: true, light: false, fogMem: true, objs, walls: genMergeWalls(walls), areas, links, levelNames: names, minLevel: Math.min(0, ...B.levels.map(L => L.level)), maxLevel: roofLvl } };
 }
 function genMergeWalls(walls) {
   const plain = walls.filter(w => w.length === 5), special = walls.filter(w => w.length > 5), out = [];

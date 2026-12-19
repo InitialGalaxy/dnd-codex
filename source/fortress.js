@@ -281,6 +281,7 @@ function genFortressTry(o, attempt) {
       `In at the ${entryLeft ? "south-west" : "south-east"} corner through the gatehouse${rings === 2 ? ", along the outer ward to the inner gate" : ""}; out by ${wgate ? "the water gate on the " + ({ N: "north", S: "south", E: "east", W: "west" })[narrow] + " side" : postern ? "the postern" : "the same gate"}.`,
       rings === 2 ? `The outer ward is a narrow lane on the ${({ N: "north", S: "south", E: "east", W: "west" })[narrow]} (the water side) and widest on the ${({ N: "north", S: "south", E: "east", W: "west" })[wide]}${mint ? ", where the mint stands" : ""}; ${homes.length} homes, stores, stables and the pub are built into the outer wall.` : "Everything stands round one courtyard."] };
   return { type: T.id, W, H, F, floors, cellar: !!down, stairs, levels, rare: [], doorTier: "grand", ok, attempt, plan: 1, castle: 1, fortress: dossier,
+    _dgArea: i => i === 0 ? (x, y) => at(mI, x, y) : i === 1 ? (x, y) => at(mO, x, y) : (x, y) => x >= 2 && y >= 2 && x < W - 2 && y < H - 2,
     towers: towers.filter(tw => tw.round).map(tw => ({ cx: tw.R.x + tw.ts / 2, cy: tw.R.y + tw.ts / 2, r: tw.ts / 2 - 0.15, R: tw.R })) };
 }
 // The dossier under a castle's plans (GM only, like the generator).
