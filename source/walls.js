@@ -48,18 +48,23 @@ function genTrueWalls(spec) {
   const { W, H } = spec, rings = spec.rings.map(rg => {
     const nearOf = cellFn => { const memo = new Uint8Array(W * H).fill(2); return (cx, cy) => { const k = cy * W + cx; if (memo[k] !== 2) return memo[k] === 1; const v = cellFn(cx, cy); let nr = false;
       for (let a = -1; a <= 1 && !nr; a++) for (let b = -1; b <= 1; b++) { const x = cx + a, y = cy + b; if ((x < 0 || y < 0 || x >= W || y >= H ? false : cellFn(x, y)) !== v) { nr = true; break; } } memo[k] = nr ? 1 : 0; return nr; }; };
-    return { outer: genContours(rg.inP, W, H, nearOf(rg.cellIn), rg.cellIn), inner: genContours(rg.inner, W, H, nearOf(rg.cellInner), rg.cellInner) }; });
+    return { outer: genContours(rg.inP, W, H, nearOf(rg.cellIn), rg.cellIn), inner: genContours(rg.inner, W, H, nearOf(rg.cellInner), rg.cellInner), levels: rg.levels || [0], walk: rg.walk, keep: rg.keep, cellIn: rg.cellIn, cellInner: rg.cellInner }; });
   return { rings, band: spec.band, W, H };
 }
 // Loops as one SVG path (P pixels a square).
 const genLoopsD = (loops, P) => loops.map(l => "M" + l.map(([x, y]) => (x * P).toFixed(1) + " " + (y * P).toFixed(1)).join("L") + "Z").join("");
-const genAllLoops = B => B.walls.rings.flatMap(rg => rg.outer.concat(rg.inner));
+const genRingOn = (rg, lvl) => lvl == null || (rg.levels || [0]).includes(lvl);
+const genAllLoops = (B, lvl, which) => B.walls.rings.filter(rg => genRingOn(rg, lvl) && (!which || (which === "keep" ? rg.keep : !rg.keep))).flatMap(rg => rg.outer.concat(rg.inner));
+const genTrueOn = (B, L) => !!(B.walls && L.level >= 0 && B.walls.rings.some(rg => genRingOn(rg, L.level)));
 // Is a square one where the true wall stands in for the grid's walls: the wall's own masonry, a wall-walk, a courtyard, or
 // nothing at all (outside)? Between two such squares, the grid's wall isn't drawn or used: the true outline is.
 function genSoftSq(L, i) { if (i < 0) return true; const rm = L.rooms[i]; return !!(rm.outdoor || rm.walk || (rm.solid && rm.band)); }
 function genTrueSkip(B, L, e) { const own = L.own, [a, b] = e.y1 === e.y2 ? [own(e.x1, e.y1 - 1), own(e.x1, e.y1)] : [own(e.x1 - 1, e.y1), own(e.x1, e.y1)];
   const rnd = i => i >= 0 && L.rooms[i].round; if ((rnd(a) || rnd(b)) && !(L.doors && L.doors.has(e.k))) return true; // a round tower's wall is its circle
-  const bw = i => i >= 0 && (L.rooms[i].walk || (L.rooms[i].solid && L.rooms[i].band)); return genSoftSq(L, a) && genSoftSq(L, b) && (bw(a) || bw(b)); }
+  const bw = i => i >= 0 && (L.rooms[i].walk || (L.rooms[i].solid && L.rooms[i].band)); if (genSoftSq(L, a) && genSoftSq(L, b) && (bw(a) || bw(b))) return true;
+  // Inside a shaped keep: between its wall and its rooms, the wall's true inner face stands in (not at a door, nor the doorway's sides).
+  const kw = i => i >= 0 && L.rooms[i].keep && L.rooms[i].solid && L.rooms[i].band, kr = i => i >= 0 && L.rooms[i].keep && !L.rooms[i].solid && !L.rooms[i].round && L.rooms[i].n !== "Keep door";
+  return ((kw(a) && kr(b)) || (kw(b) && kr(a))) && !(L.doors && L.doors.has(e.k)); }
 // A round tower's circle (the middle of its wall), as points, and the strips through it to each door.
 function genTowerRing(L, rm) { const cx = rm.x + rm.w / 2, cy = rm.y + rm.h / 2, R = rm.w / 2 - 0.16, strips = [];
   [...(L.doors || [])].forEach(k => { const [d, x, y] = k.split(",").map((v, i) => i ? Number(v) : v), inR = (a, b) => a >= rm.x && a < rm.x + rm.w && b >= rm.y && b < rm.y + rm.h;
@@ -69,10 +74,11 @@ function genTowerRing(L, rm) { const cx = rm.x + rm.w / 2, cy = rm.y + rm.h / 2,
 // The tabletop's walls for the true outline on this level: both faces of every wall, cut where a building stands across them
 // (a gatehouse, a tower, a home against the wall: those keep their own walls), and each round tower's circle, open at its doors.
 function genTrueVtt(B, L, withLoops) {
-  const out = [], own = L.own, W = B.W, H = B.H, rounds = L.rooms.filter(rm => rm.round).map(rm => genTowerRing(L, rm));
+  withLoops = withLoops && !!B.walls; const out = [], own = L.own, W = B.W, H = B.H, rounds = L.rooms.filter(rm => rm.round).map(rm => genTowerRing(L, rm));
   const inCircle = (x, y) => rounds.some(t => Math.hypot(x - t.cx, y - t.cy) < t.R + 0.02);
-  const keep = (x, y) => { const cx = Math.floor(x), cy = Math.floor(y); if (cx < 0 || cy < 0 || cx >= W || cy >= H) return true; const i = own(cx, cy); if (i >= 0 && L.rooms[i].round) return !inCircle(x, y); return genSoftSq(L, i); };
-  (withLoops ? genAllLoops(B) : []).forEach(loop => { for (let i = 0; i < loop.length; i++) { const p = loop[i], q = loop[(i + 1) % loop.length];
+  const keep = (x, y) => { const cx = Math.floor(x), cy = Math.floor(y); if (cx < 0 || cy < 0 || cx >= W || cy >= H) return true; const i = own(cx, cy); if (i >= 0 && L.rooms[i].round) return !inCircle(x, y);
+    return genSoftSq(L, i) || (i >= 0 && L.rooms[i].keep && !L.rooms[i].solid && L.rooms[i].n !== "Keep door"); };
+  (withLoops ? genAllLoops(B, L.level) : []).forEach(loop => { for (let i = 0; i < loop.length; i++) { const p = loop[i], q = loop[(i + 1) % loop.length];
     // Split the line where it crosses the grid (and every half square, for the round towers), keep the pieces over open ground.
     const ts = [0, 1]; const add = (a0, a1, axis) => { const lo = Math.min(a0, a1), hi = Math.max(a0, a1); for (let g = Math.ceil(lo * 2) / 2; g < hi; g += 0.5) if (a1 !== a0) ts.push((g - a0) / (a1 - a0)); };
     add(p[0], q[0]); add(p[1], q[1]); ts.sort((a, b) => a - b); let run = null;
@@ -102,30 +108,45 @@ function genLoopSide(loop, inside) { for (let i = 0; i < loop.length; i++) { con
     const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, lx = mx - (q[1] - p[1]) / L * 0.1, ly = my + (q[0] - p[0]) / L * 0.1; return inside(lx, ly) ? 1 : -1; } return 1; }
 // The walls on a floor plan: on the ground, the wards paved inside the outer face and the band of the wall in blocks of
 // stone; on a floor above, the wall-walk along the top with its parapets, merlons on the outward face.
-function genTrueFloorSvg(B, L, P, r) { const WL = B.walls, band = genLoopsD(genAllLoops(B), P), F = v => v.toFixed(1); if (!WL) return { under: "", band: "" };
-  const id = "tw" + (L.level + 9); let under = "", top = "";
-  if (L.level === 0) { const outerFace = WL.rings[0].outer, innerWard = WL.rings.length > 1 ? WL.rings[1].outer : null;
+function genTrueFloorSvg(B, L, P, r) { const WL = B.walls; if (!WL) return { under: "", band: "", keep: "" };
+  const id = "tw" + (L.level + 9), on = WL.rings.filter(rg => genRingOn(rg, L.level)), curt = on.filter(rg => !rg.keep), kp = on.filter(rg => rg.keep); let under = "", top = "", keep = "";
+  if (L.level === 0 && curt.length) { const outerFace = curt[0].outer, innerWard = curt.length > 1 ? curt[1].outer : null;
     under += `<clipPath id="gc${id}o"><path d="${genLoopsD(outerFace, P)}"/></clipPath>` + genFloorDetail(r, { x: 0, y: 0, w: B.W, h: B.H, _i: id + "o" }, "cobble", P);
     if (innerWard) under += `<clipPath id="gc${id}i"><path d="${genLoopsD(innerWard, P)}"/></clipPath>` + genFloorDetail(r, { x: 0, y: 0, w: B.W, h: B.H, _i: id + "i" }, "stone", P); }
-  const kind = L.level === 0 ? "masonry" : "walk";
-  top += `<clipPath id="gc${id}b"><path d="${band}" clip-rule="evenodd"/></clipPath><g clip-path="url(#gc${id}b)">${genBandTex(B, r, id + "b", kind, P)}</g>`;
-  if (L.level > 0) WL.rings.forEach((rg, ri) => { // parapets: merlons on the outer face, a low wall along the inner
+  const bandOf = (rgs, sfx, kind) => { if (!rgs.length) return ""; const d = genLoopsD(rgs.flatMap(rg => rg.outer.concat(rg.inner)), P);
+    return `<clipPath id="gc${id}${sfx}"><path d="${d}" clip-rule="evenodd"/></clipPath><g clip-path="url(#gc${id}${sfx})">${genBandTex(B, rgs, r, id + sfx, kind, P)}</g>`; };
+  const walkLvl = curt.filter(rg => rg.walk && L.level === 1), lowLvl = curt.filter(rg => !(rg.walk && L.level === 1));
+  top += bandOf(lowLvl, "b", "masonry") + bandOf(walkLvl, "w", "walk");
+  walkLvl.forEach(rg => { // parapets: merlons on the outer face, a low wall along the inner
     rg.outer.forEach(lp => { const sd = genLoopSide(lp, (x, y) => rg.outer.some(q => genPtIn(q, x, y))); top += `<path d="${genLoopMerlons(lp, P, sd, 0.34, 0.5)}" fill="#a39b8c" stroke="#2b2520" stroke-width="1.6"/>`; });
     rg.inner.forEach(lp => { const sd = -genLoopSide(lp, (x, y) => rg.inner.some(q => genPtIn(q, x, y))); top += `<path d="${genLoopMerlons(lp, P, sd, 0.18, 100)}" fill="#968e80" stroke="#2b2520" stroke-width="1.2"/>`; }); });
-  top += `<path d="${band}" fill="none" stroke="#2b2520" stroke-width="${L.level === 0 ? 5 : 4}" stroke-linejoin="round"/>`;
-  return { under, band: top }; }
+  if (curt.length) top += `<path d="${genLoopsD(curt.flatMap(rg => rg.outer.concat(rg.inner)), P)}" fill="none" stroke="#2b2520" stroke-width="${L.level === 0 ? 5 : 4}" stroke-linejoin="round"/>`;
+  // A shaped keep's walls go over its rooms' floors (so the inside follows the curve too), then their outline.
+  if (kp.length) keep = bandOf(kp, "k", "masonry") + `<path d="${genLoopsD(kp.flatMap(rg => rg.outer.concat(rg.inner)), P)}" fill="none" stroke="#2b2520" stroke-width="5" stroke-linejoin="round"/>`;
+  return { under, band: top, keep }; }
 // The band's texture only where the band is (the squares of the wall and one round them), in runs along each row: a castle's
 // walls are long and thin, and texturing the whole map under them was most of the drawing.
-function genBandTex(B, r, id, kind, P) { const WL = B.walls; if (!WL.runs) { const W = B.W, H = B.H, on = new Uint8Array(W * H);
-    for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (WL.band(x, y)) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < W && Y < H) on[Y * W + X] = 1; }
-    WL.runs = []; for (let y = 0; y < H; y++) { let s = -1; for (let x = 0; x <= W; x++) { const v = x < W && on[y * W + x]; if (v && s < 0) s = x; else if (!v && s >= 0) { WL.runs.push({ x: s, y, w: x - s, h: 1 }); s = -1; } } } }
-  return WL.runs.map(R => genFloorDetail(r, Object.assign({ _i: id }, R), kind, P).replace(/^<g clip-path="url\(#gc[^"]*\)">|<\/g>$/g, "")).join(""); }
+function genBandTex(B, rgs, r, id, kind, P) { const key = rgs.map(rg => B.walls.rings.indexOf(rg)).join("|"), WL = B.walls; WL.runsBy = WL.runsBy || {};
+  if (!WL.runsBy[key]) { const W = B.W, H = B.H, on = new Uint8Array(W * H), isBand = (x, y) => rgs.some(rg => rg.cellIn(x, y) && !rg.cellInner(x, y));
+    for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (isBand(x, y)) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < W && Y < H) on[Y * W + X] = 1; }
+    const runs = []; for (let y = 0; y < H; y++) { let s = -1; for (let x = 0; x <= W; x++) { const v = x < W && on[y * W + x]; if (v && s < 0) s = x; else if (!v && s >= 0) { runs.push({ x: s, y, w: x - s, h: 1 }); s = -1; } } } WL.runsBy[key] = runs; }
+  return WL.runsBy[key].map(R => genFloorDetail(r, Object.assign({ _i: id }, R), kind, P).replace(/^<g clip-path="url\(#gc[^"]*\)">|<\/g>$/g, "")).join(""); }
 // Is a point inside a loop (even-odd)?
 function genPtIn(loop, x, y) { let c = false; for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) { const [xi, yi] = loop[i], [xj, yj] = loop[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
 // The roof view's walls: paving inside, the walk along the top of each wall, battlements on the outward face.
-function genTrueWallTop(B, P, r) { const WL = B.walls; let out = ""; const band = genLoopsD(genAllLoops(B), P);
-  out += `<path d="${genLoopsD(WL.rings[0].outer, P)}" fill="#9a9282"/>`; if (WL.rings[1]) out += `<path d="${genLoopsD(WL.rings[1].outer, P)}" fill="#a29a8b"/>`;
-  out += `<clipPath id="gctwr"><path d="${band}" clip-rule="evenodd"/></clipPath><g clip-path="url(#gctwr)">${genBandTex(B, r, "twr", "walk", P)}</g>`;
-  WL.rings.forEach(rg => { rg.outer.forEach(lp => { const sd = genLoopSide(lp, (x, y) => rg.outer.some(q => genPtIn(q, x, y))); out += `<path d="${genLoopMerlons(lp, P, sd, 0.34, 0.5)}" fill="#b3ab9c" stroke="#2b2520" stroke-width="1.6"/>`; });
+function genTrueWallTop(B, P, r) { const WL = B.walls, curt = WL.rings.filter(rg => !rg.keep); if (!curt.length) return ""; let out = ""; const band = genLoopsD(curt.flatMap(rg => rg.outer.concat(rg.inner)), P);
+  out += `<path d="${genLoopsD(curt[0].outer, P)}" fill="#9a9282"/>`; if (curt[1]) out += `<path d="${genLoopsD(curt[1].outer, P)}" fill="#a29a8b"/>`;
+  out += `<clipPath id="gctwr"><path d="${band}" clip-rule="evenodd"/></clipPath><g clip-path="url(#gctwr)">${genBandTex(B, curt, r, "twr", "walk", P)}</g>`;
+  curt.forEach(rg => { rg.outer.forEach(lp => { const sd = genLoopSide(lp, (x, y) => rg.outer.some(q => genPtIn(q, x, y))); out += `<path d="${genLoopMerlons(lp, P, sd, 0.34, 0.5)}" fill="#b3ab9c" stroke="#2b2520" stroke-width="1.6"/>`; });
     rg.inner.forEach(lp => { const sd = -genLoopSide(lp, (x, y) => rg.inner.some(q => genPtIn(q, x, y))); out += `<path d="${genLoopMerlons(lp, P, sd, 0.18, 100)}" fill="#9a9284" stroke="#2b2520" stroke-width="1.2"/>`; }); });
   return out + `<path d="${band}" fill="none" stroke="#2b2520" stroke-width="4" stroke-linejoin="round"/>`; }
+// A shaped keep from above: its shadow, a flat lead roof inside the walls, the walk on top of them and the battlements.
+function genTrueKeepTop(B, P, r) { const kp = B.walls.rings.filter(rg => rg.keep); if (!kp.length) return ""; let out = ""; const F = v => v.toFixed(1);
+  kp.forEach((rg, i) => { const outer = genLoopsD(rg.outer, P), inner = genLoopsD(rg.inner, P), band = outer + inner, id = "tk" + i;
+    out += `<path d="${outer}" fill="rgba(0,0,0,.35)" transform="translate(9 13)"/><path d="${inner}" fill="hsl(205 6% 50%)"/>`;
+    let seam = ""; rg.inner.forEach(lp => { const xs = lp.map(p => p[0]), ys = lp.map(p => p[1]); for (let x = Math.ceil(Math.min(...xs)); x < Math.max(...xs); x += 1) seam += `M${x * P} ${Math.min(...ys) * P}V${Math.max(...ys) * P}`; });
+    out += `<clipPath id="gc${id}l"><path d="${inner}"/></clipPath><path clip-path="url(#gc${id}l)" d="${seam}" stroke="rgba(30,34,38,.35)" stroke-width="2.5"/>`;
+    out += `<clipPath id="gc${id}"><path d="${band}" clip-rule="evenodd"/></clipPath><g clip-path="url(#gc${id})">${genBandTex(B, [rg], r, id, "walk", P)}</g>`;
+    rg.outer.forEach(lp => { const sd = genLoopSide(lp, (x, y) => rg.outer.some(q => genPtIn(q, x, y))); out += `<path d="${genLoopMerlons(lp, P, sd, 0.34, 0.5)}" fill="#b3ab9c" stroke="#2b2520" stroke-width="1.6"/>`; });
+    out += `<path d="${band}" fill="none" stroke="#2b2520" stroke-width="4" stroke-linejoin="round"/>`; });
+  return out; }

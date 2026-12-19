@@ -135,6 +135,35 @@ function genFortressTry(o, attempt) {
     const sc = (lean[0] ? cx * lean[0] : cy * lean[1]) * 3 + (lean[0] ? cy * sideX : cx * sideX) * 1.2 + r() * 0.6; if (sc > best) { best = sc; keepR = R; } }
   if (!keepR) keepR = rect(Math.round(IR.x + (IR.w - KS) / 2), Math.round(IR.y + (IR.h - KS) / 2), KS, KS);
   fill(keepR, "K");
+  // The keep's shape, inside its square: plain, with round turrets at the corners, cut to eight sides, round (a shell keep),
+  // with the chapel's apse bowed out of one side, or L, T or cross-shaped. Its walls are a square thick, drawn true.
+  const kShape = pick(["turrets", "turrets", "square", "octagon", "round", "apse", "apse", "L", "T", "cross"]), kx0 = keepR.x, ky0 = keepR.y, kx1 = kx0 + KS, ky1 = ky0 + KS, kmid = (kx0 + kx1) / 2, kmy = (ky0 + ky1) / 2;
+  const kSide = pick(["N", "E", "S", "W"]), kCut = pick(["NW", "NE", "SW", "SE"]), kq = Math.round(KS * 0.42), kArm = Math.round(KS * 0.26);
+  const keepP = (px, py) => { if (px < kx0 || px > kx1 || py < ky0 || py > ky1) return false; const dx = px - kx0, dy = py - ky0, ex = kx1 - px, ey = ky1 - py;
+    if (kShape === "octagon") { const c = KS * 0.3; return dx + dy >= c && ex + dy >= c && dx + ey >= c && ex + ey >= c; }
+    if (kShape === "round") return Math.hypot(px - kmid, py - kmy) <= KS / 2;
+    if (kShape === "apse") { const d = 3, inMain = kSide === "N" ? dy >= d : kSide === "S" ? ey >= d : kSide === "W" ? dx >= d : ex >= d; if (inMain) return true;
+      const R = KS / 2 - 2, u = kSide === "N" || kSide === "S" ? px - kmid : py - kmy, v = d - (kSide === "N" ? dy : kSide === "S" ? ey : kSide === "W" ? dx : ex); return Math.abs(u) <= R && (u * u) / (R * R) + (v * v) / (d * d) <= 1; }
+    if (kShape === "L") return !((kCut[1] === "W" ? dx < kq : ex < kq) && (kCut[0] === "N" ? dy < kq : ey < kq));
+    if (kShape === "T") { const bar = kSide === "N" ? dy < kq : kSide === "S" ? ey < kq : kSide === "W" ? dx < kq : ex < kq, stem = kSide === "N" || kSide === "S" ? Math.abs(px - kmid) <= kArm : Math.abs(py - kmy) <= kArm; return bar || stem; }
+    if (kShape === "cross") return Math.abs(px - kmid) <= kArm + 0.5 || Math.abs(py - kmy) <= kArm + 0.5;
+    return true; };
+  const KER = Array.from({ length: 16 }, (_, i) => [Math.cos(i * Math.PI / 8), Math.sin(i * Math.PI / 8)]), keepInP = (px, py) => keepP(px, py) && KER.every(([dx, dy]) => keepP(px + dx, py + dy));
+  const kIn = (x, y) => keepInP(x + 0.5, y + 0.5), kOn = (x, y) => keepP(x + 0.5, y + 0.5), kWall = (x, y) => kOn(x, y) && !kIn(x, y);
+  for (let x = kx0; x < kx1; x++) for (let y = ky0; y < ky1; y++) if (!kOn(x, y)) cells.delete(K(x, y)); // outside the keep's shape: courtyard again
+  const turrets = []; if (kShape === "turrets") [[kx0 - 1, ky0 - 1], [kx1 - 2, ky0 - 1], [kx0 - 1, ky1 - 2], [kx1 - 2, ky1 - 2]].forEach(([x, y], i) => { const R = rect(x, y, 3, 3); turrets.push(R); for (let a = R.x; a < R.x + 3; a++) for (let b = R.y; b < R.y + 3; b++) cells.set(K(a, b), "Kt"); });
+  const inTurret = (x, y) => turrets.some(R => x >= R.x && y >= R.y && x < R.x + R.w && y < R.y + R.h);
+  // Rooms laid out on the keep's square, then cut to its inside (a room the outline cuts across becomes two or three pieces
+  // open to each other); the wall's squares are the keep's masonry.
+  const kCarve = list => { const out = []; list.forEach((rm, ri) => { const keep = cellsOf(rm).filter(c => { const [x, y] = c.split(",").map(Number); return kIn(x, y) && !inTurret(x, y); });
+      if (keep.length === rm.w * rm.h) { out.push(rm); return; } if (!keep.length) return; const parts = rects(keep).sort((a, b) => b.w * b.h - a.w * a.h), zone = rm.zone || "kp" + (kCarveN++);
+      parts.forEach((R, i) => out.push(Object.assign({}, rm, R, { zone, hub: 1 }, i ? { nolabel: 1, fl: "-" } : {}))); }); return out; };
+  let kCarveN = 0;
+  const kWallRooms = (lvl) => rects(cellsOf(keepR).filter(c => { const [x, y] = c.split(",").map(Number); return kWall(x, y) && !inTurret(x, y) && !(lvl === 0 && kDoor && x === kDoor.x && y === kDoor.y); })).map(R => Object.assign({ n: "Keep wall", k: "masonry", solid: 1, band: 1, fl: "-", keep: 1 }, R));
+  // The way in: a doorway through the keep's wall, on the side towards the gate when it can be.
+  let kDoor = null; { const cand = []; for (let x = kx0; x < kx1; x++) for (let y = ky0; y < ky1; y++) { if (!kWall(x, y) || inTurret(x, y)) continue;
+      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) if (!kOn(x + dx, y + dy) && kIn(x - dx, y - dy) && kIn(x - dx + dy, y - dy + dx) && kIn(x - dx - dy, y - dy - dx)) cand.push({ x, y, sc: dy * 3 + (igate ? -Math.abs(x - igate.x) * 0.05 : 0) + r() * 0.5 }); }
+    cand.sort((a, b) => b.sc - a.sc); if (cand.length) kDoor = cand[0]; }
   // Ranges: whose side is whose. The palace on the water side once established (between keep and water); the garrison
   // opposite; the arsenal and the chapel's range on the others.
   const opp = { N: "S", S: "N", E: "W", W: "E" }, sidesLeft = ["N", "E", "S", "W"].filter(s => s !== narrow && s !== opp[narrow]);
@@ -226,7 +255,9 @@ function genFortressTry(o, attempt) {
   // The keep: the cross wall splits each floor into a big room and a smaller one.
   const kSplit = (list) => { const bigW = Math.round(KS * 0.58); return [Object.assign({}, list[0], rect(keepR.x, keepR.y, bigW, KS))].concat(split(rect(keepR.x + bigW, keepR.y, KS - bigW, KS), list.slice(1).map(x => Object.assign({}, x)), false)); };
   const keepG = kSplit(est ? [genR("Guard hall", "hall"), genR("Constable's lodging", "office"), genR("Stores", "store")] : [genR("Great hall", "hall"), genR("Chamber", "living"), genR("Chapel", "temple")]);
-  keepG.forEach(rm => { rm.keep = 1; }); g0.push(...keepG);
+  const keepGc = kCarve(keepG); keepGc.forEach(rm => { rm.keep = 1; }); g0.push(...keepGc, ...kWallRooms(0));
+  if (kDoor) g0.push({ n: "Keep door", k: "passage", fl: "-", keep: 1, nolabel: 1, x: kDoor.x, y: kDoor.y, w: 1, h: 1 });
+  turrets.forEach((R, i) => g0.push(Object.assign({ n: "Turret", k: "tower", round: 1, keep: 1, fl: "-", nolabel: i > 0 }, R)));
   towers.forEach((tw, i) => g0.push(Object.assign({ n: tw.nm, k: "tower", tower: i, fl: "castle:Tower" }, tw.round ? { round: 1 } : {}, tw.R)));
   g0.push(Object.assign({ n: "Porter's lodge", k: "office" }, rect(gate.x, gate.y, 2, gate.h)), Object.assign({ n: "Gate passage", k: "passage", gate: 1, entry: 1, pass: 1 }, rect(gate.x + 2, gate.y, 3, gate.h)), Object.assign({ n: "Gatehouse guardroom", k: "office", fl: "keep:Guardroom" }, rect(gate.x + 5, gate.y, 2, gate.h)));
   if (igate) g0.push(Object.assign({ n: "Inner gate", k: "passage", gate: 1, pass: 1, gp: 1 }, igate));
@@ -245,11 +276,12 @@ function genFortressTry(o, attempt) {
   // Upstairs: the keep's floors, the towers, the gatehouse, the prison room over the inner gate, the wall-walks.
   const kUp = [est ? [genR("Great hall", "hall"), genR("Great chamber", "living"), genR("Chapel", "temple")] : [genR("Great chamber", "living"), off("Lord's bedchamber", "bed"), off("Lady's bower", "bed"), genR("Chapel", "temple")],
     est ? [genR("Armoury hall", "store"), genR("Records room", "office"), genR("Chapel gallery", "temple")] : [off("Study", "office"), genR("Library", "library"), genR("Guest chamber", "bed")]];
-  let kBelow = keepG;
+  let kBelow = keepGc;
   for (let k = 1; k < Math.max(nf, tf + 1); k++) { const lv = [];
     if (k < nf && kBelow) { let st = null; const cand = kBelow.filter(x => x.circ).concat(kBelow.filter(x => !x.circ && !x.priv));
-      for (const rm of cand) { for (const lx of [rm.w >= rm.h, rm.w < rm.h]) { st = genStairSpot(r, rm, { longX: lx, within: keepR, avoid: busyAt(k - 1) }); if (st) break; } if (st) break; }
-      if (st) { st.lo = k - 1; stairs.push(st); kBelow = genUpper(r, keepR, st, kUp[k - 1].map(x => Object.assign({}, x)), 2, 2, "Gallery"); kBelow.forEach(x => { x.keep = 1; }); lv.push(...kBelow); } else kBelow = null; }
+      for (const rm of cand) { for (const lx of [rm.w >= rm.h, rm.w < rm.h]) { st = genStairSpot(r, rm, { longX: lx, within: rect(keepR.x + 1, keepR.y + 1, KS - 2, KS - 2), avoid: busyAt(k - 1) }); if (st) break; } if (st) break; }
+      if (st) { st.lo = k - 1; stairs.push(st); kBelow = kCarve(genUpper(r, keepR, st, kUp[k - 1].map(x => Object.assign({}, x)), 2, 2, "Gallery")); kBelow.forEach(x => { x.keep = 1; }); lv.push(...kBelow, ...kWallRooms(k));
+        turrets.forEach(R => lv.push(Object.assign({ n: "Turret", k: "tower", round: 1, keep: 1, fl: "-", nolabel: 1 }, R))); } else kBelow = null; }
     if (k <= tf) towers.forEach((tw, i) => { const c = rect(tw.cx - 1, tw.cy - 2, 3, 5), st = genStairSpot(r, c, { longX: false, within: c, avoid: busyAt(k - 1) }); if (!st) return; st.lo = k - 1; st.spiral = 1; stairs.push(st);
       lv.push(Object.assign({ n: k === tf ? tw.nm + " (top)" : tw.nm, k: "tower", tower: i, fl: k === tf ? "castle:Ward chamber" : "castle:Tower room" }, tw.round ? { round: 1 } : {}, tw.R)); });
     if (k === 1) { const st = genStairSpot(r, rect(gate.x, gate.y, 2, gate.h), { longX: false, within: gate, avoid: busyAt(0) });
@@ -261,9 +293,9 @@ function genFortressTry(o, attempt) {
     if (lv.length) levels.push({ level: k, rooms: lv, name: ["", "First floor", "Second floor", "Third floor"][k] }); }
   // Below the keep: the well, the stores, the dungeon and Little Ease.
   let down = null;
-  if (o.cellar !== "no") { for (const rm of keepG.slice().reverse()) { for (const lx of [rm.w >= rm.h, rm.w < rm.h]) { down = genStairSpot(r, rm, { longX: lx, within: keepR, avoid: busyAt(-1) }); if (down) break; } if (down) break; }
+  if (o.cellar !== "no") { for (const rm of keepGc.filter(q => !q.nolabel).slice().reverse()) { for (const lx of [rm.w >= rm.h, rm.w < rm.h]) { down = genStairSpot(r, rm, { longX: lx, within: rect(keepR.x + 1, keepR.y + 1, KS - 2, KS - 2), avoid: busyAt(-1) }); if (down) break; } if (down) break; }
     if (down) { down.lo = -1; down.placedUpper = 1; stairs.push(down);
-      levels.unshift({ level: -1, rooms: genUpper(r, keepR, down, [genR("Well chamber", "cellar", { w: 1 }), genR("Stores", "cellar", { w: 1.4 }), genR("Dungeon", "cell", { w: 1.2 }), off("Little Ease", "cell", { w: 0.35 })], 2, 1, "Cellar stairs"), name: "Keep basement" }); } }
+      levels.unshift({ level: -1, rooms: kCarve(genUpper(r, keepR, down, [genR("Well chamber", "cellar", { w: 1 }), genR("Stores", "cellar", { w: 1.4 }), genR("Dungeon", "cell", { w: 1.2 }), off("Little Ease", "cell", { w: 0.35 })], 2, 1, "Cellar stairs")).concat(kWallRooms(-1)), name: "Keep basement" }); } }
   levels.sort((a, b2) => a.level - b2.level);
   // Outline and roofs: the ranges, homes, the keep, the gatehouses and the square towers are roofed (round towers get cones).
   const body = new Set(); levels.forEach(Lv => { if (Lv.level < 0) return; Lv.rooms.forEach(rm => { if (rm.solid || rm.outdoor || rm.round) return; cellsOf(rm).forEach(c => body.add(c)); }); });
@@ -294,9 +326,10 @@ function genFortressTry(o, attempt) {
       rings === 2 ? `The outer ward is a narrow lane on the ${({ N: "north", S: "south", E: "east", W: "west" })[narrow]} (the water side) and widest on the ${({ N: "north", S: "south", E: "east", W: "west" })[wide]}${mint ? ", where the mint stands" : ""}; ${homes.length} homes, stores, stables and the pub are built into the outer wall.` : "Everything stands round one courtyard."] };
   return { type: T.id, W, H, F, floors, cellar: !!down, stairs, levels, rare: [], doorTier: "grand", ok, attempt, plan: 1, castle: 1, fortress: dossier,
     walls: typeof genTrueWalls === "function" ? genTrueWalls({ W, H, band: (x, y) => isWall(SO, x, y) || (rings === 2 && isWall(SI, x, y)),
-      rings: [SO].concat(rings === 2 ? [SI] : []).map(S => { const M = S === SO ? mO : mI, Wm = S === SO ? wO : wI; return { inP: (px, py) => inShapeP(S, px, py), inner: (px, py) => erodedP(S, px, py), cellIn: (x, y) => at(M, x, y), cellInner: (x, y) => at(M, x, y) && !at(Wm, x, y) }; }) }) : null,
+      rings: [SO].concat(rings === 2 ? [SI] : []).map(S => { const M = S === SO ? mO : mI, Wm = S === SO ? wO : wI; return { inP: (px, py) => inShapeP(S, px, py), inner: (px, py) => erodedP(S, px, py), cellIn: (x, y) => at(M, x, y), cellInner: (x, y) => at(M, x, y) && !at(Wm, x, y), levels: [0, 1], walk: 1 }; })
+        .concat([{ inP: keepP, inner: keepInP, cellIn: kOn, cellInner: kIn, levels: Array.from({ length: nf }, (_, i) => i), keep: 1 }]) }) : null,
     _dgArea: i => i === 0 ? (x, y) => at(mI, x, y) : i === 1 ? (x, y) => at(mO, x, y) : (x, y) => x >= 2 && y >= 2 && x < W - 2 && y < H - 2,
-    towers: towers.filter(tw => tw.round).map(tw => ({ cx: tw.R.x + tw.ts / 2, cy: tw.R.y + tw.ts / 2, r: tw.ts / 2 - 0.15, R: tw.R })) };
+    towers: towers.filter(tw => tw.round).map(tw => ({ cx: tw.R.x + tw.ts / 2, cy: tw.R.y + tw.ts / 2, r: tw.ts / 2 - 0.15, R: tw.R })).concat(turrets.map(R => ({ cx: R.x + 1.5, cy: R.y + 1.5, r: 1.35, R, turret: 1 }))), keepShape: kShape };
 }
 // The dossier under a castle's plans (GM only, like the generator).
 function genFortressDossierHtml(o, B) { if (!B || !B.fortress || typeof cgDossier !== "function") return "";

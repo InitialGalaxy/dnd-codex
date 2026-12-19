@@ -152,6 +152,7 @@ function genBuilding(o) {
   let B = null;
   for (let attempt = 0; attempt < 12; attempt++) { B = genBuildingTry(o, attempt); if (B.ok) break; }
   if (typeof genDungeon === "function" && (genType(o.type) || {}).group === "castle") genDungeon(o, B); // the maze under a castle (dungeon.js)
+  if (o.type === "keep" && !o.custom && typeof genKeepDress === "function") genKeepDress(o, B); // a keep's corner turrets (dungeon.js)
   // The rooms are where they'll stay: from here on each level answers "whose square is this?" from a grid.
   B.levels.forEach(L => { if (L.own && L.own.std) { const f = genOwnGrid(L, L.own.W, L.own.H); f.std = 1; f.W = L.own.W; f.H = L.own.H; L.own = f; } });
   genHearths(o, B);
@@ -1317,8 +1318,8 @@ function genFloorSvg(B, L, labels, seed, overlay, part) {
     return `<clipPath id="gc${rm._i}"><rect x="${rm.x * P}" y="${rm.y * P}" width="${rm.w * P}" height="${rm.h * P}"/></clipPath>`; }).join("");
   // With true walls (a castle's curtain): the wards and the wall's band are drawn as their real shapes, first; the grid's
   // squares of courtyard, wall and wall-walk aren't drawn on their own.
-  const TW = B.walls && (L.level === 0 || L.rooms.some(rm => rm.walk)) ? genTrueFloorSvg(B, L, P, r) : null, hidden = rm => TW && (rm.outdoor || rm.walk || (rm.solid && rm.band));
-  const rooms = (TW ? TW.under + TW.band : "") + L.rooms.map(rm => hidden(rm) ? "" : (rm.round && B.F.main && !TW ? genFloorDetail(r, Object.assign({}, rm, { _i: rm._i + "m" }), "masonry", P) : "") + genFloorDetail(r, rm, GEN_KIND[rm.k] || "wood", P)).join("");
+  const TW = genTrueOn(B, L) ? genTrueFloorSvg(B, L, P, r) : null, hidden = rm => TW && (rm.outdoor || rm.walk || (rm.solid && rm.band));
+  const rooms = (TW ? TW.under + TW.band : "") + L.rooms.map(rm => hidden(rm) ? "" : (rm.round && B.F.main && !TW ? genFloorDetail(r, Object.assign({}, rm, { _i: rm._i + "m" }), "masonry", P) : "") + genFloorDetail(r, rm, GEN_KIND[rm.k] || "wood", P)).join("") + (TW ? TW.keep : "");
   // This floor's stairs. Going up they get lighter towards the end you walk to (▲ there); going down, darker (▼).
   let stairs = "";
   (L.stairs || []).forEach((t, i) => {
@@ -1353,7 +1354,7 @@ function genFloorSvg(B, L, labels, seed, overlay, part) {
   const WI = 5, WE = 10, front = L.front || new Set(), gates = L.gates || new Set();
   const rnd = i => i >= 0 && L.rooms[i].round, solidAt = i => i < 0 || L.rooms[i].solid, sides = e => e.y1 === e.y2 ? [L.own(e.x1, e.y1 - 1), L.own(e.x1, e.y1)] : [L.own(e.x1 - 1, e.y1), L.own(e.x1, e.y1)];
   const walls = edges.map(e => { const [sa, sb] = sides(e); if ((rnd(sa) && solidAt(sb)) || (rnd(sb) && solidAt(sa))) return ""; // a round tower's own wall is drawn round
-    if (B.walls && L.level >= 0 && genTrueSkip(B, L, e)) return "";
+    if (genTrueOn(B, L) && genTrueSkip(B, L, e)) return "";
     const ln = (sw, c, cap, extra) => `<line x1="${e.x1 * P}" y1="${e.y1 * P}" x2="${e.x2 * P}" y2="${e.y2 * P}" stroke="${c}" stroke-width="${sw}" stroke-linecap="${cap}"${extra || ""}/>`;
     if (front.has(e.k) || gates.has(e.k)) return "";
     if (L.doors.has(e.k) && !L.secret.has(e.k)) { if (!e.ext) return ln(4, "#8a6a44", "butt", ` opacity=".9"`);
@@ -1587,6 +1588,7 @@ function genCastleRoofSvg(B, seed) {
   const L1 = B.levels.find(L => L.level === 1); if (L1) L1.rooms.filter(rm => rm.walk).forEach(rm => { for (let x = rm.x; x < rm.x + rm.w; x++) for (let y = rm.y; y < rm.y + rm.h; y++) wall.add(x + "," + y); });
   if (!B.walls) out += genCastleWallTop(wall, B, P);
   // Pitched (slate) and flat (lead) parts of the roofed buildings.
+  if (B.walls && B.walls.rings.some(rg => rg.keep)) B.levels.forEach(L => { if (L.level < 0) return; L.rooms.forEach(rm => { if (!rm.keep) return; for (let x = rm.x; x < rm.x + rm.w; x++) for (let y = rm.y; y < rm.y + rm.h; y++) top.delete(x + "," + y); }); });
   const flatC = new Set(); B.levels.forEach(L => { if (L.level < 0) return; L.rooms.forEach(rm => { if (rm.round || !genCastleIsFlat(rm)) return; for (let x = rm.x; x < rm.x + rm.w; x++) for (let y = rm.y; y < rm.y + rm.h; y++) if (top.has(x + "," + y)) flatC.add(x + "," + y); }); });
   const tile = genRoofTile("slate", P, r2); out += `<defs><pattern id="rsh" patternUnits="userSpaceOnUse" width="${tile.TW}" height="${tile.TH}">${tile.sh}</pattern><pattern id="rsv" patternUnits="userSpaceOnUse" width="${tile.TH}" height="${tile.TW}"><g transform="matrix(0 1 1 0 0 0)">${tile.sh}</g></pattern></defs>`;
   const shade = ["rgba(255,240,210,.10)", "rgba(0,0,0,.08)", "rgba(0,0,0,.30)", "rgba(0,0,0,.18)"], steps = [...new Set(top.values())].sort((a, b) => a - b);
@@ -1596,6 +1598,7 @@ function genCastleRoofSvg(B, seed) {
     out += `<path d="${R.hip}" stroke="#4d4a46" stroke-width="5" fill="none" stroke-linecap="round"/><path d="${R.ridge}" stroke="#3a3632" stroke-width="7" fill="none" stroke-linecap="round"/><path d="${R.eave}" stroke="#2b2520" stroke-width="5" fill="none" stroke-linecap="square"/>`; });
   steps.forEach(v => { const U = new Set([...flatC].filter(c => top.get(c) >= v)); if (!U.size) return;
     out += [...U].map(c => { const [x, y] = c.split(",").map(Number); return `<rect x="${x * P + 6}" y="${y * P + 9}" width="${P}" height="${P}" fill="rgba(0,0,0,.3)"/>`; }).join("") + genFlatRoof(U, P, r2, true, v); });
+  if (B.walls) out += genTrueKeepTop(B, P, r2);
   out += genCastleRoundTops(B, P);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${B.W * P} ${B.H * P}" width="${B.W * P}" height="${B.H * P}">${out}</svg>`;
 }
@@ -1641,6 +1644,7 @@ function genRoofSvgStyled(B, seed, style) {
   const off = { t: [0, -0.15], b: [0, 0.15], l: [-0.15, 0], r: [0.15, 0] };
   (B.chimneys || []).forEach(st => { const [dx, dy] = off[st.side], cx = (st.x + 0.5 + dx) * P, cy = (st.y + 0.5 + dy) * P, w = 0.7 * P;
     out += `<rect x="${cx - w / 2 + 3}" y="${cy - w / 2 + 4}" width="${w}" height="${w}" fill="rgba(0,0,0,.35)"/><rect x="${cx - w / 2}" y="${cy - w / 2}" width="${w}" height="${w}" fill="#7d7266" stroke="#2b2520" stroke-width="3"/><rect x="${cx - P * .14}" y="${cy - P * .14}" width="${P * .28}" height="${P * .28}" fill="#1e1a16"/>`; });
+  if (B.towers && B.towers.length) out += genCastleRoundTops(B, P);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${B.W * P} ${B.H * P}" width="${B.W * P}" height="${B.H * P}">${out}</svg>`;
 }
 // The yard: patchy grass with tufts, and a rough path from the door to the edge of the map with grass poking through.
@@ -1680,8 +1684,9 @@ function genPage(o, opt) {
     genFurnBoxes(L).forEach(f => { const ob = Object.assign({ id: id(), layer: "map", level: L.level, x: ox + f.x, y: oy + f.y, w: f.w, h: f.h, img: f.src, name: f.a.name, furn: 1 }, f.rot ? { rot: f.rot } : {}); objs.push(ob); if (opt && opt.live) (genFurnBoxes.last || (genFurnBoxes.last = new WeakMap())).set(ob, f.a.id); });
     objs.push({ id: id(), layer: "gm", level: L.level, x: ox, y: oy, w: B.W, h: B.H, img: genUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${B.W * P} ${B.H * P}" width="${B.W * P}" height="${B.H * P}">${L.rooms.map(rm => `<text x="${(rm.x + rm.w / 2) * P}" y="${(rm.y + rm.h / 2) * P}" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" text-anchor="middle" dominant-baseline="central">${esc(rm.n)}${rm.secret ? " (secret)" : ""}</text>`).join("")}</svg>`) });
     const gt = L.gates || new Set();
-    if (B.walls && L.level >= 0) genTrueVtt(B, L, L.level === 0 || L.rooms.some(rm => rm.walk)).forEach(w => { walls.push([ox + w[0], oy + w[1], ox + w[2], oy + w[3], L.level]); ext.push(true); });
-    genEdges(L, B.W, B.H).forEach(e => { if (gt.has(e.k) || (B.walls && L.level >= 0 && genTrueSkip(B, L, e))) return; const meta = L.doors.has(e.k) ? Object.assign({ k: "door", id: vid("d"), open: false }, L.secret.has(e.k) ? { secret: true } : {}) : L.wins.has(e.k) ? { k: "window", id: vid("d") } : null;
+    const rounds = L.level >= 0 && L.rooms.some(rm => rm.round), trueL = (B.walls && L.level >= 0) || rounds; // round towers are round for sight in any building
+    if (trueL) genTrueVtt(B, L, genTrueOn(B, L)).forEach(w => { walls.push([ox + w[0], oy + w[1], ox + w[2], oy + w[3], L.level]); ext.push(true); });
+    genEdges(L, B.W, B.H).forEach(e => { if (gt.has(e.k) || (trueL && genTrueSkip(B, L, e))) return; const meta = L.doors.has(e.k) ? Object.assign({ k: "door", id: vid("d"), open: false }, L.secret.has(e.k) ? { secret: true } : {}) : L.wins.has(e.k) ? { k: "window", id: vid("d") } : null;
       walls.push([ox + e.x1, oy + e.y1, ox + e.x2, oy + e.y2, L.level].concat(meta ? [meta] : [])); ext.push(!!e.ext); });
     // A gate is one door the whole width of the passage, opened all at once.
     genGateRuns(gt).forEach(g => ext.push(true) && walls.push(g.d === "h" ? [ox + g.a, oy + g.c, ox + g.b, oy + g.c, L.level, { k: "door", id: vid("d"), open: false, gate: true }] : [ox + g.c, oy + g.a, ox + g.c, oy + g.b, L.level, { k: "door", id: vid("d"), open: false, gate: true }]));

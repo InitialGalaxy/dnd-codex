@@ -135,3 +135,32 @@ function genDeepRects(set) { const left = new Set(set), out = [], order = [...le
   while (left.size) { while (!left.has(order[oi][0] + "," + order[oi][1])) oi++; const [sx, sy] = order[oi]; let w = 1, h = 1;
     while (left.has((sx + w) + "," + sy)) w++; if (w === 1) while (left.has(sx + "," + (sy + h))) h++;
     for (let x = sx; x < sx + w; x++) for (let y = sy; y < sy + h; y++) left.delete(x + "," + y); out.push({ x: sx, y: sy, w, h }); } return out; }
+
+// A keep standing alone gets turrets clasping its corners (or some of them): round, a storey for every storey of the keep,
+// each opening off the room in that corner. Where a door or a stair is in the corner square, that corner goes without.
+function genKeepDress(o, B) { if (!B || !B.ok || !B.F.main) return; const r = genRng((Number(o.seed) || 1) * 977 + 5), M = B.F.main, W = B.W, H = B.H;
+  r(); r(); const style = ["all", "all", "all", "all", "all", "three", "three", "three", "pair", "none"][Math.floor(r() * 10)]; if (style === "none") return;
+  // Every outside corner of the keep's outline (its wings' too), the main block's first.
+  const body = B.F.body, inB = (x, y) => body.has(x + "," + y), cand = [];
+  body.forEach(k => { const [x, y] = k.split(",").map(Number); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx, dy]) => { if (!inB(x + dx, y) && !inB(x, y + dy) && !inB(x + dx, y + dy)) cand.push([x, y, dx, dy, x >= M.x && x < M.x + M.w && y >= M.y && y < M.y + M.h ? 0 : 1]); }); });
+  cand.sort((a, b) => a[4] - b[4] || a[1] - b[1] || a[0] - b[0]);
+  let corners = cand.slice(0, 4).concat(cand.slice(4).sort(() => r() - 0.5)), want = style === "all" ? 6 : style === "three" ? 3 : 2;
+  if (style !== "all") corners = corners.sort(() => r() - 0.5); corners = corners.slice(0, 12);
+  B.towers = B.towers || []; const ups = B.levels.filter(L => L.level >= 0);
+  let placed = 0; corners.forEach(([cx, cy, dx, dy]) => { if (placed >= want) return; const T = { x: dx < 0 ? cx - 2 : cx, y: dy < 0 ? cy - 2 : cy, w: 3, h: 3 }; if (T.x < 0 || T.y < 0 || T.x + 3 > W || T.y + 3 > H) return;
+    const k = cx + "," + cy, ok = ups.every(L => { const i = L.own(cx, cy); if (i < 0) return true; const rm = L.rooms[i]; if (rm.solid || rm.porch || rm.w < 2 || rm.h < 2 || rm.w * rm.h < 6) return false;
+      if ((L.stairs || []).some(t => cx >= t.x - 1 && cx <= t.x + t.w && cy >= t.y - 1 && cy <= t.y + t.h)) return false;
+      if ([...(L.doors || [])].some(dk => gedKeyCellsG(dk).some(([x, y]) => x === cx && y === cy))) return false;
+      for (let x = T.x; x < T.x + 3; x++) for (let y = T.y; y < T.y + 3; y++) { if (x === cx && y === cy) continue; if (L.own(x, y) >= 0) return false; } return true; });
+    if (!ok) return;
+    let any = false;
+    ups.forEach(L => { const i = L.own(cx, cy); if (i < 0) return; const rm = L.rooms[i]; any = true;
+      // The corner square goes to the turret: the room keeps the rest of itself (two pieces, open to each other).
+      const keep = []; for (let x = rm.x; x < rm.x + rm.w; x++) for (let y = rm.y; y < rm.y + rm.h; y++) if (!(x === cx && y === cy)) keep.push([x, y]);
+      const a = { x: rm.x, y: rm.y + (cy === rm.y ? 1 : 0), w: rm.w, h: rm.h - 1 }, b = { x: rm.x + (cx === rm.x ? 1 : 0), y: cy, w: rm.w - 1, h: 1 }, zone = rm.zone || "kd" + cx + "_" + cy;
+      L.rooms.splice(i, 1, Object.assign({}, rm, a, { zone, hub: 1 }), Object.assign({}, rm, b, { zone, hub: 1, nolabel: 1, fl: "-" }));
+      L.rooms.push(Object.assign({ n: "Turret", k: "tower", round: 1, fl: "-", nolabel: 1 }, T)); genOwnFor(L, W, H);
+      // Its door: from the turret's corner square into the room beside it.
+      const nx = cx - dx, ny = cy - dy, dk = L.own(nx, cy) >= 0 && !L.rooms[L.own(nx, cy)].solid ? (dx < 0 ? `v,${cx + 1},${cy}` : `v,${cx},${cy}`) : (dy < 0 ? `h,${cx},${cy + 1}` : `h,${cx},${cy}`); L.doors.add(dk); });
+    if (any) { placed++; B.towers.push({ cx: T.x + 1.5, cy: T.y + 1.5, r: 1.35, R: T, turret: 1 }); } });
+}
