@@ -34,38 +34,49 @@ function genFortressTry(o, attempt) {
   const W = outer.x1 + bulgeRoom + pad, H = outer.y1 + 3;
   // The front: the entry gatehouse on the south wall near a corner (the one by the water, if the water is east or west).
   const entryLeft = narrow === "W" ? true : narrow === "E" ? false : r() < 0.5;
-  // Ring shapes: a corner cut back on the diagonal (in steps), stretches of wall pushed out. Never at the entry corner.
-  const shape = (R, isOuter) => { const cut = {}, bul = [], slant = [], w = R.x1 - R.x0, h = R.y1 - R.y0, room = rings === 2 && isOuter ? m : null; let notch = null;
+  // Ring shapes, as true geometry (squares are only how the rooms sit on it): a corner cut back on the diagonal or rounded
+  // off, stretches of wall pushed out (square bastions or round-fronted ones), a side running on the slant, an L-shaped
+  // notch out of a corner. Never at the entry corner.
+  const shape = (R, isOuter) => { const cut = {}, cutRound = {}, bul = [], slant = [], w = R.x1 - R.x0, h = R.y1 - R.y0, room = rings === 2 && isOuter ? m : null; let notch = null;
     const entryC = isOuter ? (entryLeft ? "SW" : "SE") : null;
-    // A notch out of one corner (an L-shaped castle): deep in a one-ring castle, as deep as the outer ward allows in a two-ring one.
     if (r() < (rings === 2 ? (isOuter ? 0.35 : 0) : 0.4)) { const c = pick(["NW", "NE", "SW", "SE"].filter(q => q !== entryC && q[0] === "N" || (q !== entryC && rings === 1)));
       const mx = room ? Math.max(0, (c[1] === "W" ? room.W : room.E) - 5) : Math.floor(w * 0.32), my = room ? Math.max(0, (c[0] === "N" ? room.N : room.S) - 5) : Math.floor(h * 0.32);
       if (mx >= 5 && my >= 5) notch = { c, w: genInt(r, 5, mx), h: genInt(r, 5, my) }; }
-    ["NW", "NE", "SW", "SE"].forEach(c => { cut[c] = c !== entryC && !(notch && notch.c === c) && r() < (isOuter ? 0.45 : 0.3) ? genInt(r, 3, isOuter ? 6 : 4) : 0; });
-    // A side run on the slant (a stepped diagonal), or a stretch pushed out.
-    ["N", "E", "W"].forEach(sd => { if (!isOuter && rings === 2) return; const rr = r();
-      if (rr < (rings === 2 ? 0.3 : 0.35)) { const d = genInt(r, 3, room ? Math.max(3, Math.min(6, room[sd] - 5)) : 7); slant.push({ s: sd, d, up: r() < 0.5 }); return; }
-      if (rr < 0.8) { const len = sd === "N" ? w : h, a = genInt(r, Math.floor(len * 0.2), Math.floor(len * 0.5)), b = Math.min(len - 8, a + genInt(r, 8, Math.max(9, Math.floor(len * 0.35))));
-        if (b - a >= 8) bul.push({ s: sd, a, b, d: genInt(r, 2, bulgeRoom) }); } });
-    return { R, cut, bul, slant, notch }; };
+    ["NW", "NE", "SW", "SE"].forEach(c => { const on = c !== entryC && !(notch && notch.c === c) && r() < (isOuter ? 0.55 : 0.45); cut[c] = on ? genInt(r, 3, isOuter ? 7 + Z : 5 + Z) : 0; cutRound[c] = on && r() < 0.5; });
+    ["N", "E", "W"].forEach(sd => { if (!isOuter && rings === 2) { if (r() < 0.25) { const len = sd === "N" ? w : h; bul.length < 1 && bul.push({ s: sd, a: Math.floor(len * 0.3), b: Math.floor(len * 0.7), d: 0, arc: genInt(r, 2, 3) }); } return; }
+      const rr = r();
+      if (rr < 0.3) { const d = genInt(r, 3, room ? Math.max(3, Math.min(6 + Z, room[sd] - 5)) : 7); slant.push({ s: sd, d, up: r() < 0.5 }); return; }
+      if (rr < 0.85) { const len = sd === "N" ? w : h, a = genInt(r, Math.floor(len * 0.2), Math.floor(len * 0.5)), b = Math.min(len - 8, a + genInt(r, 8, Math.max(9, Math.floor(len * 0.35))));
+        if (b - a >= 8) bul.push({ s: sd, a, b, d: genInt(r, 2, bulgeRoom), round: r() < 0.5 }); } });
+    return { R, cut, cutRound, bul, slant, notch }; };
   const SO = shape(outer, true), SI = rings === 2 ? shape(inner, false) : SO;
-  const inShape = (S, x, y) => { const R = S.R;
-    for (const b of S.bul) { if (b.s === "N" && x >= R.x0 + b.a && x < R.x0 + b.b && y >= R.y0 - b.d && y < R.y0) return true;
-      if (b.s === "W" && y >= R.y0 + b.a && y < R.y0 + b.b && x >= R.x0 - b.d && x < R.x0) return true;
-      if (b.s === "E" && y >= R.y0 + b.a && y < R.y0 + b.b && x >= R.x1 && x < R.x1 + b.d) return true; }
-    if (x < R.x0 || x >= R.x1 || y < R.y0 || y >= R.y1) return false;
-    const c = S.cut; if ((x - R.x0) + (y - R.y0) < c.NW || (R.x1 - 1 - x) + (y - R.y0) < c.NE || (x - R.x0) + (R.y1 - 1 - y) < c.SW || (R.x1 - 1 - x) + (R.y1 - 1 - y) < c.SE) return false;
-    const n = S.notch; if (n && (n.c[1] === "W" ? x < R.x0 + n.w : x >= R.x1 - n.w) && (n.c[0] === "N" ? y < R.y0 + n.h : y >= R.y1 - n.h)) return false;
-    for (const sl of S.slant) { const fx = (x - R.x0) / Math.max(1, R.x1 - R.x0 - 1), fy = (y - R.y0) / Math.max(1, R.y1 - R.y0 - 1);
-      if (sl.s === "N" && y - R.y0 < Math.round(sl.d * (sl.up ? fx : 1 - fx))) return false;
-      if (sl.s === "W" && x - R.x0 < Math.round(sl.d * (sl.up ? fy : 1 - fy))) return false;
-      if (sl.s === "E" && R.x1 - 1 - x < Math.round(sl.d * (sl.up ? fy : 1 - fy))) return false; }
+  // Is a point (in squares, not a square) inside a ring's outline?
+  const inShapeP = (S, px, py) => { const R = S.R;
+    for (const b of S.bul) { if (b.arc) continue; const lo = (b.s === "N" ? R.x0 : R.y0) + b.a, hi = (b.s === "N" ? R.x0 : R.y0) + b.b, along = b.s === "N" ? px : py, out = b.s === "N" ? R.y0 - py : b.s === "W" ? R.x0 - px : px - R.x1;
+      if (along >= lo && along <= hi && out >= 0 && out <= b.d) { if (!b.round) return true; const u = (along - (lo + hi) / 2) / ((hi - lo) / 2), v = out / b.d; if (u * u + v * v <= 1) return true; } }
+    if (px < R.x0 || px > R.x1 || py < R.y0 || py > R.y1) return false;
+    for (const b of S.bul) { if (!b.arc) continue; // a side bowed gently outwards... or here, in: an inner ring's side curving in a shallow arc
+      const lo = (b.s === "N" ? R.x0 : R.y0) + b.a, hi = (b.s === "N" ? R.x0 : R.y0) + b.b, along = b.s === "N" ? px : py, inn = b.s === "N" ? py - R.y0 : b.s === "W" ? px - R.x0 : R.x1 - px;
+      if (along > lo && along < hi) { const u = (along - (lo + hi) / 2) / ((hi - lo) / 2); if (inn < b.arc * (1 - u * u)) return false; } }
+    const c = S.cut, cr = S.cutRound, corner = (k, dx, dy) => { const v = c[k]; if (!v) return true; if (!cr[k]) return dx + dy >= v; if (dx >= v || dy >= v) return true; return Math.hypot(v - dx, v - dy) <= v; };
+    if (!corner("NW", px - R.x0, py - R.y0) || !corner("NE", R.x1 - px, py - R.y0) || !corner("SW", px - R.x0, R.y1 - py) || !corner("SE", R.x1 - px, R.y1 - py)) return false;
+    const n = S.notch; if (n && (n.c[1] === "W" ? px < R.x0 + n.w : px > R.x1 - n.w) && (n.c[0] === "N" ? py < R.y0 + n.h : py > R.y1 - n.h)) return false;
+    for (const sl of S.slant) { const fx = (px - R.x0) / Math.max(1, R.x1 - R.x0), fy = (py - R.y0) / Math.max(1, R.y1 - R.y0);
+      if (sl.s === "N" && py - R.y0 < sl.d * (sl.up ? fx : 1 - fx)) return false;
+      if (sl.s === "W" && px - R.x0 < sl.d * (sl.up ? fy : 1 - fy)) return false;
+      if (sl.s === "E" && R.x1 - px < sl.d * (sl.up ? fy : 1 - fy)) return false; }
     return true; };
-  // Masks, worked out once: inside each ring, and its wall (within two squares of the outline).
+  const inShape = (S, x, y) => inShapeP(S, x + 0.5, y + 0.5);
+  // Inside the ring and at least the wall's thickness in from its outline (sampled round a circle): the courtyard side.
+  const ER = Array.from({ length: 16 }, (_, i) => [Math.cos(i * Math.PI / 8) * t, Math.sin(i * Math.PI / 8) * t]);
+  const erodedP = (S, px, py) => inShapeP(S, px, py) && ER.every(([dx, dy]) => inShapeP(S, px + dx, py + dy));
+  // Masks, worked out once: inside each ring, and its wall (inside, but not the wall's thickness in).
   const mk = S => { const a = new Uint8Array(W * H); for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) a[y * W + x] = inShape(S, x, y) ? 1 : 0; return a; };
   const mO = mk(SO), mI = rings === 2 ? mk(SI) : mO, at = (a, x, y) => x >= 0 && y >= 0 && x < W && y < H && a[y * W + x] === 1;
-  const wl = a => { const b = new Uint8Array(W * H); for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { if (!at(a, x, y)) continue; let e = 0; for (let dx = -t; dx <= t && !e; dx++) for (let dy = -t; dy <= t; dy++) if (!at(a, x + dx, y + dy)) { e = 1; break; } b[y * W + x] = e; } return b; };
-  const wO = wl(mO), wI = rings === 2 ? wl(mI) : wO;
+  const wl = (a, S) => { const b = new Uint8Array(W * H); for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { if (!at(a, x, y)) continue;
+      let near = false; for (let dx = -t - 1; dx <= t + 1 && !near; dx++) for (let dy = -t - 1; dy <= t + 1; dy++) if (!at(a, x + dx, y + dy)) { near = true; break; }
+      b[y * W + x] = near && !erodedP(S, x + 0.5, y + 0.5) ? 1 : 0; } return b; };
+  const wO = wl(mO, SO), wI = rings === 2 ? wl(mI, SI) : wO;
   const isWall = (S, x, y) => at(S === SO ? wO : wI, x, y), inRing = (S, x, y) => at(S === SO ? mO : mI, x, y);
   const cells = new Map(), K = (x, y) => x + "," + y, rect = (x, y, w, h) => ({ x, y, w, h }), set = (x, y, tag) => cells.set(K(x, y), tag), take = (x, y, tag) => { if (!cells.has(K(x, y))) set(x, y, tag); };
   const fill = (R, tag) => { for (let x = R.x; x < R.x + R.w; x++) for (let y = R.y; y < R.y + R.h; y++) set(x, y, tag); };
@@ -228,7 +239,8 @@ function genFortressTry(o, attempt) {
     cr.forEach((R, i) => g0.push(Object.assign({ n: name, k: "court", outdoor: 1, zone, hub: 1, fl: i === bi ? "castle:Courtyard" : "-", nolabel: i !== bi }, R))); };
   courtRooms("C", rings === 2 ? "Inner ward" : "Courtyard", "court"); if (rings === 2) courtRooms("O", "Outer ward", "court");
   [...new Set([...cells.values()].filter(tg => tg.startsWith("Pa")))].forEach(tag => rects(tagCells(tag)).forEach((R, i) => g0.push(Object.assign({ n: "Wall passage", k: "passage", fl: "-", zone: tag, hub: 1, nolabel: i > 0 }, R))));
-  g0.push(...rects(tagCells("B")).map(R => Object.assign({ n: "Wall", k: "masonry", solid: 1, fl: "-" }, R)));
+  { const bc = tagCells("B"), isB = c => { const [x, y] = c.split(",").map(Number); return isWall(SO, x, y) || (rings === 2 && isWall(SI, x, y)); };
+    g0.push(...rects(bc.filter(isB)).map(R => Object.assign({ n: "Wall", k: "masonry", solid: 1, band: 1, fl: "-" }, R)), ...rects(bc.filter(c => !isB(c))).map(R => Object.assign({ n: "Masonry", k: "masonry", solid: 1, fl: "-" }, R))); }
   levels.push({ level: 0, rooms: g0, name: "Ground floor" });
   // Upstairs: the keep's floors, the towers, the gatehouse, the prison room over the inner gate, the wall-walks.
   const kUp = [est ? [genR("Great hall", "hall"), genR("Great chamber", "living"), genR("Chapel", "temple")] : [genR("Great chamber", "living"), off("Lord's bedchamber", "bed"), off("Lady's bower", "bed"), genR("Chapel", "temple")],
@@ -281,6 +293,8 @@ function genFortressTry(o, attempt) {
       `In at the ${entryLeft ? "south-west" : "south-east"} corner through the gatehouse${rings === 2 ? ", along the outer ward to the inner gate" : ""}; out by ${wgate ? "the water gate on the " + ({ N: "north", S: "south", E: "east", W: "west" })[narrow] + " side" : postern ? "the postern" : "the same gate"}.`,
       rings === 2 ? `The outer ward is a narrow lane on the ${({ N: "north", S: "south", E: "east", W: "west" })[narrow]} (the water side) and widest on the ${({ N: "north", S: "south", E: "east", W: "west" })[wide]}${mint ? ", where the mint stands" : ""}; ${homes.length} homes, stores, stables and the pub are built into the outer wall.` : "Everything stands round one courtyard."] };
   return { type: T.id, W, H, F, floors, cellar: !!down, stairs, levels, rare: [], doorTier: "grand", ok, attempt, plan: 1, castle: 1, fortress: dossier,
+    walls: typeof genTrueWalls === "function" ? genTrueWalls({ W, H, band: (x, y) => isWall(SO, x, y) || (rings === 2 && isWall(SI, x, y)),
+      rings: [SO].concat(rings === 2 ? [SI] : []).map(S => { const M = S === SO ? mO : mI, Wm = S === SO ? wO : wI; return { inP: (px, py) => inShapeP(S, px, py), inner: (px, py) => erodedP(S, px, py), cellIn: (x, y) => at(M, x, y), cellInner: (x, y) => at(M, x, y) && !at(Wm, x, y) }; }) }) : null,
     _dgArea: i => i === 0 ? (x, y) => at(mI, x, y) : i === 1 ? (x, y) => at(mO, x, y) : (x, y) => x >= 2 && y >= 2 && x < W - 2 && y < H - 2,
     towers: towers.filter(tw => tw.round).map(tw => ({ cx: tw.R.x + tw.ts / 2, cy: tw.R.y + tw.ts / 2, r: tw.ts / 2 - 0.15, R: tw.R })) };
 }

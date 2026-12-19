@@ -1315,7 +1315,10 @@ function genFloorSvg(B, L, labels, seed, overlay, part) {
   const clips = L.rooms.map(rm => { if (rm.round) { const t = tw(rm); return `<clipPath id="gc${rm._i}"><circle cx="${t.cx}" cy="${t.cy}" r="${t.R}"/>${t.strips.map(q => `<rect x="${q[0]}" y="${q[1]}" width="${q[2]}" height="${q[3]}"/>`).join("")}</clipPath>`
       + (B.F.main ? `<clipPath id="gc${rm._i}m"><rect x="${Math.max(rm.x, B.F.main.x) * P}" y="${Math.max(rm.y, B.F.main.y) * P}" width="${(Math.min(rm.x + rm.w, B.F.main.x + B.F.main.w) - Math.max(rm.x, B.F.main.x)) * P}" height="${(Math.min(rm.y + rm.h, B.F.main.y + B.F.main.h) - Math.max(rm.y, B.F.main.y)) * P}"/></clipPath>` : ""); }
     return `<clipPath id="gc${rm._i}"><rect x="${rm.x * P}" y="${rm.y * P}" width="${rm.w * P}" height="${rm.h * P}"/></clipPath>`; }).join("");
-  const rooms = L.rooms.map(rm => (rm.round && B.F.main ? genFloorDetail(r, Object.assign({}, rm, { _i: rm._i + "m" }), "masonry", P) : "") + genFloorDetail(r, rm, GEN_KIND[rm.k] || "wood", P)).join("");
+  // With true walls (a castle's curtain): the wards and the wall's band are drawn as their real shapes, first; the grid's
+  // squares of courtyard, wall and wall-walk aren't drawn on their own.
+  const TW = B.walls && (L.level === 0 || L.rooms.some(rm => rm.walk)) ? genTrueFloorSvg(B, L, P, r) : null, hidden = rm => TW && (rm.outdoor || rm.walk || (rm.solid && rm.band));
+  const rooms = (TW ? TW.under + TW.band : "") + L.rooms.map(rm => hidden(rm) ? "" : (rm.round && B.F.main && !TW ? genFloorDetail(r, Object.assign({}, rm, { _i: rm._i + "m" }), "masonry", P) : "") + genFloorDetail(r, rm, GEN_KIND[rm.k] || "wood", P)).join("");
   // This floor's stairs. Going up they get lighter towards the end you walk to (▲ there); going down, darker (▼).
   let stairs = "";
   (L.stairs || []).forEach((t, i) => {
@@ -1350,6 +1353,7 @@ function genFloorSvg(B, L, labels, seed, overlay, part) {
   const WI = 5, WE = 10, front = L.front || new Set(), gates = L.gates || new Set();
   const rnd = i => i >= 0 && L.rooms[i].round, solidAt = i => i < 0 || L.rooms[i].solid, sides = e => e.y1 === e.y2 ? [L.own(e.x1, e.y1 - 1), L.own(e.x1, e.y1)] : [L.own(e.x1 - 1, e.y1), L.own(e.x1, e.y1)];
   const walls = edges.map(e => { const [sa, sb] = sides(e); if ((rnd(sa) && solidAt(sb)) || (rnd(sb) && solidAt(sa))) return ""; // a round tower's own wall is drawn round
+    if (B.walls && L.level >= 0 && genTrueSkip(B, L, e)) return "";
     const ln = (sw, c, cap, extra) => `<line x1="${e.x1 * P}" y1="${e.y1 * P}" x2="${e.x2 * P}" y2="${e.y2 * P}" stroke="${c}" stroke-width="${sw}" stroke-linecap="${cap}"${extra || ""}/>`;
     if (front.has(e.k) || gates.has(e.k)) return "";
     if (L.doors.has(e.k) && !L.secret.has(e.k)) { if (!e.ext) return ln(4, "#8a6a44", "butt", ` opacity=".9"`);
@@ -1387,7 +1391,7 @@ function genFloorSvg(B, L, labels, seed, overlay, part) {
     return `<mask id="${mid}"><rect x="${(rm.x - 1) * P}" y="${(rm.y - 1) * P}" width="${(rm.w + 2) * P}" height="${(rm.h + 2) * P}" fill="#fff"/>${t.strips.map(q => `<rect x="${q[0]}" y="${q[1]}" width="${q[2]}" height="${q[3]}" fill="#000"/>`).join("")}</mask>
       <g mask="url(#${mid})"><circle cx="${t.cx}" cy="${t.cy}" r="${t.R + P * 0.14}" fill="none" stroke="#2b2520" stroke-width="${P * 0.42}"/><circle cx="${t.cx}" cy="${t.cy}" r="${t.R + P * 0.14}" fill="none" stroke="#8a8274" stroke-width="${P * 0.3}"/>
       <circle cx="${t.cx}" cy="${t.cy}" r="${t.R + P * 0.14}" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1.5" stroke-dasharray="${P * 0.35} ${P * 0.12}"/></g>`; }).join("");
-  const merlons = edges.filter(e => { const [sa, sb] = sides(e); return (sa >= 0 && L.rooms[sa].walk && sb < 0) || (sb >= 0 && L.rooms[sb].walk && sa < 0); }).map(e => { const hz = e.y1 === e.y2, m = P * 0.32;
+  const merlons = TW ? "" : edges.filter(e => { const [sa, sb] = sides(e); return (sa >= 0 && L.rooms[sa].walk && sb < 0) || (sb >= 0 && L.rooms[sb].walk && sa < 0); }).map(e => { const hz = e.y1 === e.y2, m = P * 0.32;
     return [0.25, 0.75].map((f, j) => j % 2 ? "" : `<rect x="${(hz ? (e.x1 + f) * P : e.x1 * P) - m / 2}" y="${(hz ? e.y1 * P : (e.y1 + f) * P) - m / 2}" width="${m}" height="${m}" fill="#8a8274" stroke="#2b2520" stroke-width="2"/>`).join(""); }).join("");
   // What the tabletop will treat as walls, doors and windows, in its own colours.
   let over = "";
@@ -1576,13 +1580,12 @@ function genRoofSvg(B, seed) {
 function genCastleIsFlat(rm) { return !!(rm.keep || rm.k === "tower" || rm.gate || rm.pass || /gate|porter|winch|constable|gatehouse|prison over/i.test(rm.n || "")); }
 function genCastleRoofSvg(B, seed) {
   const r2 = genRng((Number(seed) || 1) * 523 + 9), P = GEN_PX, G = B.levels.find(L => L.level === 0), top = genRoofTops(B), F = v => v.toFixed(1);
-  if (B.walls && typeof genWallsRoofSvg === "function") return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${B.W * P} ${B.H * P}" width="${B.W * P}" height="${B.H * P}">${genWallsRoofSvg(B, P, r2, top)}</svg>`;
   let out = "";
   // The courtyards, then the walls (with the wall-walks) and their battlements on the outward face.
-  G.rooms.filter(rm => rm.outdoor).forEach(rm => { out += `<rect x="${rm.x * P}" y="${rm.y * P}" width="${rm.w * P}" height="${rm.h * P}" fill="#9a9282"/>`; });
+  if (B.walls) out += genTrueWallTop(B, P, r2); else G.rooms.filter(rm => rm.outdoor).forEach(rm => { out += `<rect x="${rm.x * P}" y="${rm.y * P}" width="${rm.w * P}" height="${rm.h * P}" fill="#9a9282"/>`; });
   const wall = new Set(); G.rooms.filter(rm => rm.solid).forEach(rm => { for (let x = rm.x; x < rm.x + rm.w; x++) for (let y = rm.y; y < rm.y + rm.h; y++) if (!B.F.body.has(x + "," + y)) wall.add(x + "," + y); });
   const L1 = B.levels.find(L => L.level === 1); if (L1) L1.rooms.filter(rm => rm.walk).forEach(rm => { for (let x = rm.x; x < rm.x + rm.w; x++) for (let y = rm.y; y < rm.y + rm.h; y++) wall.add(x + "," + y); });
-  out += genCastleWallTop(wall, B, P);
+  if (!B.walls) out += genCastleWallTop(wall, B, P);
   // Pitched (slate) and flat (lead) parts of the roofed buildings.
   const flatC = new Set(); B.levels.forEach(L => { if (L.level < 0) return; L.rooms.forEach(rm => { if (rm.round || !genCastleIsFlat(rm)) return; for (let x = rm.x; x < rm.x + rm.w; x++) for (let y = rm.y; y < rm.y + rm.h; y++) if (top.has(x + "," + y)) flatC.add(x + "," + y); }); });
   const tile = genRoofTile("slate", P, r2); out += `<defs><pattern id="rsh" patternUnits="userSpaceOnUse" width="${tile.TW}" height="${tile.TH}">${tile.sh}</pattern><pattern id="rsv" patternUnits="userSpaceOnUse" width="${tile.TH}" height="${tile.TW}"><g transform="matrix(0 1 1 0 0 0)">${tile.sh}</g></pattern></defs>`;
@@ -1677,7 +1680,8 @@ function genPage(o, opt) {
     genFurnBoxes(L).forEach(f => { const ob = Object.assign({ id: id(), layer: "map", level: L.level, x: ox + f.x, y: oy + f.y, w: f.w, h: f.h, img: f.src, name: f.a.name, furn: 1 }, f.rot ? { rot: f.rot } : {}); objs.push(ob); if (opt && opt.live) (genFurnBoxes.last || (genFurnBoxes.last = new WeakMap())).set(ob, f.a.id); });
     objs.push({ id: id(), layer: "gm", level: L.level, x: ox, y: oy, w: B.W, h: B.H, img: genUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${B.W * P} ${B.H * P}" width="${B.W * P}" height="${B.H * P}">${L.rooms.map(rm => `<text x="${(rm.x + rm.w / 2) * P}" y="${(rm.y + rm.h / 2) * P}" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" text-anchor="middle" dominant-baseline="central">${esc(rm.n)}${rm.secret ? " (secret)" : ""}</text>`).join("")}</svg>`) });
     const gt = L.gates || new Set();
-    genEdges(L, B.W, B.H).forEach(e => { if (gt.has(e.k)) return; const meta = L.doors.has(e.k) ? Object.assign({ k: "door", id: vid("d"), open: false }, L.secret.has(e.k) ? { secret: true } : {}) : L.wins.has(e.k) ? { k: "window", id: vid("d") } : null;
+    if (B.walls && L.level >= 0) genTrueVtt(B, L, L.level === 0 || L.rooms.some(rm => rm.walk)).forEach(w => { walls.push([ox + w[0], oy + w[1], ox + w[2], oy + w[3], L.level]); ext.push(true); });
+    genEdges(L, B.W, B.H).forEach(e => { if (gt.has(e.k) || (B.walls && L.level >= 0 && genTrueSkip(B, L, e))) return; const meta = L.doors.has(e.k) ? Object.assign({ k: "door", id: vid("d"), open: false }, L.secret.has(e.k) ? { secret: true } : {}) : L.wins.has(e.k) ? { k: "window", id: vid("d") } : null;
       walls.push([ox + e.x1, oy + e.y1, ox + e.x2, oy + e.y2, L.level].concat(meta ? [meta] : [])); ext.push(!!e.ext); });
     // A gate is one door the whole width of the passage, opened all at once.
     genGateRuns(gt).forEach(g => ext.push(true) && walls.push(g.d === "h" ? [ox + g.a, oy + g.c, ox + g.b, oy + g.c, L.level, { k: "door", id: vid("d"), open: false, gate: true }] : [ox + g.c, oy + g.a, ox + g.c, oy + g.b, L.level, { k: "door", id: vid("d"), open: false, gate: true }]));
@@ -1700,7 +1704,7 @@ function genPage(o, opt) {
   return { B, page: { w: W, h: H, bg: "#6f8f4f", grid: true, light: false, fogMem: true, objs, walls: genMergeWalls(walls), areas, links, levelNames: names, minLevel: Math.min(0, ...B.levels.map(L => L.level)), maxLevel: roofLvl } };
 }
 function genMergeWalls(walls) {
-  const plain = walls.filter(w => w.length === 5), special = walls.filter(w => w.length > 5), out = [];
+  const axis = w => w[0] === w[2] || w[1] === w[3], plain = walls.filter(w => w.length === 5 && axis(w)), special = walls.filter(w => w.length > 5 || !axis(w)), out = [];
   const key = (x, y, l) => `${x},${y},${l}`, used = new Set();
   const byStart = new Map(); plain.forEach((w, i) => { const k = key(w[0], w[1], w[4]) + (w[1] === w[3] ? "h" : "v"); byStart.set(k, i); });
   plain.forEach((w, i) => { if (used.has(i)) return; used.add(i); const h = w[1] === w[3]; let end = [w[2], w[3]];
