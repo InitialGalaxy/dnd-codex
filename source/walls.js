@@ -60,6 +60,7 @@ const genTrueOn = (B, L) => !!(B.walls && L.level >= 0 && B.walls.rings.some(rg 
 // nothing at all (outside)? Between two such squares, the grid's wall isn't drawn or used: the true outline is.
 function genSoftSq(L, i) { if (i < 0) return true; const rm = L.rooms[i]; return !!(rm.outdoor || rm.walk || (rm.solid && rm.band)); }
 function genTrueSkip(B, L, e) { const own = L.own, [a, b] = e.y1 === e.y2 ? [own(e.x1, e.y1 - 1), own(e.x1, e.y1)] : [own(e.x1 - 1, e.y1), own(e.x1, e.y1)];
+  const shp = i => i >= 0 && L.rooms[i].shapeOf; if ((shp(a) && b < 0) || (shp(b) && a < 0)) return !(L.doors && L.doors.has(e.k)); // a shaped room's outline stands in
   const rnd = i => i >= 0 && L.rooms[i].round; if ((rnd(a) || rnd(b)) && !(L.doors && L.doors.has(e.k))) return true; // a round tower's wall is its circle
   const bw = i => i >= 0 && (L.rooms[i].walk || (L.rooms[i].solid && L.rooms[i].band)); if (genSoftSq(L, a) && genSoftSq(L, b) && (bw(a) || bw(b))) return true;
   // Inside a shaped keep: between its wall and its rooms, the wall's true inner face stands in (not at a door, nor the doorway's sides).
@@ -92,7 +93,7 @@ function genTrueVtt(B, L, withLoops) {
     for (let k = 0; k < n; k++) { const a = P(k), b = P(k + 1), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (!inStrip(m[0], m[1])) out.push([a, b]); }
     t.strips.forEach(s => [s.a, s.b].forEach(o => { if (s.v) { const dx = Math.sqrt(Math.max(0, t.R * t.R - (o - t.cy) ** 2)), x = s.e < t.cx ? t.cx - dx : t.cx + dx; out.push([[s.e, o], [x, o]]); }
       else { const dy = Math.sqrt(Math.max(0, t.R * t.R - (o - t.cx) ** 2)), y = s.e < t.cy ? t.cy - dy : t.cy + dy; out.push([[o, s.e], [o, y]]); } })); });
-  return out.map(([a, b]) => [a[0], a[1], b[0], b[1]]);
+  return out.map(([a, b]) => [a[0], a[1], b[0], b[1]]).concat(genShapesOf(L).flatMap(sh => genShapeSegs(L, sh)));
 }
 // Merlons along a loop, on the side away from the band's middle (dir +1: to the loop's left as walked, -1: to its right).
 function genLoopMerlons(loop, P, side, th, sp) { let out = "", acc = 0, on = true; const F = v => v.toFixed(1);
@@ -150,3 +151,27 @@ function genTrueKeepTop(B, P, r) { const kp = B.walls.rings.filter(rg => rg.keep
     rg.outer.forEach(lp => { const sd = genLoopSide(lp, (x, y) => rg.outer.some(q => genPtIn(q, x, y))); out += `<path d="${genLoopMerlons(lp, P, sd, 0.34, 0.5)}" fill="#b3ab9c" stroke="#2b2520" stroke-width="1.6"/>`; });
     out += `<path d="${band}" fill="none" stroke="#2b2520" stroke-width="4" stroke-linejoin="round"/>`; });
   return out; }
+
+// ----- Rooms that aren't rectangles: round and eight-sided chambers -----
+// The room's square on the grid (sh: x, y, w, h, kind); is a point inside its shape?
+function genShapeIn(sh, px, py) { const cx = sh.x + sh.w / 2, cy = sh.y + sh.h / 2;
+  if (sh.kind === "round") return Math.hypot((px - cx) / (sh.w / 2), (py - cy) / (sh.h / 2)) <= 1.0001;
+  const c = Math.min(sh.w, sh.h) * 0.3, dx = Math.min(px - sh.x, sh.x + sh.w - px), dy = Math.min(py - sh.y, sh.y + sh.h - py); return dx >= 0 && dy >= 0 && dx + dy >= c - 1e-6; }
+function genShapePts(sh) { const cx = sh.x + sh.w / 2, cy = sh.y + sh.h / 2;
+  if (sh.kind === "round") return Array.from({ length: 32 }, (_, i) => { const a = i * Math.PI / 16; return [cx + Math.cos(a) * sh.w / 2, cy + Math.sin(a) * sh.h / 2]; });
+  const c = Math.min(sh.w, sh.h) * 0.3, x0 = sh.x, y0 = sh.y, x1 = sh.x + sh.w, y1 = sh.y + sh.h; return [[x0 + c, y0], [x1 - c, y0], [x1, y0 + c], [x1, y1 - c], [x1 - c, y1], [x0 + c, y1], [x0, y1 - c], [x0, y0 + c]]; }
+// The shape's outline as wall pieces: open across each door in it, with a short jamb from the outline out to the door's ends.
+function genShapeSegs(L, sh) { const pts = genShapePts(sh), out = [], doors = [];
+  [...(L.doors || [])].forEach(k => { const [d, x, y] = k.split(",").map((v, i) => i ? Number(v) : v);
+    if (d === "v" && y >= sh.y && y < sh.y + sh.h && (x === sh.x || x === sh.x + sh.w)) doors.push({ v: 1, e: x, a: y, b: y + 1 });
+    if (d === "h" && x >= sh.x && x < sh.x + sh.w && (y === sh.y || y === sh.y + sh.h)) doors.push({ v: 0, e: y, a: x, b: x + 1 }); });
+  const cx = sh.x + sh.w / 2, cy = sh.y + sh.h / 2, inDoor = (x, y) => doors.some(s => s.v ? (y > s.a && y < s.b && Math.abs(x - s.e) < 1.2 && (s.e < cx) === (x < cx)) : (x > s.a && x < s.b && Math.abs(y - s.e) < 1.2 && (s.e < cy) === (y < cy)));
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.25));
+    for (let k = 0; k < n; k++) { const a = [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n], b = [p[0] + (q[0] - p[0]) * (k + 1) / n, p[1] + (q[1] - p[1]) * (k + 1) / n];
+      if (!inDoor((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) out.push([a[0], a[1], b[0], b[1]]); } }
+  // Jambs: from each end of a door straight in until the outline.
+  const hitIn = (x0, y0, dx, dy) => { let best = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length], sx = q[0] - p[0], sy = q[1] - p[1], den = dx * sy - dy * sx; if (Math.abs(den) < 1e-12) continue;
+      const t = ((p[0] - x0) * sy - (p[1] - y0) * sx) / den, u = ((p[0] - x0) * dy - (p[1] - y0) * dx) / den; if (t >= 0 && t <= 1.3 && u >= 0 && u <= 1 && (!best || t < best)) best = t || 1e-9; } return best; };
+  doors.forEach(s => [s.a, s.b].forEach(o => { const [x0, y0, dx, dy] = s.v ? [s.e, o, s.e < cx ? 1 : -1, 0] : [o, s.e, 0, s.e < cy ? 1 : -1], t = hitIn(x0, y0, dx, dy); if (t > 0.02) out.push([x0, y0, x0 + dx * t, y0 + dy * t]); }));
+  return out; }
+const genShapesOf = L => [...new Set(L.rooms.filter(rm => rm.shapeOf).map(rm => rm.shapeOf))];

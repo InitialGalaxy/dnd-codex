@@ -112,8 +112,13 @@ function genMazeLevel(r, B, lv, allow, st, bottom, depthI, setPieces) {
   const ends = [...seen].filter(k => (adj.get(k) || new Set()).size === 1), cross = [...seen].filter(k => (adj.get(k) || new Set()).size >= 3), want = Math.max(4, Math.round(seen.size / 5));
   const order = ends.sort(() => r() - 0.5).concat(cross.sort(() => r() - 0.5), [...seen].sort(() => r() - 0.5));
   const pieces = setPieces.slice(); let hidden = depthI === 0 ? 1 : 1 + (r() < 0.5 ? 1 : 0);
-  for (const k of order) { if (rooms.length >= want + (bottom ? 1 : 0)) break; const [x, y] = nodes.get(k), w = 3 + Math.floor(r() * 3), h = 3 + Math.floor(r() * 3), R = rect(x - Math.floor(r() * w), y - Math.floor(r() * h), w, h);
+  for (const k of order) { if (rooms.length >= want + (bottom ? 1 : 0)) break; const [x, y] = nodes.get(k);
+    // Some chambers are round or eight-sided: square on the grid, centred on the crossing (so the passages meet them in the
+    // middle of a side), their corners left as rock.
+    const shaped = r() < 0.32 ? (r() < 0.55 ? "round" : "octagon") : null, s5 = r() < 0.6 ? 5 : 7;
+    const w = shaped ? s5 : 3 + Math.floor(r() * 3), h = shaped ? s5 : 3 + Math.floor(r() * 3), R = shaped ? rect(x - (s5 - 1) / 2, y - (s5 - 1) / 2, s5, s5) : rect(x - Math.floor(r() * w), y - Math.floor(r() * h), w, h);
     if (!inR(R, x, y) || !fits(R, 1)) continue;
+    if (shaped) { const it = pick(); room(R, { n: it[0], k: it[1], shape: shaped }); continue; }
     const sp = pieces.shift(); if (sp) { room(R, { n: sp[0], k: sp[1], ...(sp[2] ? { priv: 1 } : {}), ...(sp[3] ? { secret: 1 } : {}) }); continue; }
     if (hidden > 0 && (adj.get(k) || new Set()).size === 1 && dist.get(k) > maxD * 0.4) { hidden--; room(R, { n: GEN_DEEP_HIDDEN[Math.floor(r() * GEN_DEEP_HIDDEN.length)], k: "vault", secret: 1 }); continue; }
     const it = pick(); room(R, { n: it[0], k: it[1] }); }
@@ -124,7 +129,11 @@ function genMazeLevel(r, B, lv, allow, st, bottom, depthI, setPieces) {
   const runs = genDeepRects(pass), zone = "deep" + lv, out = [];
   out.push(Object.assign({ n: lv === -2 ? "Stair foot" : "Stairwell", k: "passage", fl: "-", dark: 1, circ: 1 }, well));
   if (downWell) out.push(Object.assign({ n: "Stair down", k: "passage", fl: "-", dark: 1 }, downWell));
-  rooms.forEach(rm => out.push(rm));
+  rooms.forEach(rm => { if (!rm.shape) { out.push(rm); return; }
+    // A shaped chamber: the squares inside its shape, as pieces open to each other; its true outline kept on each piece.
+    const sh = { x: rm.x, y: rm.y, w: rm.w, h: rm.h, kind: rm.shape }, inS = (px, py) => genShapeIn(sh, px, py), keep = [];
+    for (let x = rm.x; x < rm.x + rm.w; x++) for (let y = rm.y; y < rm.y + rm.h; y++) if (inS(x + 0.5, y + 0.5)) keep.push(x + "," + y);
+    genDeepRects(new Set(keep)).sort((a, b) => b.w * b.h - a.w * a.h).forEach((R, i) => { const o = Object.assign({}, rm, R, { zone: "sh" + lv + "_" + rm.x + "_" + rm.y, hub: 1, shapeOf: sh }); delete o.shape; if (i) Object.assign(o, { nolabel: 1, fl: "-" }); out.push(o); }); });
   runs.forEach((R, i) => out.push(Object.assign({ n: "Passage", k: "passage", fl: "-", dark: 1, zone, hub: 1, nolabel: 1 }, R)));
   const L = { level: lv, rooms: out, name: bottom ? "The deep" : depthI === 0 ? "Lower vaults" : `Deep level ${depthI + 1}`, maze: 1 };
   if (down && down !== "end") L.down = down;
