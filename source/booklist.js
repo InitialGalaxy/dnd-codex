@@ -45,7 +45,8 @@ function listLabel(o) {
 // In the book: a heading, then the entries as cards (or each one in full, like a single insert).
 function listBlockHtml(spec, opts) {
   const o = listParse(spec), ids = listIds(o);
-  const head = `<h3 class="booklisth">${esc(listLabel(o))} <small>${ids.length}</small></h3>`;
+  // No heading unless you give it one (the editor's bar still says what the list filters).
+  const head = o.title.trim() ? `<h3 class="booklisth">${esc(o.title.trim())} <small>${ids.length}</small></h3>` : "";
   if (!ids.length) return READONLY ? "" : `<div class="booklist">${head}<p class="muted">Nothing has these tags yet.</p></div>`;
   if (o.show === "full") return `<div class="booklist full">${head}${ids.map(id => { const h = embedHtml(id); return h ? `<div class="embedwrap">${h}</div>` : ""; }).join("")}</div>`;
   // Compact cards: a picture, the name, and a line of what it is (CR and size for creatures), two or three across.
@@ -90,7 +91,7 @@ function listDialog(spec, done) {
       m.querySelector("#bl-not").innerHTML = not.map(t => `<span class="chip bad">not ${esc(tagName(t))}<button type="button" data-blnot="${esc(t)}" aria-label="Stop leaving out ${esc(tagName(t))}">✕</button></span>`).join("");
       m.querySelector("#bl-tags").innerHTML = tags.map(t => `<span class="chip">${esc(tagName(t))}<button type="button" data-bltag="${esc(t)}" aria-label="Remove ${esc(tagName(t))}">✕</button></span>`).join("") || `<span class="muted small">No tags yet: add one above.</span>`;
       const c = cur(), ids = listIds(c);
-      m.querySelector("#bl-title").placeholder = listLabel(Object.assign({}, c, { title: "" }));
+      m.querySelector("#bl-title").placeholder = "None";
       m.querySelector("#bl-prev").innerHTML = `<b>${ids.length} entr${ids.length === 1 ? "y" : "ies"}</b>${ids.length ? ": " + ids.slice(0, 12).map(id => esc(S.entries.get(id).title)).join(", ") + (ids.length > 12 ? `, and ${ids.length - 12} more` : "") : ""}`;
     };
     const addTo = (sel, list, other) => { const inp = m.querySelector(sel), v = inp.value.trim().toLowerCase(); if (!v) return;
