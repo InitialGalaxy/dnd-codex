@@ -1640,6 +1640,10 @@ function openExport() {
       <div class="exp"><h3>Read-only page for friends</h3>
         <p class="muted">One HTML file with your whole codex inside. It opens in any web browser with no account, nothing can be edited, and your imgur images show as pictures.</p>
         <button class="btn" data-act="exportro">Export read-only page</button></div>
+      ${S.chars && S.chars.size ? `<div class="exp"><h3>One character sheet</h3>
+        <p class="muted">One HTML file with just this character: their whole sheet, items, features, spells and abilities, read-only, opening on the sheet. Nothing else from the codex is in it.</p>
+        <div class="row"><select id="exp-char" aria-label="Character">${[...S.chars].filter(([, c]) => !c.hidden).sort((a, b) => String(a[1].name || "").localeCompare(String(b[1].name || ""))).map(([id, c]) => `<option value="${esc(id)}">${esc(c.name || "Character")}${c.player ? ` (${esc(c.player)})` : ""}</option>`).join("")}</select>
+        <button class="btn" data-act="exportchar">Export sheet</button></div></div>` : ""}
       <div class="exp"><h3>Library file</h3>
         <p class="muted">All your entries, tags, books and map in one file, for loading into the codex on another computer (Library file tab → Choose library file).</p>
         <button class="btn ghost" data-act="dllibrary">Export library file</button></div>
@@ -1649,12 +1653,25 @@ function openExport() {
     <div class="acts"><button class="btn ghost" data-act="closemodal">Close</button></div>`);
 }
 async function blobToDataUrl(b) { return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); }); }
-async function exportReadOnly() {
+// One character on their own: the character, and only what their sheet uses from the codex (the class, subclass, race, feat,
+// background and spell entries their sheet can look up, the items and anything else it names); no books, maps, encounters or
+// other characters. Hidden entries never go in.
+function exportCharData(data, charId) {
+  const c = data.characters[charId]; data.characters = { [charId]: c }; const txt = JSON.stringify(c).toLowerCase(), RULES = new Set(["class", "subclass", "race", "feat", "background", "spell", "magic"]);
+  const keep = {}; Object.entries(data.entries).forEach(([id, e]) => { if (e.hidden) return; const t = String(e.title || "").toLowerCase();
+    if (RULES.has(e.type) || txt.includes(id.toLowerCase()) || (t.length >= 4 && txt.includes(t))) keep[id] = e; });
+  // (and what those name in turn: an item's parts, a subclass's feature entries)
+  const t2 = JSON.stringify(Object.values(keep).filter(e => !RULES.has(e.type))).toLowerCase(); Object.entries(data.entries).forEach(([id, e]) => { if (!e.hidden && !keep[id] && t2.includes(id.toLowerCase())) keep[id] = e; });
+  data.entries = keep; data.books = {}; ["encounters", "vttcamps", "vttpages", "vtttokens", "vttfog", "vttdraw", "map", "maptowns"].forEach(k => delete data[k]);
+  data.onlyChar = charId; return data;
+}
+async function exportReadOnly(charId) {
   if (!S.downloads) { toast("Downloads aren't available in this view.", "bad"); return; }
-  const btn = document.querySelector('[data-act="exportro"]'); if (btn) { btn.disabled = true; btn.textContent = "Packing…"; }
+  const btn = document.querySelector(charId ? '[data-act="exportchar"]' : '[data-act="exportro"]'), label = btn ? btn.textContent : ""; if (btn) { btn.disabled = true; btn.textContent = "Packing…"; }
   try {
-    const data = libraryData();
+    let data = libraryData();
     delete data.kind; delete data.settings; delete data.devlist; delete data.effects;
+    if (charId) { if (!data.characters || !data.characters[charId]) throw new Error("that character isn't there"); data = exportCharData(data, charId); }
     // Anything marked hidden from players stays out of the friends' copy.
     for (const [id, e] of Object.entries(data.entries)) if (e.hidden) delete data.entries[id];
     for (const [id, b] of Object.entries(data.books)) if (b.hidden) delete data.books[id];
@@ -1675,18 +1692,20 @@ async function exportReadOnly() {
     ["#main", "#modal", "#toasts"].forEach(sel => { const n = root.querySelector(sel); if (n) n.innerHTML = ""; });
     const modal = root.querySelector("#modal"); if (modal) modal.setAttribute("hidden", "");
     const body = root.querySelector("body"); body.removeAttribute("class"); body.removeAttribute("style");
-    root.querySelector("title").textContent = "DnD Codex (read-only)";
+    const cname = charId ? (data.characters[charId].name || "Character") : "";
+    root.querySelector("title").textContent = charId ? cname + " (character sheet)" : "DnD Codex (read-only)";
     const dataScript = document.createElement("script");
-    dataScript.textContent = "window.__CODEX_DATA = " + json.replace(/</g, "\\u003c") + ";";
+    // (A single sheet opens on the sheet itself.)
+    dataScript.textContent = "window.__CODEX_DATA = " + json.replace(/</g, "\\u003c") + ";" + (charId ? `if (!location.hash) location.hash = ${JSON.stringify("#char-" + charId)};` : "");
     root.querySelector("head").appendChild(dataScript);
     const html = "<!DOCTYPE html>\n" + root.outerHTML;
-    await S.downloads.save({ filename: "dnd-codex-readonly-" + new Date().toISOString().slice(0, 10) + ".html", data: html });
-    toast("Read-only page saved. Send the file to your friends; they open it in any browser.");
+    await S.downloads.save({ filename: charId ? (slugify(cname) || "character") + "-sheet-" + new Date().toISOString().slice(0, 10) + ".html" : "dnd-codex-readonly-" + new Date().toISOString().slice(0, 10) + ".html", data: html });
+    toast(charId ? `${cname}'s sheet saved. Send them the file; it opens in any browser, on a phone too.` : "Read-only page saved. Send the file to your friends; they open it in any browser.");
     closeModal();
   } catch (e) {
     if (!(e && e.code === "declined")) toast("Couldn't export the page (" + ((e && e.code) || (e && e.message) || "error") + ").", "bad");
   }
-  if (btn) { btn.disabled = false; btn.textContent = "Export read-only page"; }
+  if (btn) { btn.disabled = false; btn.textContent = label; }
 }
 async function downloadLibrary() {
   const name = "dnd-codex-" + new Date().toISOString().slice(0, 10) + ".json";
@@ -2302,7 +2321,7 @@ document.addEventListener("click", async ev => {
   if (dot && !ev.target.closest("a")) { location.hash = "town-" + dot.dataset.town; return; }
   const el = ev.target.closest("[data-act]"); if (!el) return;
   const a = el.dataset.act, v = el.dataset.v;
-  if (READONLY && ["new", "edit", "del", "edittag", "deltag", "newbook", "editbook", "delbook", "newtown", "portrait", "imgup", "edupload", "mergedupes", "export", "exportro", "dllibrary", "copybackup", "restore", "crank", "togglehide", "togglebookhide", "togglecharhide"].includes(a)) return;
+  if (READONLY && ["new", "edit", "del", "edittag", "deltag", "newbook", "editbook", "delbook", "newtown", "portrait", "imgup", "edupload", "mergedupes", "export", "exportro", "exportchar", "dllibrary", "copybackup", "restore", "crank", "togglehide", "togglebookhide", "togglecharhide"].includes(a)) return;
   if (/^vtt/.test(a)) { await vttAction(a, el, ev); return; }
   if (/^bench/.test(a) && benchAction(a, el)) return;
   if (/^ws/.test(a) && wsAction(a, el)) return;
@@ -2420,6 +2439,7 @@ document.addEventListener("click", async ev => {
   else if (a === "togglehide") { const e = S.entries.get(el.dataset.id); if (e) await safeWrite(() => S.db.doc("entries/" + el.dataset.id).update({ hidden: !e.hidden }), e.hidden ? "Now visible to players" : "Hidden from players"); }
   else if (a === "togglebookhide") { const b = S.books.get(el.dataset.id); if (b) await safeWrite(() => S.db.doc("books/" + el.dataset.id).update({ hidden: !b.hidden }), b.hidden ? "Book now visible to players" : "Book hidden from players"); }
   else if (a === "exportro") exportReadOnly();
+  else if (a === "exportchar") { const id = el.dataset.id || ($("#exp-char") || {}).value; if (id) exportReadOnly(id); }
   else if (a === "holder") { ev.preventDefault(); S.items.holder = v || ""; if (route().v !== "items") location.hash = "items"; else render(); }
   else if (a === "toc") { const t = document.getElementById(v); if (t) t.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }
   else if (a === "editbook") location.hash = "bookedit-" + v;

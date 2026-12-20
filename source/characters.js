@@ -98,7 +98,7 @@ function viewCharacter(id) {
 
   const head = `<header class="chead">
       <div class="cportrait">${c.image ? `<img src="${esc(c.image)}" alt="${esc(c.name)}">` : `<span class="pcinit big">${esc((c.name || "?")[0])}</span>`}
-        ${E && S.assets ? `<button class="btn ghost small" data-act="charimg" data-id="${esc(id)}">${c.image ? "Change" : "Add picture"}</button><button class="btn ghost small" data-act="chartok" data-id="${esc(id)}" title="The picture used on the tabletop">${c.token ? "Change token" : "Add token picture"}</button>${c.token ? `<img class="ctokprev" src="${esc(c.token)}" alt="Token">` : ""}` : ""}</div>
+        ${E && S.assets ? `<button class="btn ghost small" data-act="charimg" data-id="${esc(id)}">${c.image ? "Change" : "Add picture"}</button><button class="btn ghost small" data-act="chartok" data-id="${esc(id)}" title="The picture used on the tabletop">${c.token ? "Change token" : "Add token picture"}</button>${c.token ? `<img class="ctokprev" src="${esc(c.token)}" alt="Token">` : ""}` : ""}${!READONLY && !(typeof PLAYER !== "undefined" && PLAYER) && S.downloads ? `<button class="btn ghost small" data-act="exportchar" data-id="${esc(id)}" title="A read-only copy of this sheet as one file, to send to the player">Export sheet</button>` : ""}</div>
       <div class="cident">
         ${E ? `<div class="frow"><label class="grow"><span>Name</span>${cField("name", c.name)}</label><label><span>Player</span>${cField("player", c.player)}</label></div>
           <div class="frow">${racePickHtml(c, id)}</div>${classPickHtml(c)}<div class="frow">
