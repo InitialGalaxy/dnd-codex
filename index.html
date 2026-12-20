@@ -4092,18 +4092,30 @@ document.addEventListener("change", ev => { if (LOCAL && ev.target.id === "lffir
 
 
 // ---------- Server mode: talk to server.js; changes from other devices arrive as they happen ----------
-const SRV = { id: "c" + Math.random().toString(36).slice(2, 10), queue: [], sending: false, es: null, info: null, online: true, inflight: null, held: {} };
+const SRV = { id: "c" + Math.random().toString(36).slice(2, 10), queue: [], sending: false, es: null, info: null, online: true, inflight: null, held: {}, offline: false, wait: 3000 };
+// Changes not yet on the codex computer are kept on this device too (so closing the window, or the laptop going to sleep on a
+// plane, doesn't lose them); they're sent when it can be reached again.
+const SRV_QKEY = "codex-unsent";
+function srvKeepQueue() { try { if (SRV.queue.length) localStorage.setItem(SRV_QKEY, JSON.stringify(SRV.queue)); else localStorage.removeItem(SRV_QKEY); } catch (e) {} }
+function srvSavedQueue() { try { const q = JSON.parse(localStorage.getItem(SRV_QKEY) || "[]"); return Array.isArray(q) ? q.filter(o => o && typeof o.path === "string") : []; } catch (e) { return []; } }
+// Working offline (the More menu): nothing is sent or fetched, nothing retries; changes wait here, and the status says so, quietly.
+function srvOfflineStatus() { const n = SRV.queue.length; lfStatus(SRV.offline ? (n ? `Offline · ${n} change${n === 1 ? "" : "s"} waiting` : "Offline") : n ? `Not saved yet · ${n} waiting` : "Saved", false); }
+function srvSetOffline(on) { SRV.offline = !!on; try { localStorage.setItem("codex-offline", on ? "1" : ""); } catch (e) {}
+  if (on) { if (SRV.es) { SRV.es.close(); SRV.es = null; } clearTimeout(SRV.retryT); SRV.sending = false; srvOfflineStatus(); }
+  else { SRV.wait = 3000; srvListen(); srvLoadAll().then(r => { srvNotifyChanged(r); srvOfflineStatus(); srvFlush(); }).catch(() => srvOfflineStatus()); }
+  const b = document.querySelector("[data-act=srvoffline]"); if (b) b.textContent = on ? "Go back online" : "Work offline"; }
 function lfWrote(path) {
   if (GH) { ghmChanged(path); return; }
   if (!SERVER) { lfChanged(path); return; }
   lfNotify(path);
   SRV.queue = SRV.queue.filter(o => o.path !== path);
   SRV.queue.push({ path, doc: LF.store.has(path) ? LF.store.get(path) : null });
+  srvKeepQueue(); if (SRV.offline) { srvOfflineStatus(); return; }
   srvFlush();
 }
 async function srvFlush() {
-  if (SRV.sending || !SRV.queue.length) return;
-  SRV.sending = true; lfStatus("Saving…");
+  if (SRV.offline || SRV.sending || !SRV.queue.length) return;
+  SRV.sending = true; if (!SRV.failing) lfStatus("Saving…");
   const batch = SRV.queue.slice(); SRV.inflight = new Set(batch.map(o => o.path)); SRV.held = {};
   try {
     const r = await fetch("api/ops", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ from: SRV.id, ops: batch }) });
@@ -4112,7 +4124,7 @@ async function srvFlush() {
     const out = await r.json().catch(() => ({}));
     if (out.rejected && out.rejected.length) { toast("Players can only change characters. That change wasn't saved.", "bad"); srvLoadAll().then(lfNotify).catch(() => {}); }
     // Anything written again while sending stays queued.
-    SRV.queue = SRV.queue.filter(o => !batch.includes(o));
+    SRV.queue = SRV.queue.filter(o => !batch.includes(o)); srvKeepQueue(); SRV.failing = false; SRV.wait = 3000;
     // Changes others made to the same docs while ours was on its way: whichever the server took last wins.
     const changed = new Set();
     for (const path of SRV.inflight) {
@@ -4123,13 +4135,21 @@ async function srvFlush() {
     }
     SRV.inflight = null; SRV.held = {}; if (changed.size) lfNotify(changed);
     lfStatus(SRV.queue.length ? "Saving…" : "Saved");
-  } catch (e) { SRV.inflight = null; SRV.held = {}; lfStatus("Not saved yet: can't reach the codex computer. Retrying…", true); setTimeout(() => { SRV.sending = false; srvFlush(); }, 3000); return; }
+  } catch (e) { SRV.inflight = null; SRV.held = {};
+    // Can't reach it: say so once (the message doesn't flicker on every try), and try less and less often, up to every half
+    // minute; straight away when the device says it's back online.
+    if (!SRV.failing) lfStatus(`Not saved yet (kept on this device) · ${SRV.queue.length} waiting`, true); SRV.failing = true;
+    clearTimeout(SRV.retryT); SRV.retryT = setTimeout(() => { SRV.sending = false; srvFlush(); }, SRV.wait); SRV.wait = Math.min(30000, SRV.wait * 2); return; }
   SRV.sending = false;
   if (SRV.queue.length) srvFlush();
 }
+// After loading everything again: only what actually changed is redrawn (reconnecting with nothing new changes nothing on screen).
+function srvNotifyChanged(all) { if (!all || !all._before) { lfNotify(); return; } const b = all._before, ch = new Set();
+  LF.store.forEach((d, p) => { if (b.get(p) !== JSON.stringify(d)) ch.add(p); }); b.forEach((_, p) => { if (!LF.store.has(p)) ch.add(p); }); if (ch.size) lfNotify(ch); }
 async function srvLoadAll() {
   const r = await fetch("api/all", { cache: "no-store" }); if (!r.ok) throw new Error("server said " + r.status);
   const all = await r.json();
+  all._before = new Map([...LF.store].map(([p, d]) => [p, JSON.stringify(d)]));
   LF.store.clear();
   for (const [p, d] of Object.entries(all.docs || {})) LF.store.set(p, d);
   for (const o of SRV.queue) { if (o.doc) LF.store.set(o.path, o.doc); else LF.store.delete(o.path); }
@@ -4137,6 +4157,7 @@ async function srvLoadAll() {
   return all;
 }
 function srvListen() {
+  if (SRV.offline) return; if (SRV.es) SRV.es.close();
   const es = new EventSource("api/events?c=" + SRV.id); SRV.es = es;
   let dropped = false;
   es.onmessage = ev => {
@@ -4148,12 +4169,12 @@ function srvListen() {
     if (m.doc) LF.store.set(m.path, m.doc); else LF.store.delete(m.path);
     lfNotify(m.path || null);
   };
-  es.addEventListener("reload", () => srvLoadAll().then(lfNotify).catch(() => {}));
+  es.addEventListener("reload", () => srvLoadAll().then(srvNotifyChanged).catch(() => {}));
   es.addEventListener("restarting", () => srvRestarting());
   es.addEventListener("update", ev => { try { if (SRV.info) SRV.info.update = JSON.parse(ev.data); srvUpdateNote(); } catch (e) {} });
   es.addEventListener("github", ev => { try { if (SRV.info) SRV.info.github = JSON.parse(ev.data); srvGhRefresh(); } catch (e) {} });
-  es.onerror = () => { dropped = true; SRV.online = false; lfStatus("Reconnecting to the codex computer…", true); };
-  es.onopen = () => { SRV.online = true; if (dropped) { dropped = false; srvLoadAll().then(() => { lfNotify(); lfStatus("Saved"); srvFlush(); }).catch(() => {}); } };
+  es.onerror = () => { if (!dropped) lfStatus(SRV.queue.length ? `Not saved yet (kept on this device) · ${SRV.queue.length} waiting` : "Can't reach the codex computer · reconnecting", true); dropped = true; SRV.online = false; };
+  es.onopen = () => { SRV.online = true; if (dropped) { dropped = false; srvLoadAll().then(all => { srvNotifyChanged(all); SRV.failing = false; SRV.wait = 3000; srvOfflineStatus(); srvFlush(); }).catch(() => {}); } };
 }
 const srvAssets = {
   async upload(file, folder) {
@@ -4165,7 +4186,7 @@ const srvAssets = {
 async function srvBoot() {
   if (window.__CODEX_ROLE === "ask") { srvChooseRole(); return; }
   lfSetupScreen(`<p class="muted">Opening your codex…</p>`);
-  let all;
+  let all; SRV.queue = srvSavedQueue(); try { SRV.offline = localStorage.getItem("codex-offline") === "1"; } catch (e) {}
   try { all = await srvLoadAll(); }
   catch (e) { lfSetupScreen(`<p>Can't reach the computer the codex runs on.</p><p class="muted">Check that <strong>Start DnD Codex</strong> is still running there, and that this device is on the same Wi-Fi. Then reload this page.</p>`); return; }
   if (!LF.store.size && PLAYER) { lfSetupScreen(`<p>The GM hasn't loaded a library yet.</p><p class="muted">Ask them to open the codex on their computer, then reload this page.</p>`); return; }
@@ -4182,7 +4203,10 @@ function srvStart() {
   if (PLAYER) document.body.classList.add("readonly", "player");
   const sv = document.getElementById("savestate");
   if (sv && !window.__CODEX_HOST && !document.querySelector(".rolebtn")) sv.insertAdjacentHTML("afterend", `<button type="button" class="rolebtn" data-act="srvrole" title="Sign out and choose again"><span class="rbfull">${PLAYER ? "Player" : "GM"} · switch</span><span class="rbshort">Switch</span></button>`);
-  connectDb(lfDb); srvListen(); lfStatus("Saved"); render(); setTimeout(srvUpdateNote, 1500);
+  connectDb(lfDb); srvListen(); srvOfflineStatus(); render(); setTimeout(srvUpdateNote, 1500); if (SRV.queue.length && !SRV.offline) srvFlush();
+  // The Work offline switch, in the More menu.
+  const pop = document.querySelector("#navmore .nmpop"); if (pop && !pop.querySelector("[data-act=srvoffline]")) pop.insertAdjacentHTML("beforeend", `<button type="button" class="nmexport" data-act="srvoffline" role="menuitem">${SRV.offline ? "Go back online" : "Work offline"}</button>`);
+  window.addEventListener("online", () => { if (!SRV.offline) { SRV.wait = 3000; clearTimeout(SRV.retryT); SRV.sending = false; srvFlush(); } });
 }
 async function srvImport(file) {
   let text; try { text = await file.text(); const d = JSON.parse(text); if (!d || d.kind !== "lore-codex-backup") throw 0; } catch (e) { toast("That isn't a codex library file.", "bad"); return; }
@@ -4195,6 +4219,7 @@ document.addEventListener("change", ev => { if (SERVER && ev.target.id === "srvf
 document.addEventListener("click", async ev => {
   if (!SERVER) return;
   const el = ev.target.closest("[data-act]"); if (!el) return;
+  if (el.dataset.act === "srvoffline") { srvSetOffline(!SRV.offline); toast(SRV.offline ? "Working offline: changes are kept on this device until you go back online." : "Back online: sending what was waiting."); return; }
   if (el.dataset.act === "srvempty") { const r = await fetch("api/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "lore-codex-backup", entries: {}, tags: {}, books: {} }) }); if (r.ok) { await srvLoadAll(); srvStart(); } }
 });
 // Where other devices can open it, for the Library file page.

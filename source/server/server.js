@@ -887,8 +887,10 @@ setTimeout(updateCheck, 20000).unref(); setInterval(updateCheck, 4 * 3600 * 1000
 if (process.env.CODEX_AUTOSTOP) {
   // A few seconds' grace, so reloading a window (or a phone briefly dropping off Wi-Fi) doesn't stop it. At start it
   // waits longer, for the first window to open.
-  let idleSince = Date.now(), seen = false;
+  let idleSince = Date.now(), seen = false, tick = Date.now();
   setInterval(() => {
+    // Waking from sleep (a laptop lid closed on a plane): the clock jumped, so the windows haven't had time to reconnect yet.
+    const now = Date.now(); if (now - tick > 8000) idleSince = now; tick = now;
     if (clients.size) { idleSince = Date.now(); seen = true; return; }
     if (Date.now() - idleSince > (seen ? 10 : 90) * 1000) { console.log("  Every window is closed, so the codex is stopping."); shutdown(); }
   }, 2000).unref();
